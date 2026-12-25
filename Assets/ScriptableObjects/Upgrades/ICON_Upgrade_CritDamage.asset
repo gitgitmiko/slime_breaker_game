@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98035d48ebf1692568f25ff7219f10ea, type: 3}
   m_Name: ICON_Upgrade_CritDamage
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.UpgradeDefinition
-  kind: 10
+  kind: 9
   title: Critical
   description: +30% critical damage
   amount: 0.3

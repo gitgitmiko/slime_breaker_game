@@ -34,24 +34,22 @@ namespace SlimeBreaker
             var resume = RunSaveService.PeekResume();
             if (resume != null && resume.stats != null)
             {
-                Difficulty.Set(resume.difficulty);
                 Stats = resume.stats;
                 Stats.level = Mathf.Max(1, resume.level);
             }
             else
             {
-                Difficulty.Set(save.difficulty);
                 Stats = new RunStats();
                 if (balance != null)
                 {
-                    Stats.damage = balance.baseDamage + save.damageRank * 2;
-                    Stats.moveSpeed = balance.baseMoveSpeed * (1f + 0.05f * save.speedRank);
-                    Stats.maxHealth = Mathf.RoundToInt((balance.baseHealth + save.healthRank * 15) * Difficulty.Profile.heroHealth);
+                    Stats.damage = balance.baseDamage;
+                    Stats.moveSpeed = balance.baseMoveSpeed;
+                    Stats.maxHealth = balance.baseHealth;
                     Stats.attackCooldown = balance.baseAttackCooldown;
-                    Stats.attackRange = balance.baseAttackRange;
                     Stats.dashCooldown = balance.baseDashCooldown;
                 }
             }
+            Stats.ApplyPermanent(save);
             Time.timeScale = 1f;
             State = GameState.Playing;
         }
@@ -63,7 +61,7 @@ namespace SlimeBreaker
                 ApplyResume(resume);
             else
             {
-                // PlayerHealth may have woken before the run stats existed; start at the real max (permanent HP rank, difficulty).
+                // PlayerHealth may have woken before the run stats existed; start at the real max (permanent HP rank).
                 int max = Stats != null ? Stats.TotalMaxHealth : 100;
                 PlayerHealth.Instance?.SetMaxHealth(max, max);
             }
@@ -74,11 +72,6 @@ namespace SlimeBreaker
 
         void ApplyResume(RunSave data)
         {
-            if (data.stats != null)
-            {
-                Stats = data.stats;
-                Stats.level = Mathf.Max(1, data.level);
-            }
             PlayerHealth.Instance?.Restore(data.hp);
             XPManager.Instance?.Restore(data.xp);
             run?.Restore(data.elapsed);
@@ -378,7 +371,6 @@ namespace SlimeBreaker
         {
             var data = new RunSave
             {
-                difficulty = (int)Difficulty.Level,
                 level = Stats != null ? Stats.level : 1,
                 stats = Stats ?? new RunStats(),
                 elapsed = run != null ? run.Elapsed : 0f,

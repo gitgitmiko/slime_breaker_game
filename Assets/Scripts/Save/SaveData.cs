@@ -23,8 +23,6 @@ namespace SlimeBreaker
         public float musicLevel = 1f;
         /// <summary>Game sound volume 0..1 (effects and ambience).</summary>
         public float sfxLevel = 1f;
-        /// <summary>Difficulty for the next new run: 0 Easy, 1 Normal (default), 2 Hard.</summary>
-        public int difficulty = 1;
         /// <summary>Highest number of stage bosses (floors 10, 20, ...) beaten on any run; they stand behind the hero in the menu.</summary>
         public int bossesDefeated;
         /// <summary>Furthest floor reached on any run; the menu arena shows that floor's biome.</summary>

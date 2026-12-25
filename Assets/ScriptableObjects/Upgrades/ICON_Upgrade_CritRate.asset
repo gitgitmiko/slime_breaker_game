@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98035d48ebf1692568f25ff7219f10ea, type: 3}
   m_Name: ICON_Upgrade_CritRate
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.UpgradeDefinition
-  kind: 9
+  kind: 8
   title: Crit Rate
   description: +8% critical chance
   amount: 0.08

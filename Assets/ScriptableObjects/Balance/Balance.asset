@@ -14,9 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.BalanceConfig
   baseDamage: 12
   baseMoveSpeed: 5.2
-  baseHealth: 100
+  baseHealth: 125
   baseAttackCooldown: 0.55
-  baseAttackRange: 4.4
   baseDashCooldown: 1.25
   dashDuration: 0.16
   dashSpeed: 16
@@ -27,27 +26,31 @@ MonoBehaviour:
   goldPerLevel: 4
   permanentBaseCost: 30
   phases:
-  - untilSeconds: 45
+  - untilSeconds: 30
     interval: 2.3
-    normal: 1
+    normal: 3
     fast: 0
     tank: 0
-    ranged: 0
+    ranged: 1
+    bomb: 0
   - untilSeconds: 120
     interval: 1.7
-    normal: 3
-    fast: 2
-    tank: 0
-    ranged: 1
+    normal: 6
+    fast: 3
+    tank: 1
+    ranged: 4
+    bomb: 1
   - untilSeconds: 210
     interval: 1.35
-    normal: 3
-    fast: 2
-    tank: 1
-    ranged: 2
+    normal: 5
+    fast: 4
+    tank: 2
+    ranged: 5
+    bomb: 2
   - untilSeconds: 300
     interval: 1
-    normal: 2
-    fast: 3
-    tank: 2
-    ranged: 2
+    normal: 4
+    fast: 5
+    tank: 3
+    ranged: 6
+    bomb: 3

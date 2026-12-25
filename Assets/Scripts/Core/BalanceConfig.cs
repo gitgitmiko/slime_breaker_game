@@ -12,6 +12,7 @@ namespace SlimeBreaker
         public int fast;
         public int tank;
         public int ranged;
+        public int bomb;
     }
 
     [CreateAssetMenu(fileName = "Balance", menuName = "Slime Breaker/Balance")]
@@ -19,9 +20,8 @@ namespace SlimeBreaker
     {
         public int baseDamage = 12;
         public float baseMoveSpeed = 5.2f;
-        public int baseHealth = 100;
+        public int baseHealth = 125;
         public float baseAttackCooldown = 0.48f;
-        public float baseAttackRange = 2.15f;
         public float baseDashCooldown = 1.25f;
         public float dashDuration = 0.16f;
         public float dashSpeed = 16f;

@@ -284,10 +284,11 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.36.0 (versionCode 49): UI baru bergaya game modern (kit tebal ber-outline, font Lilita One/Nunito, logo + ikon + avatar + key art dari gflow, menu lobi, kartu level-up berwarna rarity, jendela berpita, animasi pop/tekan).
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.37.0 (versionCode 50): hero 3D lebih mirip art 2D (kepala besar, rambut tebal, pipi merona, kilau mata, garis tepi gelap).
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.38.0 (versionCode 51): slime dan boss diberi garis tepi seperti hero (shader `SlimeBreaker/Outline`). Lisensi Unity Personal harus aktif (`unity license status`), bukan hanya login.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 32/32; PlayMode 56/56; 0.39.0 (versionCode 56): potret, minimap, enam slime dengan serangan berbeda, efek baru, klip Mixamo, tanpa kesulitan dan attack range.
 
 ## Pasang di HP
 
 1. Salin `SlimeBreaker.apk` ke ponsel (USB, Drive, atau kirim ke diri sendiri).
 2. Di Android, izinkan pasang dari sumber tidak dikenal untuk aplikasi yang dipakai transfer.
 3. Buka file APK, pasang, lalu jalankan **Dumpling Witch**.
-4. Putar HP ke landscape. Butuh Android 7.1 atau lebih baru, CPU ARM64.
+4. Game berjalan dalam posisi potret. Butuh Android 7.1 atau lebih baru, CPU ARM64.

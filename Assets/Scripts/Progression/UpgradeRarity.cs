@@ -12,13 +12,13 @@ namespace SlimeBreaker
     }
 
     /// <summary>
-    /// Level-up card rarities. Every upgrade kind rolls one: Normal (green) +0.1%, Rare (blue) +0.3%,
-    /// Legend (purple) +0.5%, Ultra (orange) +1%, with chances 65 / 20 / 10 / 5%.
+    /// Level-up card rarities. Every upgrade kind rolls one: Normal (green) +0.2%, Rare (blue) +0.6%,
+    /// Legend (purple) +1%, Ultra (orange) +2%, with chances 65 / 20 / 10 / 5%.
     /// </summary>
     public static class UpgradeRarities
     {
         public static readonly int[] ChancePercent = { 65, 20, 10, 5 };
-        public static readonly float[] BonusPercent = { 0.1f, 0.3f, 0.5f, 1f };
+        public static readonly float[] BonusPercent = { 0.2f, 0.6f, 1f, 2f };
 
         public static string Name(UpgradeRarity rarity) => rarity switch
         {
@@ -36,8 +36,8 @@ namespace SlimeBreaker
             _ => new Color(0.3f, 0.82f, 0.38f)
         };
 
-        /// <summary>Bonus as a fraction (0.001 for +0.1%).</summary>
-        public static float Fraction(UpgradeRarity rarity) => BonusPercent[(int)rarity] * Difficulty.Profile.upgradeBonus / 100f;
+        /// <summary>Bonus as a fraction (0.002 for +0.2%).</summary>
+        public static float Fraction(UpgradeRarity rarity) => BonusPercent[(int)rarity] / 100f;
 
         /// <summary>Roll a rarity from a 0..1 value (UnityEngine.Random.value in play).</summary>
         public static UpgradeRarity FromRoll(float roll01)
@@ -53,7 +53,7 @@ namespace SlimeBreaker
             return UpgradeRarity.Normal;
         }
 
-        public static string Percent(UpgradeRarity rarity) => (BonusPercent[(int)rarity] * Difficulty.Profile.upgradeBonus).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        public static string Percent(UpgradeRarity rarity) => BonusPercent[(int)rarity].ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
         public static string Describe(UpgradeKind kind, UpgradeRarity rarity)
         {
@@ -65,7 +65,6 @@ namespace SlimeBreaker
                 UpgradeKind.Health => "+" + p + " max HP",
                 UpgradeKind.AttackRate => "-" + p + " attack cooldown",
                 UpgradeKind.Dash => "-" + p + " dash cooldown",
-                UpgradeKind.Range => "+" + p + " spell range",
                 UpgradeKind.Xp => "+" + p + " EXP gain",
                 UpgradeKind.Armor => "-" + p + " damage taken",
                 UpgradeKind.Lifesteal => "+" + p + " lifesteal",

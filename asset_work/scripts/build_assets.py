@@ -48,11 +48,17 @@ PALETTE = {
     "crystal": (0.55, 0.90, 1.0, 1),
     "staff_wood": (0.36, 0.22, 0.14, 1),
     # enemies
-    "slime": (0.22, 0.82, 0.48, 1),
+    "slime": (0.07, 0.66, 0.20, 1),
     "slime_dark": (0.12, 0.58, 0.34, 1),
-    "slime_fast": (0.15, 0.78, 1.0, 1),
+    "slime_fast": (0.02, 0.52, 0.95, 1),
     "slime_fin": (0.98, 0.84, 0.22, 1),
-    "slime_tank": (0.46, 0.32, 0.62, 1),
+    "slime_water": (0.05, 0.30, 1.0, 1),
+    "slime_fire": (1.0, 0.13, 0.04, 1),
+    "slime_bomb": (1.0, 0.66, 0.05, 1),
+    "flame_tip": (1.0, 0.62, 0.10, 1),
+    "fuse": (0.30, 0.20, 0.12, 1),
+    "cap": (0.09, 0.08, 0.13, 1),
+    "slime_tank": (0.27, 0.12, 0.52, 1),
     "rock": (0.45, 0.47, 0.52, 1),
     "king": (0.82, 0.18, 0.42, 1),
     "king_cape": (0.32, 0.08, 0.22, 1),
@@ -99,6 +105,7 @@ PALETTE = {
 EMISSIVE = {
     "slime": 0.35,
     "slime_fast": 0.35,
+    "flame_tip": 1.0,
     "king": 0.35,
     "gem": 0.9,
     "crystal": 1.0,
@@ -146,6 +153,7 @@ def make_textures():
     here = os.path.dirname(os.path.abspath(__file__))
     if MODE not in ("hero", "slime"):
         sh(["python3", os.path.join(here, "build_textures.py"), TEX])
+        sh(["python3", os.path.join(here, "build_fx_sprites.py"), TEX])
     if MODE in ("hero", "all"):
         sh(["python3", os.path.join(here, "build_hero_face.py"), TEX])
     return {
@@ -1278,13 +1286,24 @@ def build_hero(mats, mixamo=False):
     return arm, mesh, actions
 
 
-# Menu clips retargeted from the owner's Mixamo downloads: action name -> (file, mirrored). The files may be used in
-# the game but not redistributed, so neither they nor CHR_Hero_Mixamo.fbx are committed (.gitignore).
+# Clips retargeted from the owner's Mixamo downloads. The files may be used in the game but not redistributed, so neither
+# they nor CHR_Hero_Mixamo.fbx are committed (.gitignore). Menu* play in the lobby; the others replace the hero's own clip
+# of the same name (ProjectSetup.HeroClips). Fields: file, mirrored, first and last frame (None = all), playback speed, and
+# whether the staff arm follows the clip too (otherwise it just holds the staff).
 MIXAMO_DIR = os.environ.get("MIXAMO_DIR", os.path.expanduser("~/github-repos/gitgit3d/data/mixamo"))
 MIXAMO_CLIPS = {
-    "MenuIdle": ("Happy Idle Variation 2.fbx", False),
-    "MenuWave": ("Standing Greeting.fbx", True),   # mirrored: the right hand holds the staff
+    "MenuIdle": ("Happy Idle Variation 2.fbx", False, None, 1.0, False),
+    "MenuWave": ("Standing Greeting.fbx", True, None, 1.0, False),   # mirrored: the right hand holds the staff
+    "MenuLaugh": ("Laughing.fbx", False, (60, 190), 1.1, False),
+    "MenuLook": ("Look Around.fbx", False, None, 1.0, False),
+    "Idle": ("Happy Idle Variation 1.fbx", False, None, 1.0, False),
+    "Cast": ("One Handed Casting Spell Upwards.fbx", False, (12, 58), 1.6, True),
+    "Victory": ("Super Excited.fbx", False, (18, 118), 1.35, True),
+    "Death": ("Knocked Over And Falling To The Ground.fbx", False, None, 1.2, False),
 }
+if os.environ.get("MIXAMO_TRY"):
+    MIXAMO_CLIPS = {name.split(".")[0].replace(" ", ""): (name, False, None, 1.0, True) for name in os.environ["MIXAMO_TRY"].split(";")}
+STAFF_ARM = {"Shoulder.R": "RightShoulder", "UpperArm.R": "RightArm", "Forearm.R": "RightForeArm", "Hand.R": "RightHand"}
 MIXAMO_BONES = {
     "Hips": "Hips", "Spine": "Spine", "Chest": "Spine2", "Neck": "Neck", "Head": "Head",
     "Shoulder.L": "LeftShoulder", "UpperArm.L": "LeftArm", "Forearm.L": "LeftForeArm", "Hand.L": "LeftHand",
@@ -1293,7 +1312,7 @@ MIXAMO_BONES = {
 }
 
 
-def read_mixamo(arm, path, mirror):
+def read_mixamo(arm, path, mirror, span, speed, staff_arm):
     """World-space bone turns of a Mixamo clip, frame by frame: [{bone: quaternion}, hips offset]."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=path, ignore_leaf_bones=True)
@@ -1314,25 +1333,29 @@ def read_mixamo(arm, path, mirror):
         return mathutils.Quaternion((q.w, q.x, -q.y, -q.z)) if mirror else q
 
     rest, align = {}, {}
-    chain = {"UpperArm.L": "LeftForeArm", "Forearm.L": "LeftHand", "UpLeg.L": "LeftLeg", "Leg.L": "LeftFoot", "UpLeg.R": "RightLeg", "Leg.R": "RightFoot"}
-    for bone_name, mixamo_name in MIXAMO_BONES.items():
+    bones = {**MIXAMO_BONES, **(STAFF_ARM if staff_arm else {})}
+    chain = {"UpperArm.R": "RightForeArm", "Forearm.R": "RightHand", "UpperArm.L": "LeftForeArm", "Forearm.L": "LeftHand", "UpLeg.L": "LeftLeg", "Leg.L": "LeftFoot", "UpLeg.R": "RightLeg", "Leg.R": "RightFoot"}
+    for bone_name, mixamo_name in bones.items():
         rest[bone_name] = (turn @ src.data.bones[source(mixamo_name)].matrix_local.to_3x3()).to_quaternion()
         align[bone_name] = mathutils.Quaternion()
-        if bone_name in chain:
+        if bone_name in chain and bone_name in bones:
             # The two rigs rest in different poses (T against A), so limbs are matched by direction.
             a, b = src.data.bones[source(mixamo_name)].head_local, src.data.bones[source(chain[bone_name])].head_local
             mine = arm.data.bones[bone_name]
             align[bone_name] = (mine.tail_local - mine.head_local).normalized().rotation_difference(flip_v(turn @ (b - a)).normalized())
     align["Hand.L"] = align["Forearm.L"]
+    if staff_arm:
+        align["Hand.R"] = align["Forearm.R"]
     hips = src.data.bones[source("Hips")]
     floor = min((world @ b.head_local).z for b in src.data.bones)
     scale = arm.data.bones["Hips"].head_local.z / ((world @ hips.head_local).z - floor)
-    first, last = (int(round(f)) for f in src.animation_data.action.frame_range)
+    first, last = span or tuple(int(round(f)) for f in src.animation_data.action.frame_range)
     frames = []
-    for frame in range(first, last + 1):
-        bpy.context.scene.frame_set(frame)
+    for step in range(int((last - first) / speed) + 1):
+        at = first + step * speed
+        bpy.context.scene.frame_set(int(at), subframe=at % 1.0)
         turns = {}
-        for bone_name, mixamo_name in MIXAMO_BONES.items():
+        for bone_name, mixamo_name in bones.items():
             posed = (world @ src.pose.bones[source(mixamo_name)].matrix).to_quaternion()
             turns[bone_name] = flip_q(posed @ rest[bone_name].inverted()) @ align[bone_name]
         offset = flip_v(world @ src.pose.bones[source("Hips")].head - world @ hips.head_local) * scale
@@ -1608,8 +1631,8 @@ def animate_hero(arm, mixamo=False):
         glow = pulse(t, 0.55, 0.8)
         bone(arm, "StaffTip").scale = (1 + glow * 0.5, 1 + glow * 0.5, 1 + glow * 0.5)
 
-    def mixamo_clip(path, mirror):
-        clip = read_mixamo(arm, path, mirror)
+    def mixamo_clip(path, mirror, span, speed, staff_arm):
+        clip = read_mixamo(arm, path, mirror, span, speed, staff_arm)
         rest = {b.name: b.matrix_local.to_3x3().to_quaternion() for b in arm.data.bones}
         previous = {}
 
@@ -1641,7 +1664,16 @@ def animate_hero(arm, mixamo=False):
                     pb = bone(arm, name)
                     d = (pb.tail - pb.head).normalized()
                     aim(name, (sign * max(sign * d.x, 0.14), d.y * 0.6, d.z))
-            staff_world_pitch(-0.10)
+            if staff_arm:
+                pb = bone(arm, "UpperArm.R")
+                d = (pb.tail - pb.head).normalized()
+                aim("UpperArm.R", (max(d.x, 0.45), min(d.y, -0.12), d.z))
+                # The staff points up out of the fist and tips a little with the forearm.
+                pb = bone(arm, "Forearm.R")
+                d = (pb.tail - pb.head).normalized()
+                aim("Staff", (0.40 + d.x * 0.35, -0.12 + d.y * 0.35, 1.0))
+            else:
+                staff_world_pitch(-0.10)
             # Hat tip, hair and cape are ours: they trail the head's turn.
             nod = bone(arm, "Head").rotation_euler
             hat(tip=math.sin(phase * 2 + 1.0) * 0.10 - nod.x * 0.3)
@@ -1652,8 +1684,8 @@ def animate_hero(arm, mixamo=False):
 
     if mixamo:
         actions = []
-        for name, (filename, mirror) in MIXAMO_CLIPS.items():
-            length, pose = mixamo_clip(os.path.join(MIXAMO_DIR, filename), mirror)
+        for name, (filename, *options) in MIXAMO_CLIPS.items():
+            length, pose = mixamo_clip(os.path.join(MIXAMO_DIR, filename), *options)
             actions.append(add_action(arm, name, length, pose))
         return actions
 
@@ -1770,7 +1802,7 @@ def build_slime(name, body_mat, radius, height_scale, kind, mats):
             if vert.co.z < center_z - radius * height_scale * 0.6:
                 vert.co.z = max(vert.co.z, 0.0) * 0.9 + 0.02
         p = [assign(body, ["Body", "Top"], body_mat, sharpness=3.0)]
-        for index in range(3):
+        for index in range(3 if kind == "tank" else 0):
             angle = index * 2.1 + 0.4
             p.append(assign(add_sphere(f"{name}_blob{index}", radius * 0.22, (math.cos(angle) * radius * 0.5, math.sin(angle) * radius * 0.4 + 0.1, top - radius * 0.1), seg=14, rings=10), "Top", body_mat))
         def surface_y(x, z):
@@ -1778,20 +1810,52 @@ def build_slime(name, body_mat, radius, height_scale, kind, mats):
             inner = radius * radius - (x / 1.05) ** 2 - ((z - center_z) / height_scale) ** 2
             return -0.98 * math.sqrt(max(0.0, inner))
 
-        eye_z = center_z + radius * 0.18
+        # Face: big glossy eyes, pink cheeks and one expression per kind, so a glance tells who is who.
+        eye_z = center_z + radius * 0.10
         for side in (-1, 1):
-            x = radius * 0.3 * side
-            eye_y = surface_y(x, eye_z) + radius * 0.02
-            p.append(assign(add_sphere(f"{name}_eye{side}", radius * 0.17, (x, eye_y, eye_z), scale=(1, 0.4, 1.25), seg=18, rings=10, rot=(0, 0, 0.3 * side)), "Body", mats["eye_white"]))
-            p.append(assign(add_sphere(f"{name}_iris{side}", radius * 0.11, (x, eye_y - radius * 0.05, eye_z - radius * 0.01), scale=(1, 0.4, 1.2), seg=16, rings=10, rot=(0, 0, 0.3 * side)), "Body", mats["pupil"]))
-            p.append(assign(add_sphere(f"{name}_shine{side}", radius * 0.045, (x - radius * 0.03 * side, eye_y - radius * 0.09, eye_z + radius * 0.05), seg=10, rings=6), "Body", mats["eye_highlight"]))
-        mouth_z = eye_z - radius * 0.3
-        p.append(assign(add_sphere(f"{name}_mouth", radius * 0.09, (0, surface_y(0, mouth_z) + radius * 0.01, mouth_z), scale=(1.6, 0.4, 0.6), seg=12, rings=6), "Body", mats["pupil"]))
-        eye_y = surface_y(radius * 0.3, eye_z)
+            x = radius * 0.36 * side
+            eye_y = surface_y(x, eye_z) + radius * 0.03
+            p.append(assign(add_sphere(f"{name}_eye{side}", radius * 0.19, (x, eye_y, eye_z), scale=(0.95, 0.35, 1.3), seg=18, rings=12, rot=(0, 0, 0.36 * side)), "Body", mats["pupil"]))
+            p.append(assign(add_sphere(f"{name}_shine{side}", radius * 0.075, (x - radius * 0.06, eye_y - radius * 0.075, eye_z + radius * 0.10), scale=(1, 0.5, 1.1), seg=10, rings=8), "Body", mats["eye_highlight"]))
+            p.append(assign(add_sphere(f"{name}_shine2{side}", radius * 0.035, (x + radius * 0.06, eye_y - radius * 0.07, eye_z - radius * 0.10), scale=(1, 0.5, 1), seg=8, rings=6), "Body", mats["eye_highlight"]))
+            cheek_x, cheek_z = radius * 0.62 * side, eye_z - radius * 0.24
+            p.append(assign(add_sphere(f"{name}_blush{side}", radius * 0.12, (cheek_x, surface_y(cheek_x, cheek_z) + radius * 0.03, cheek_z), scale=(1.25, 0.35, 0.7), seg=12, rings=8, rot=(0, 0, 0.7 * side)), "Body", mats["blush"]))
+            if kind in ("fast", "fire"):
+                brow_z = eye_z + radius * 0.30
+                p.append(assign(add_cube(f"{name}_brow{side}", radius * 0.34, (x, surface_y(x, brow_z) - radius * 0.02, brow_z), scale=(1.0, 0.22, 0.22), rot=(0, -0.42 * side, 0.36 * side)), "Body", mats["pupil"]))
+        mouth_z = eye_z - radius * 0.26
+        mouth_y = surface_y(0, mouth_z) + radius * 0.02
+        wide, tall = {"normal": (1.7, 0.8), "fast": (1.9, 0.45), "tank": (1.6, 0.35), "water": (0.75, 1.0), "fire": (2.0, 0.9), "bomb": (0.9, 0.6)}[kind]
+        p.append(assign(add_sphere(f"{name}_mouth", radius * 0.09, (0, mouth_y, mouth_z), scale=(wide, 0.4, tall), seg=14, rings=8), "Body", mats["mouth"]))
+        if kind == "normal":
+            # A sprout with two leaves.
+            p.append(assign(path_tube(f"{name}_stem", [(0, 0, top - radius * 0.06), (radius * 0.03, 0, top + radius * 0.18), (radius * 0.10, 0, top + radius * 0.34)], radius * 0.05, 8), "Top", mats["leaf"]))
+            for side in (-1, 1):
+                p.append(assign(add_sphere(f"{name}_leaf{side}", radius * 0.26, (radius * (0.10 + 0.24 * side), 0, top + radius * 0.42), scale=(1.15, 0.6, 0.28), seg=16, rings=10, rot=(0, -0.45 * side, 0)), "Top", mats["leaf_light"]))
+        elif kind == "water":
+            # The body runs up into a curled drop, with droplets floating round it.
+            tip = [(0, 0, top - radius * 0.30), (0, 0, top), (0, radius * 0.03, top + radius * 0.24), (radius * 0.05, radius * 0.10, top + radius * 0.44), (radius * 0.16, radius * 0.14, top + radius * 0.56)]
+            p.append(assign(loft(f"{name}_crest", tip, [radius * r for r in (0.62, 0.40, 0.22, 0.11, 0.03)], segments=18, steady=True), "Top", body_mat))
+            for index in range(3):
+                angle = index * 2.1 + 0.9
+                p.append(assign(add_sphere(f"{name}_blob{index}", radius * (0.13 - 0.02 * index), (math.cos(angle) * radius * 0.85, math.sin(angle) * radius * 0.6, top + radius * (0.05 + 0.14 * index)), seg=12, rings=8), "Top", body_mat))
+        elif kind == "fire":
+            # Flame tuft and two little horns.
+            for index, (x, y, height, width) in enumerate(((0, 0.05, 1.0, 0.36), (-0.30, 0.02, 0.62, 0.26), (0.30, 0.02, 0.66, 0.26), (0.05, 0.32, 0.7, 0.28))):
+                root = (x * radius, y * radius, top - radius * 0.22)
+                flame_tip = ((x * 1.35 + 0.10) * radius, (y + 0.14) * radius, top + radius * (height - 0.22))
+                p.append(assign(lock(f"{name}_flame{index}", root, flame_tip, width * radius, width * radius * 0.8, bend=(0.10 * radius, 0.0)), "Top", mats["flame_tip"]))
+            for side in (-1, 1):
+                p.append(assign(add_cone(f"{name}_horn{side}", radius * 0.13, radius * 0.36, (radius * 0.62 * side, -radius * 0.12, top - radius * 0.16), rot=(0, 0.6 * side, 0), vertices=10), "Top", mats["cap"]))
+        elif kind == "bomb":
+            # Black cap, fuse and a glowing spark.
+            p.append(assign(add_cylinder(f"{name}_cap", radius * 0.34, radius * 0.20, (0, 0, top + radius * 0.02), vertices=18), "Top", mats["cap"]))
+            p.append(assign(path_tube(f"{name}_fuse", [(0, 0, top + radius * 0.10), (radius * 0.05, 0, top + radius * 0.34), (radius * 0.20, 0, top + radius * 0.46), (radius * 0.34, 0, top + radius * 0.44)], radius * 0.05, 8), "Top", mats["fuse"]))
+            p.append(assign(star(f"{name}_spark", radius * 0.20, radius * 0.09, (radius * 0.38, 0, top + radius * 0.44)), "Top", mats["star"]))
         if kind == "fast":
             for side in (-1, 1):
-                p.append(assign(add_cone(f"{name}_fin{side}", radius * 0.2, radius * 0.7, (radius * 0.95 * side, 0.08, center_z + radius * 0.1), rot=(0.3, 1.25 * side, 0.3 * side), vertices=10), "Body", mats["slime_fin"]))
-            p.append(assign(add_cone(f"{name}_crest", radius * 0.16, radius * 0.6, (0, 0.2, top - radius * 0.05), rot=(-1.1, 0, 0), vertices=10), "Top", mats["slime_fin"]))
+                p.append(assign(add_cone(f"{name}_fin{side}", radius * 0.34, radius * 1.0, (radius * 0.95 * side, 0.08, center_z + radius * 0.1), rot=(0.3, 1.25 * side, 0.3 * side), vertices=10), "Body", mats["slime_fin"]))
+            p.append(assign(add_cone(f"{name}_crest", radius * 0.30, radius * 0.95, (0, 0.2, top - radius * 0.05), rot=(-1.1, 0, 0), vertices=10), "Top", mats["slime_fin"]))
         elif kind == "tank":
             helmet = add_ico(f"{name}_helmet", radius * 0.62, (0, 0.05, top - radius * 0.25), scale=(1.2, 1.0, 0.6), subdiv=2)
             displace(helmet, radius * 0.1, seed=3)
@@ -1803,7 +1867,7 @@ def build_slime(name, body_mat, radius, height_scale, kind, mats):
             for side in (-1, 1):
                 p.append(assign(add_cube(f"{name}_brow{side}", radius * 0.3, (radius * 0.3 * side, surface_y(radius * 0.3, eye_z + radius * 0.22) + radius * 0.02, eye_z + radius * 0.22), scale=(1.1, 0.3, 0.25), rot=(0, 0, 0.35 * side)), "Body", mats["rock"]))
     # Same ink outline as the hero: body, blobs, fins and armour only (the face stays clean).
-    p += outline_hulls(p, mats["outline"], radius * 0.034, only=("_body", "_blob", "_nub", "_fin", "_crest", "_helmet", "_plate"))
+    p += outline_hulls(p, mats["outline"], radius * 0.034, only=("_body", "_blob", "_nub", "_fin", "_crest", "_helmet", "_plate", "_leaf", "_flame", "_horn", "_cap"))
     mesh = join(p, name)
     bind(mesh, arm)
 
@@ -2177,12 +2241,12 @@ def produce_character(asset_id, folder, builder, preview_distance, preview_heigh
 
 def produce_hero_mixamo(mats):
     """FBX with only the armature (and one triangle) for the Mixamo menu clips; the hero prefab plays them because the bone paths are the same."""
-    missing = [f for f, _ in MIXAMO_CLIPS.values() if not os.path.exists(os.path.join(MIXAMO_DIR, f))]
+    missing = [f for f, *_ in MIXAMO_CLIPS.values() if not os.path.exists(os.path.join(MIXAMO_DIR, f))]
     if missing:
         print("MIXAMO_SKIP file tidak ada di", MIXAMO_DIR, missing, flush=True)
         return
     arm, mesh, _actions = build_hero(mats, mixamo=True)
-    render_action_frames(arm, "CHR_Hero_Mixamo", 0.8, 3.6, 1.25, [("MenuIdle", (0.0, 0.33, 0.66)), ("MenuWave", (0.2, 0.35, 0.45, 0.55, 0.65, 0.8))])
+    render_action_frames(arm, "CHR_Hero_Mixamo", 0.8, 3.6, 1.25, [(name, (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)) for name in MIXAMO_CLIPS])
     # Keep one skinned triangle: without the mesh node Unity roots the file differently and the clips lay the hero down.
     bm = bmesh.new()
     bm.from_mesh(mesh.data)
@@ -2253,6 +2317,9 @@ def main():
         produce_character("ENM_Slime_Normal", "Enemies/Slime", lambda: build_slime("ENM_Slime_Normal", mats["slime"], 0.48, 0.9, "normal", mats), 3.2, 1.2, 0.4)
         produce_character("ENM_Slime_Fast", "Enemies/Slime", lambda: build_slime("ENM_Slime_Fast", mats["slime_fast"], 0.36, 0.72, "fast", mats), 2.8, 1.05, 0.3)
         produce_character("ENM_Slime_Tank", "Enemies/Slime", lambda: build_slime("ENM_Slime_Tank", mats["slime_tank"], 0.62, 1.05, "tank", mats), 3.8, 1.45, 0.55)
+        for kind in ("water", "fire", "bomb"):
+            asset = "ENM_Slime_" + kind.capitalize()
+            produce_character(asset, "Enemies/Slime", lambda: build_slime(asset, mats["slime_" + kind], 0.44, 0.95, kind, mats), 3.0, 1.2, 0.42)
         produce_character("BOSS_SlimeKing", "Enemies/SlimeKing", lambda: build_slime("BOSS_SlimeKing", mats["king"], 0.95, 1.05, "king", mats), 5.5, 2.1, 0.9)
         hero_studio_off(studio)
         write_catalog(merge=True)
@@ -2284,6 +2351,9 @@ def main():
         produce_character("ENM_Slime_Normal", "Enemies/Slime", lambda: build_slime("ENM_Slime_Normal", mats["slime"], 0.48, 0.9, "normal", mats), 3.2, 1.2, 0.4)
         produce_character("ENM_Slime_Fast", "Enemies/Slime", lambda: build_slime("ENM_Slime_Fast", mats["slime_fast"], 0.36, 0.72, "fast", mats), 2.8, 1.05, 0.3)
         produce_character("ENM_Slime_Tank", "Enemies/Slime", lambda: build_slime("ENM_Slime_Tank", mats["slime_tank"], 0.62, 1.05, "tank", mats), 3.8, 1.45, 0.55)
+        for kind in ("water", "fire", "bomb"):
+            asset = "ENM_Slime_" + kind.capitalize()
+            produce_character(asset, "Enemies/Slime", lambda: build_slime(asset, mats["slime_" + kind], 0.44, 0.95, kind, mats), 3.0, 1.2, 0.42)
         produce_character("BOSS_SlimeKing", "Enemies/SlimeKing", lambda: build_slime("BOSS_SlimeKing", mats["king"], 0.95, 1.05, "king", mats), 5.5, 2.1, 0.9)
 
         env = "Environment/ForestArena"

@@ -1,6 +1,6 @@
 # Desain gameplay
 
-Dumpling Witch (nama kode proyek: Slime Breaker) adalah action roguelite 3D offline untuk Android, landscape, target 60 fps.
+Dumpling Witch (nama kode proyek: Slime Breaker) adalah action roguelite 3D offline untuk Android, potret, target 60 fps.
 
 Satu run berlangsung di arena radius 22 m selama **100 lantai**. Level hero terpisah, maksimum **999**. Setiap lantai, cuaca dan siang/malam berganti. Setiap 10 lantai biome map berganti. Setiap 10 lantai muncul slime boss unik. Mengalahkan **Royal Slime** di lantai 100 menamatkan permainan.
 
@@ -83,23 +83,24 @@ Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lan
 
 Pengaturan memuat dua slider volume (disimpan di save meta, `musicLevel`/`sfxLevel`): **Musik (BGM)** mengatur musik, **Suara game** mengatur efek suara dan ambience (hujan, angin, bed biome). Peluru musuh (slime ranged dan boss) tidak punya suara saat mengenai hero; yang terdengar hanya bunyi hit milik hero (`playerhit`).
 
-## Kesulitan (Easy / Normal / Hard)
+## Keseimbangan (sejak 0.39.0 hanya satu mode)
 
-Dipilih di menu utama (dropdown KESULITAN, bawaan Normal, tersimpan di save meta) untuk run baru; run yang disimpan (Lanjutkan) tetap memakai kesulitan saat run dimulai. **Hard** adalah keseimbangan asli; Normal dan Easy mengubah angka berikut (semuanya di `Difficulty.For`):
+Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `RunRules` (HP slime x0,85, damage monster x0,75, jeda spawn x1,15, HP boss 7.500 per tingkat, EXP x1,25, power-up tiap 10 level), `BalanceConfig.baseHealth` 125, kartu level +0,2/0,6/1/2%, dan drop 8%. Run lama dari mode Easy/Hard dilanjutkan dengan angka ini.
 
-| | Easy | Normal | Hard |
-|---|---|---|---|
-| Damage monster (slime, peluru ranged) | ×0,5 | ×0,75 | ×1 |
-| HP monster | ×0,7 | ×0,85 | ×1 |
-| Jeda spawn monster | ×1,35 (lebih jarang) | ×1,15 | ×1 |
-| HP boss | ×0,5 (lantai 10 = 5.000) | ×0,75 (7.500) | ×1 (10.000) |
-| Damage boss (kontak + skill) | ×0,5 | ×0,75 | ×1 |
-| HP awal hero | ×1,5 (150) | ×1,25 (125) | ×1 (100) |
-| Bonus kartu level-up | ×3 (Ultra 3,0%) | ×2 (2,0%) | ×1 (1,0%) |
-| Peluang slime menjatuhkan item | 15% | 8% | 5% |
-| EXP | ×1,5 | ×1,25 | ×1 |
+Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 nyawa, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
 
-Alasan: kematian utama berasal dari damage kontak ke hero 100 HP, jadi damage monster dan HP hero yang paling menurunkan kesulitan; kartu level-up dan drop item hanya menambah kekuatan pelan-pelan (kartu hanya 0,1–1%), jadi dipakai sebagai pelengkap. Peluang rarity kartu dan item (65/20/10/5%) dan stat item per level tidak berubah di semua kesulitan. Install baru mulai di Normal; save lama tanpa pilihan juga Normal, run lama yang tersimpan dianggap Hard.
+## Slime dan cara menyerangnya
+
+| Slime | Ciri | Serangan (`AttackStyle`) |
+|---|---|---|
+| Hijau | tunas daun | Leap: merunduk, lalu melompat ke titik hero berdiri |
+| Cyan | sirip | Charge: jalur panah di tanah, lalu menyeruduk lurus |
+| Ungu batu | tempurung | Slam: hantaman melingkar |
+| Biru | tetes air | Shoot: jalan acak, tembak air (memperlambat), jalan acak lagi |
+| Merah | api di kepala | Shoot: jalan acak, bola api (bara di tanah), jalan acak lagi |
+| Kuning | sumbu bom | Bomb: mendekat, membengkak, meledak (dihitung sebagai kalah) |
+
+Semua serangan jarak dekat memberi tanda di tanah (`GroundMark`) sebelum melukai. Sebelum slime muncul ada rune di tanah selama 0,9 detik dan denyut di minimap (`EnemySpawner.Arrive`, `Minimap`).
 
 ## Item dan inventori
 
@@ -128,7 +129,7 @@ Setiap kartu level-up mendapat **rarity** acak (berlaku untuk semua jenis upgrad
 | Legend | ungu | 10% | +0,5% |
 | Ultra | oranye | 5% | +1% |
 
-Kenaikan berlaku sebagai persen stat: DMG, HP, MOVE, RANGE dikali (1 + p); cooldown serangan/dash dikali (1 − p); EXP, DEF, LS, CRIT RATE, CRIT ditambah p poin persen. DMG dan HP menyimpan pecahan (`damageCarry`/`healthCarry`) agar kartu kecil tetap terakumulasi. Status HUD menampilkan persen dengan 0,1% presisi.
+Kenaikan berlaku sebagai persen stat: DMG, HP, MOVE dikali (1 + p); cooldown serangan/dash dikali (1 − p); EXP, DEF, LS, CRIT RATE, CRIT ditambah p poin persen. DMG dan HP menyimpan pecahan (`damageCarry`/`healthCarry`) agar kartu kecil tetap terakumulasi. Status HUD menampilkan persen dengan 0,1% presisi.
 
 
 Setiap naik level, serangan dasar otomatis **+10**, lalu pilihan 3 upgrade (nama berbahasa Inggris): **Power** (+20% damage), **Swiftness** (+12% gerak), **Vitality** (+25 HP), **Attack Speed**, **Dash**, **Reach** (+20% jangkauan), **EXP**, **Defender** (-8% damage masuk, cap 60%), **Lifesteal**, **Crit Rate** (+8% peluang, cap 70%), dan **Critical** (+30% pengali crit, cap 3,5×). Hero mulai hanya dengan damage dasar — **tidak ada critical** sampai mengambil Crit Rate atau Critical. Crit Rate membuka peluang 8% dengan pengali 1,5×; Critical sendiri membuka crit (peluang 8%) dan menaikkan pengali. Serangan yang crit menampilkan angka **CRIT** emas.

@@ -5,7 +5,7 @@ namespace SlimeBreaker
     public class FollowCamera : MonoBehaviour
     {
         public Transform target;
-        public Vector3 offset = new Vector3(0f, 8.3f, -6.9f);
+        public Vector3 offset = new Vector3(0f, 10.4f, -10.8f);
         public float lookHeight = 0.9f;
         public float follow = 7f;
         /// <summary>How far the camera leans toward the hero's travel direction so there is more room to see ahead.</summary>
@@ -34,9 +34,9 @@ namespace SlimeBreaker
         bool focusing;
         Vector3 focusOffset;
         float focusLookHeight;
-        static readonly Vector3 CinematicOffset = new Vector3(0f, 4.8f, -5.1f);
+        static readonly Vector3 CinematicOffset = new Vector3(0f, 6.4f, -7.4f);
         /// <summary>Tight, low angle used for the boss enrage cutscene.</summary>
-        public static readonly Vector3 CloseUpOffset = new Vector3(0f, 2.6f, -3.6f);
+        public static readonly Vector3 CloseUpOffset = new Vector3(0f, 3.6f, -5.4f);
 
         public bool IsFocusing => focusing;
         public Transform FocusTarget => focusing ? target : null;

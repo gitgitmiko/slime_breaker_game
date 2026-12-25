@@ -5,7 +5,7 @@ namespace SlimeBreaker
 {
     /// <summary>
     /// Floors 1–100. Each floor rebuilds the arena: weather and day/night rotate every floor,
-    /// biome changes every ten floors. Power-ups drop every few hero levels (see <see cref="DifficultyProfile.powerUpEvery"/>).
+    /// biome changes every ten floors. Power-ups drop every few hero levels (see <see cref="RunRules.PowerUpEvery"/>).
     /// The hero walks in through the south door of the arena. Clearing the floor kill quota (N×10 slimes on lantai N) or beating a boss
     /// opens the north door; walking through it advances the floor. Entering a boss floor plays an ad first.
     /// Every ten floors a unique boss is announced, the camera zooms in, and regular spawning
@@ -86,7 +86,7 @@ namespace SlimeBreaker
                 FloorCleared = FloorKills >= RunRules.KillQuota(Floor) && !RunRules.IsBossFloor(Floor);
                 RunSeed = resume.runSeed != 0 ? resume.runSeed : resume.themeSeed;
                 Theme = resume.ToTheme();
-                HandledPowerTiers = resume.level / Difficulty.Profile.powerUpEvery;
+                HandledPowerTiers = resume.level / RunRules.PowerUpEvery;
                 HandledBossTiers = Floor / RunRules.BossEvery;
                 if (resume.intermission)
                     HandledBossTiers = Mathf.Max(0, HandledBossTiers - 1);
@@ -162,7 +162,7 @@ namespace SlimeBreaker
                 return;
 
             int level = flow.Stats.level;
-            int power = level / Difficulty.Profile.powerUpEvery;
+            int power = level / RunRules.PowerUpEvery;
             if (HandledPowerTiers < power)
             {
                 int crystals = power - HandledPowerTiers;

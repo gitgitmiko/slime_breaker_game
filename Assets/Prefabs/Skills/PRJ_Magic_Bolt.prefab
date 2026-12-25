@@ -168,7 +168,7 @@ MonoBehaviour:
   speed: 17
   turnRate: 12
   hitRadius: 0.45
-  lifetime: 2.5
+  lifetime: 3.5
   hitSfx: bolthit
   hitVfx: hit
   spin: 540

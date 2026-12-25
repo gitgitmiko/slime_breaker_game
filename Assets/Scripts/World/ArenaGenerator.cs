@@ -403,6 +403,15 @@ namespace SlimeBreaker
                 ambientBoost *= 1.0f + (MinDaySun - intensity) * 0.6f;
                 intensity = MinDaySun;
             }
+            if (theme.IsNight)
+            {
+                // Phones show a tall slice of the arena: the far slimes need more moonlight than the hero's lamp gives.
+                intensity *= 1.5f;
+                ambientBoost *= 1.7f;
+            }
+            // Fog distances were authored for a camera 11 m from the hero; the portrait camera stands 15 m away.
+            fogStart += 7f;
+            fogEnd += 12f;
             sky *= ambientBoost;
             equator *= ambientBoost;
             groundAmbient *= ambientBoost;
@@ -493,8 +502,8 @@ namespace SlimeBreaker
             lightObject.transform.localPosition = new Vector3(0f, 1.7f, 0f);
             heroLight = lightObject.AddComponent<Light>();
             heroLight.type = LightType.Point;
-            heroLight.range = 8f;
-            heroLight.intensity = 2.2f;
+            heroLight.range = 13f;
+            heroLight.intensity = 3.4f;
             heroLight.color = new Color(1f, 0.85f, 0.6f);
             heroLight.shadows = LightShadows.None;
         }

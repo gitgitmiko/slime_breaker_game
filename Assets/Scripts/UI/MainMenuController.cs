@@ -26,18 +26,8 @@ namespace SlimeBreaker
         public Button continueButton;
         public Text continueLabel;
         public SettingsPanel settings;
-        /// <summary>Easy / Normal / Hard picker for the next new run (index = DifficultyLevel).</summary>
-        public Dropdown difficultyDropdown;
-        /// <summary>Unused by the lobby layout (kept for older scenes that sized a card around the buttons).</summary>
-        public RectTransform card;
-        /// <summary>The difficulty block above Continue; it slides by <see cref="continueSlot"/> into Continue's place when there is no run to continue.</summary>
-        public RectTransform body;
-        public float continueSlot = -160f;
 
         SaveData save;
-        float fullCardHeight;
-        float bodyRest;
-        bool hasBodyRest;
         Quaternion showcaseRest;
         bool hasRest;
 
@@ -58,15 +48,13 @@ namespace SlimeBreaker
         {
             save = SaveService.Load();
             if (damageButton != null)
-                damageButton.onClick.AddListener(() => Buy(ref save.damageRank, damageLabel, "Damage"));
+                damageButton.onClick.AddListener(() => Buy(data => ref data.damageRank));
             if (healthButton != null)
-                healthButton.onClick.AddListener(() => Buy(ref save.healthRank, healthLabel, "Nyawa"));
+                healthButton.onClick.AddListener(() => Buy(data => ref data.healthRank));
             if (speedButton != null)
-                speedButton.onClick.AddListener(() => Buy(ref save.speedRank, speedLabel, "Laju"));
+                speedButton.onClick.AddListener(() => Buy(data => ref data.speedRank));
             if (continueButton != null)
                 continueButton.onClick.AddListener(Continue);
-            if (difficultyDropdown != null)
-                difficultyDropdown.onValueChanged.AddListener(value => ChooseDifficulty((DifficultyLevel)value));
             Refresh();
         }
 
@@ -91,20 +79,13 @@ namespace SlimeBreaker
             settings?.Show();
         }
 
-        /// <summary>Difficulty of the next new run (a saved run keeps the one it started on).</summary>
-        public void ChooseDifficulty(DifficultyLevel level)
-        {
-            AudioService.Instance?.Play("ui");
-            // Re-read the save first: the sound sliders write to it too, and a stale copy would undo them.
-            save = SaveService.Load();
-            save.difficulty = (int)level;
-            SaveService.Save(save);
-            Refresh();
-        }
+        delegate ref int Rank(SaveData data);
 
-        void Buy(ref int rank, Text label, string title)
+        void Buy(Rank rankOf)
         {
+            // Re-read the save (the sound sliders write to it too) and raise the rank in that same copy.
             save = SaveService.Load();
+            ref int rank = ref rankOf(save);
             int cost = baseCost * (rank + 1);
             if (save.gold < cost)
                 return;
@@ -124,40 +105,22 @@ namespace SlimeBreaker
                 int seconds = Mathf.FloorToInt(save.bestRunTime);
                 bestText.text = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
             }
-            SetButton(damageLabel, damageCost, damageButton, "Damage", save.damageRank);
-            SetButton(healthLabel, healthCost, healthButton, "Nyawa", save.healthRank);
-            SetButton(speedLabel, speedCost, speedButton, "Laju", save.speedRank);
-            var current = (DifficultyLevel)Mathf.Clamp(save.difficulty, 0, 2);
-            if (difficultyDropdown != null)
-                difficultyDropdown.SetValueWithoutNotify((int)current);
+            SetButton(damageLabel, damageCost, damageButton, "Damage +" + save.damageRank * RunRules.PermanentDamage, save.damageRank);
+            SetButton(healthLabel, healthCost, healthButton, "Nyawa +" + save.healthRank * RunRules.PermanentHealth, save.healthRank);
+            SetButton(speedLabel, speedCost, speedButton, "Laju +" + Mathf.RoundToInt(save.speedRank * RunRules.PermanentSpeed * 100f) + "%", save.speedRank);
             var run = RunSaveService.Exists() ? RunSaveService.Load() : null;
             bool canContinue = run != null && run.level > 0;
             if (continueButton != null)
                 continueButton.gameObject.SetActive(canContinue);
-            if (body != null)
-            {
-                if (!hasBodyRest)
-                {
-                    bodyRest = body.anchoredPosition.y;
-                    hasBodyRest = true;
-                }
-                body.anchoredPosition = new Vector2(body.anchoredPosition.x, bodyRest + (canContinue ? 0f : continueSlot));
-            }
-            if (card != null)
-            {
-                if (fullCardHeight <= 0f)
-                    fullCardHeight = card.sizeDelta.y;
-                card.sizeDelta = new Vector2(card.sizeDelta.x, canContinue ? fullCardHeight : fullCardHeight - continueSlot);
-            }
             if (continueLabel != null && canContinue)
-                continueLabel.text = "LANJUTKAN\n<size=26>Lv " + run.level + " · Lantai " + Mathf.Max(1, run.floor > 0 ? run.floor : run.stage) + " · " + Difficulty.Label((DifficultyLevel)Mathf.Clamp(run.difficulty, 0, 2)) + "</size>";
+                continueLabel.text = "LANJUTKAN\n<size=26>Lv " + run.level + " · Lantai " + Mathf.Max(1, run.floor > 0 ? run.floor : run.stage) + "</size>";
         }
 
         void SetButton(Text label, Text price, Button button, string title, int rank)
         {
             int cost = baseCost * (rank + 1);
             if (label != null)
-                label.text = price != null ? title + " +" + rank : title + " +" + rank + "\n" + cost + " emas";
+                label.text = title;
             if (price != null)
                 price.text = cost.ToString();
             if (button != null)

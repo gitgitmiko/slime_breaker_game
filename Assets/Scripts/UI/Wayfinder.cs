@@ -52,6 +52,8 @@ namespace SlimeBreaker
             float max = 0.38f;
             if (centered.magnitude > max)
                 centered = centered.normalized * max;
+            // Clear of the bars at the top and the joystick at the bottom.
+            centered.y = Mathf.Clamp(centered.y, -0.24f, 0.27f);
             arrow.gameObject.SetActive(true);
             arrow.anchorMin = arrow.anchorMax = new Vector2(0.5f, 0.5f) + centered;
             arrow.anchoredPosition = Vector2.zero;

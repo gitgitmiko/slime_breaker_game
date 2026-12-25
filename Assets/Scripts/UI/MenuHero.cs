@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SlimeBreaker
 {
-    /// <summary>Matches the menu witch's face to her animation: a calm smile, and a beaming one while she waves.</summary>
+    /// <summary>Matches the menu witch's face to her animation: a calm smile, a beaming one while she waves or laughs.</summary>
     [RequireComponent(typeof(HeroFace))]
     public class MenuHero : MonoBehaviour
     {
@@ -18,11 +18,15 @@ namespace SlimeBreaker
         void Update()
         {
             var state = animator.GetCurrentAnimatorStateInfo(0);
-            bool greeting = state.IsName("Wave") && state.normalizedTime > 0.2f && state.normalizedTime < 0.8f;
-            if (!greeting)
-                face.Show(EyeShape.Open, MouthShape.Smile);
+            float t = state.normalizedTime;
+            if (state.IsName("Wave") && t > 0.2f && t < 0.8f)
+                face.Show(t > 0.35f && t < 0.6f ? EyeShape.Happy : EyeShape.Open, MouthShape.Happy);
+            else if (state.IsName("Laugh") && t > 0.12f && t < 0.88f)
+                face.Show(EyeShape.Happy, MouthShape.Happy);
+            else if (state.IsName("Look") && t > 0.15f && t < 0.7f)
+                face.Show(EyeShape.Surprised, MouthShape.O);
             else
-                face.Show(state.normalizedTime > 0.35f && state.normalizedTime < 0.6f ? EyeShape.Happy : EyeShape.Open, MouthShape.Happy);
+                face.Show(EyeShape.Open, MouthShape.Smile);
         }
     }
 }

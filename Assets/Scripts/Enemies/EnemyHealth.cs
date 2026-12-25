@@ -195,11 +195,10 @@ namespace SlimeBreaker
             if (definition == null)
                 return;
             floor = Mathf.Max(1, floor);
-            var profile = Difficulty.Profile;
-            Current = Difficulty.Scale(RunRules.SlimeMaxHealth(definition.maxHealth, floor), profile.monsterHealth);
+            Current = RunRules.SlimeMaxHealth(definition.maxHealth, floor);
             Max = Current;
             extraDamage = Mathf.Max(0, floor - 1) * RunRules.SlimeDamagePerFloor;
-            ContactDamage = Difficulty.Scale(RunRules.SlimeContactDamage(definition.contactDamage, floor), profile.monsterDamage);
+            ContactDamage = RunRules.SlimeContactDamage(definition.contactDamage, floor);
         }
 
         public void TintBody(Color color)
@@ -275,6 +274,15 @@ namespace SlimeBreaker
                 AudioService.Instance?.Play("hit");
             if (Current > 0)
                 return;
+            Die();
+        }
+
+        /// <summary>A bomb slime blew itself up: it counts as beaten.</summary>
+        public void Detonate()
+        {
+            if (IsDead)
+                return;
+            Current = 0;
             Die();
         }
 

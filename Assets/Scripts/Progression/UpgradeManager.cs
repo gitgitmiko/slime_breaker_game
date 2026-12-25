@@ -31,7 +31,7 @@ namespace SlimeBreaker
             return result;
         }
 
-        /// <summary>Apply a rarity card: every kind grows by the rarity's percentage (0.1 / 0.3 / 0.5 / 1%).</summary>
+        /// <summary>Apply a rarity card: every kind grows by the rarity's percentage (0.2 / 0.6 / 1 / 2%).</summary>
         public void Apply(UpgradeOffer offer, RunStats stats)
         {
             if (!offer.IsValid || stats == null)
@@ -64,9 +64,6 @@ namespace SlimeBreaker
                     break;
                 case UpgradeKind.Dash:
                     stats.dashCooldown = Mathf.Max(0.35f, stats.dashCooldown * (1f - p));
-                    break;
-                case UpgradeKind.Range:
-                    stats.attackRange *= 1f + p;
                     break;
                 case UpgradeKind.Xp:
                     stats.xpMultiplier += p;
@@ -111,9 +108,6 @@ namespace SlimeBreaker
                     break;
                 case UpgradeKind.Dash:
                     stats.dashCooldown = Mathf.Max(0.35f, stats.dashCooldown * (1f - upgrade.amount));
-                    break;
-                case UpgradeKind.Range:
-                    stats.attackRange *= 1f + upgrade.amount;
                     break;
                 case UpgradeKind.Xp:
                     stats.xpMultiplier += upgrade.amount;

@@ -18,6 +18,12 @@ namespace SlimeBreaker
         }
 
         public Entry[] entries;
+        /// <summary>Flat sprites for <see cref="GroundMark"/>.</summary>
+        public Material ringMaterial;
+        public Material discMaterial;
+        public Material laneMaterial;
+        public Material runeMaterial;
+        public Material scorchMaterial;
 
         Dictionary<string, Entry> lookup;
 
@@ -74,6 +80,9 @@ namespace SlimeBreaker
             {
                 foreach (var particles in instance.GetComponentsInChildren<ParticleSystem>())
                 {
+                    // Layers with their own colour (smoke, white flashes) keep it.
+                    if (particles.name == "Fixed")
+                        continue;
                     var main = particles.main;
                     main.startColor = color.Value;
                 }

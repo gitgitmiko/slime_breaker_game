@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98035d48ebf1692568f25ff7219f10ea, type: 3}
   m_Name: ICON_Upgrade_Xp
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.UpgradeDefinition
-  kind: 6
+  kind: 5
   title: EXP
   description: +25% EXP gain
   amount: 0.25

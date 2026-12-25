@@ -480,6 +480,8 @@ namespace SlimeBreaker
                     pos = Around(Vector3.zero, 8f);
                 var instance = Instantiate(minionPrefab, pos, Quaternion.identity);
                 var minion = instance.GetComponent<EnemyHealth>();
+                GroundMark.Rune(pos, 0.75f, 0.7f, minion.definition.signColor);
+                Minimap.Ping(pos, minion.definition.signColor);
                 minion?.Scale(floor);
                 if (wantCarrier && i == 0 && minion != null)
                 {

@@ -643,7 +643,7 @@ namespace SlimeBreaker
         }
 
         /// <summary>Stat cells of the status card, left-to-right, top-to-bottom.</summary>
-        public static readonly string[] StatKeys = { "DMG", "ATK SPD", "CRIT", "CRIT RATE", "RANGE", "MOVE", "LS", "EXP", "DEF", "TAKEN" };
+        public static readonly string[] StatKeys = { "DMG", "ATK SPD", "CRIT", "CRIT RATE", "DASH", "MOVE", "LS", "EXP", "DEF", "TAKEN" };
 
         static readonly Color StatDim = new Color(0.62f, 0.64f, 0.72f);
         static readonly Color StatGold = new Color(1f, 0.82f, 0.3f);
@@ -683,7 +683,7 @@ namespace SlimeBreaker
             SetStat(1, stats.AttacksPerSecond.ToString("0.00") + "/s", Color.white);
             SetStat(2, stats.HasCrit ? stats.critMultiplier.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture) + "x" : "—", stats.HasCrit ? StatGold : StatDim);
             SetStat(3, Pct(stats.HasCrit ? stats.critChance * 100f : 0f) + "%", stats.HasCrit ? StatGold : StatDim);
-            SetStat(4, stats.attackRange.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m", Color.white);
+            SetStat(4, stats.dashCooldown.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "s", Color.white);
             SetStat(5, stats.TotalMoveSpeed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), Color.white);
             SetStat(6, Pct(steal) + "%", steal > 0.01f ? StatGreen : StatDim);
             SetStat(7, "+" + Pct(expBonus) + "%", expBonus > 0.01f ? Color.white : StatDim);

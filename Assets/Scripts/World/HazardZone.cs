@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SlimeBreaker
 {
-    /// <summary>Short-lived puddle or eruption that damages the hero while they stand in it.</summary>
+    /// <summary>Short-lived burning, icy or toxic patch that hurts the hero while they stand in it.</summary>
     public class HazardZone : MonoBehaviour
     {
         public int damage = 4;
@@ -10,34 +10,22 @@ namespace SlimeBreaker
         public float interval = 0.45f;
         public float lifetime = 3.2f;
         public bool chill;
-        public bool burnVisual;
 
+        Color color;
         float age;
         float tick;
+        float puff;
 
         public static HazardZone Drop(Vector3 position, Color color, int damage, float radius, float lifetime, bool chill = false)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "Hazard";
-            Object.Destroy(go.GetComponent<Collider>());
-            go.transform.position = position + Vector3.up * 0.04f;
-            go.transform.localScale = new Vector3(radius * 2f, 0.04f, radius * 2f);
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
-            if (shader != null)
-                renderer.sharedMaterial = new Material(shader);
-            var block = new MaterialPropertyBlock();
-            color.a = 0.55f;
-            renderer.GetPropertyBlock(block);
-            block.SetColor("_BaseColor", color);
-            block.SetColor("_Color", color);
-            renderer.SetPropertyBlock(block);
-            var zone = go.AddComponent<HazardZone>();
+            var zone = new GameObject("Hazard").AddComponent<HazardZone>();
+            zone.transform.position = new Vector3(position.x, 0f, position.z);
             zone.damage = damage;
             zone.radius = radius;
             zone.lifetime = lifetime;
             zone.chill = chill;
+            zone.color = color;
+            GroundMark.Patch(position, radius, lifetime, color);
             return zone;
         }
 
@@ -50,6 +38,13 @@ namespace SlimeBreaker
             {
                 Destroy(gameObject);
                 return;
+            }
+            puff -= Time.deltaTime;
+            if (puff <= 0f && age < lifetime - 0.3f)
+            {
+                puff = 0.22f;
+                Vector2 spot = Random.insideUnitCircle * radius * 0.75f;
+                VfxPlayer.Instance?.Play(chill ? "splash" : "ember", transform.position + new Vector3(spot.x, 0.1f, spot.y), color);
             }
             tick -= Time.deltaTime;
             if (tick > 0f)
@@ -65,8 +60,6 @@ namespace SlimeBreaker
             player.TakeDamage(damage);
             if (chill)
                 player.Chill(0.55f, 1.4f);
-            if (burnVisual)
-                VfxPlayer.Instance?.Play("burn", player.transform.position + Vector3.up * 0.6f);
         }
     }
 }

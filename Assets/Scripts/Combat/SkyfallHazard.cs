@@ -148,20 +148,20 @@ namespace SlimeBreaker
             if (penumbra != null)
             {
                 penumbra.localPosition = new Vector3(offset.x * 1.35f, 0.018f, offset.z * 1.35f);
-                penumbra.localScale = new Vector3(penumbraSize * stretch.x, 1f, penumbraSize * stretch.z);
+                penumbra.localScale = new Vector3(penumbraSize * stretch.x, penumbraSize * stretch.z, 1f);
                 Paint(penumbra, new Color(0f, 0f, 0f, Mathf.Lerp(0.34f, 0.05f, height01)));
             }
             if (umbra != null)
             {
                 umbra.localPosition = new Vector3(offset.x, 0.028f, offset.z);
-                umbra.localScale = new Vector3(umbraSize * stretch.x, 1f, umbraSize * stretch.z);
+                umbra.localScale = new Vector3(umbraSize * stretch.x, umbraSize * stretch.z, 1f);
                 Paint(umbra, new Color(0f, 0f, 0f, Mathf.Lerp(0.72f, 0.10f, height01)));
             }
             if (ring != null)
             {
                 float mark = Mathf.SmoothStep(0.35f, 1f, windup);
                 float pulse = 1f + Mathf.Sin(age * 5.2f) * 0.04f * mark;
-                ring.localScale = new Vector3(radius * 2.05f, 1f, radius * 2.05f) * pulse;
+                ring.localScale = new Vector3(radius * 2.05f, radius * 2.05f, 1f) * pulse;
                 Paint(ring, new Color(0.12f, 0.04f, 0.03f, 0.18f + 0.42f * mark));
             }
 

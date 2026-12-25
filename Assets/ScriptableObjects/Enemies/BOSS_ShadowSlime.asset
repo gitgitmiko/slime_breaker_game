@@ -20,7 +20,8 @@ MonoBehaviour:
   contactCooldown: 0.7
   xp: 65
   isBoss: 1
-  isRanged: 0
+  style: 0
   incomingDamageScale: 1
   bossKind: 6
   tint: {r: 0.28, g: 0.18, b: 0.42, a: 1}
+  signColor: {r: 1, g: 0.2, b: 0.25, a: 1}

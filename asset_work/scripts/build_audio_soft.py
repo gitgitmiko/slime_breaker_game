@@ -50,6 +50,8 @@ SFX = {
     "SFX_EnemyDeath_2": (0.60, 2600, 0.006, [("cc0/slime_10", 0, 0, 1.0), ("cc0/plop_02", 0, 0.12, 0.5)]),
     "SFX_RangedHit": (0.40, 2800, 0.004, [("earshot/punch_body", 2, 0, 0.8), (BLOOP, -5, 0, 0.5)]),
     "SFX_PlayerHit": (0.45, 2200, 0.004, [("earshot/punch_body", -2, 0, 0.9), ("earshot/pro_impact_short", 0, 0, 0.5)]),
+    "SFX_Splash": (0.45, 2800, 0.004, [("cc0/splash_05", -1, 0, 0.8), (DROP, -3, 0, 0.4)]),
+    "SFX_Explode": (0.90, 2600, 0.004, [("earshot/explosion_near", -2, 0, 0.9), ("earshot/pro_impact_short", -3, 0, 0.6)]),
     "SFX_Dash": (0.45, 2400, 0.020, [("earshot/swipe_hand", 0, 0, 0.6), (SWISH, 0, 0, 0.8)]),
     "SFX_Ice": (0.55, 3200, 0.006, [("earshot/ice_cubes", -5, 0, 0.35), (KALIMBA, 12, 0, 0.5), (KALIMBA, 19, 0.05, 0.25)]),
     "SFX_Freeze": (0.40, 3000, 0.008, [("earshot/ice_cubes", -7, 0, 0.35), (KALIMBA, 15, 0, 0.35)]),

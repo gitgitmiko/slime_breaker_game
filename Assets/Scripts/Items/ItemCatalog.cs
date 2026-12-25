@@ -48,9 +48,8 @@ namespace SlimeBreaker
         /// <summary>Gold for selling one item, by rarity: Normal 1, Rare 3, Legend 6, Ultra 10.</summary>
         public static readonly int[] SellPrice = { 1, 3, 6, 10 };
         public const int MaxLevel = 10;
-        /// <summary>Hard-difficulty slime drop chance; see <see cref="DropChanceNow"/> for the current run.</summary>
-        public const float DropChance = 0.05f;
-        public static float DropChanceNow => Difficulty.Profile.dropChance;
+        /// <summary>Chance that a slime drops an item.</summary>
+        public const float DropChance = 0.08f;
         public const int BossDrops = 4;
 
         //                                          Normal  Rare  Legend  Ultra   (per floor band)

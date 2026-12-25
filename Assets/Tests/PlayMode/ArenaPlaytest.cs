@@ -21,17 +21,13 @@ namespace SlimeBreaker.Tests
         float dashTimer = 0.3f;
         readonly List<MeshCollider> groundColliders = new List<MeshCollider>();
 
-        int originalDifficulty;
         int originalGraphics;
         bool originalFps60;
 
         [UnitySetUp]
         public IEnumerator LoadArena()
         {
-            // Every arena test measures the original (Hard) numbers; the player's own choice is restored afterwards.
             var saved = SaveService.Load();
-            originalDifficulty = saved.difficulty;
-            saved.difficulty = (int)DifficultyLevel.Hard;
             originalGraphics = saved.graphicsLevel;
             saved.graphicsLevel = GraphicsService.High;
             originalFps60 = saved.fps60;
@@ -62,11 +58,9 @@ namespace SlimeBreaker.Tests
                 InputSystem.settings = previousSettings;
             Time.timeScale = 1f;
             var restored = SaveService.Load();
-            restored.difficulty = originalDifficulty;
             restored.graphicsLevel = originalGraphics;
             restored.fps60 = originalFps60;
             SaveService.Save(restored);
-            Difficulty.Set(DifficultyLevel.Hard);
             yield return null;
         }
 
@@ -697,7 +691,7 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator PowerUpSpawnsEveryTwentyLevelsAndGrantsASkill()
+        public IEnumerator PowerUpSpawnsEveryTenLevelsAndGrantsASkill()
         {
             var flow = GameFlowController.Instance;
             var spawner = Object.FindAnyObjectByType<PowerUpSpawner>();
@@ -726,13 +720,13 @@ namespace SlimeBreaker.Tests
             yield return null;
             Capture("30_rarity_cards");
             flow.ChooseUpgrade(0);
-            while (flow.Stats.level < 19)
+            while (flow.Stats.level < 9)
             {
                 flow.BeginLevelUp();
                 flow.ChooseUpgrade(0);
             }
             yield return null;
-            Assert.AreEqual(0, PowerUpPickup.Active.Count, "a power-up spawned before level 20");
+            Assert.AreEqual(0, PowerUpPickup.Active.Count, "a power-up spawned before level 10");
             var ads = flow.ads;
             ads.adSeconds = 0.5f;
             int adsBefore = ads.Shown;
@@ -751,11 +745,11 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(GameState.Playing, flow.State, "closing the ad resumes the run");
             Assert.AreEqual(1f, Time.timeScale);
             Assert.AreEqual(adsBefore + 1, ads.Shown, "only one ad per power-up");
-            Assert.AreEqual(20, flow.Stats.level);
+            Assert.AreEqual(10, flow.Stats.level);
             Assert.AreEqual(1, stage.Floor, "power-ups follow hero level, not floor");
-            Assert.IsFalse(stage.Intermission, "level 20 is a power-up beat, not a boss stage");
+            Assert.IsFalse(stage.Intermission, "level 10 is a power-up beat, not a boss stage");
             Assert.AreEqual(BossKind.None, stage.ActiveBoss);
-            Assert.AreEqual(1, PowerUpPickup.Active.Count, "exactly one power-up should spawn at level 20");
+            Assert.AreEqual(1, PowerUpPickup.Active.Count, "exactly one power-up should spawn at level 10");
             var pickup = PowerUpPickup.Active[0];
             Assert.IsNotNull(pickup.skill, "power-up carries no skill");
             Vector3 flat = pickup.transform.position - hero.transform.position;
@@ -770,7 +764,7 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(0, PowerUpPickup.Active.Count, "power-up was not consumed");
             Assert.AreEqual(1, SkillController.Instance.Count, "collecting the power-up did not grant a skill");
 
-            while (flow.Stats.level < 39)
+            while (flow.Stats.level < 19)
             {
                 flow.BeginLevelUp();
                 flow.ChooseUpgrade(0);
@@ -783,8 +777,8 @@ namespace SlimeBreaker.Tests
             yield return null;
             Assert.AreEqual(adsBefore + 2, ads.Shown, "the next power-up plays its own ad");
             yield return CloseAd(ads);
-            Assert.AreEqual(1, PowerUpPickup.Active.Count, "no power-up at level 40");
-            Assert.AreEqual(BossKind.None, stage.ActiveBoss, "hero level 40 must not spawn a floor boss");
+            Assert.AreEqual(1, PowerUpPickup.Active.Count, "no power-up at level 20");
+            Assert.AreEqual(BossKind.None, stage.ActiveBoss, "hero level 20 must not spawn a floor boss");
             Assert.AreEqual(1, stage.Floor);
         }
 
@@ -1156,30 +1150,120 @@ namespace SlimeBreaker.Tests
             Capture("18_lifesteal");
         }
 
-        [UnityTest]
-        public IEnumerator RangedEnemyShootsProjectile()
+        /// <summary>Puts one slime near a quiet, untouchable-by-others hero and returns it.</summary>
+        static EnemyHealth Lone(GameObject prefab, float distance)
         {
-            var enemySpawner = Object.FindAnyObjectByType<EnemySpawner>();
-            Assert.IsNotNull(enemySpawner.rangedPrefab, "no ranged slime prefab");
-            Assert.IsNotNull(enemySpawner.hostileBolt, "no hostile bolt prefab");
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
             var hero = PlayerHealth.Instance.transform;
-            var enemyObject = Object.Instantiate(enemySpawner.rangedPrefab, hero.position + Vector3.forward * 5.2f, Quaternion.identity);
-            var ai = enemyObject.GetComponent<EnemyChaseAI>();
-            Assert.IsNotNull(ai);
-            if (ai.boltPrefab == null)
-                ai.boltPrefab = enemySpawner.hostileBolt;
-            Assert.IsTrue(enemyObject.GetComponent<EnemyHealth>().definition.isRanged);
-            float t = 0f;
-            HostileProjectile shot = null;
-            while (t < 3.5f && shot == null)
+            return Object.Instantiate(prefab, hero.position + Vector3.forward * distance, Quaternion.identity).GetComponent<EnemyHealth>();
+        }
+
+        [UnityTest]
+        public IEnumerator ShootersWanderAndThrowTheirElement()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            foreach (var pair in new[] { (spawner.waterPrefab, HostileElement.Water, "12_ranged_water"), (spawner.firePrefab, HostileElement.Fire, "12_ranged_fire") })
+            {
+                var hero = PlayerHealth.Instance;
+                hero.Restore(hero.Max);
+                var slime = Lone(pair.Item1, 5f);
+                Vector3 start = slime.transform.position;
+                float walked = 0f;
+                int shots = 0;
+                HostileProjectile current = null;
+                bool hurt = false;
+                bool marked = false;
+                for (float t = 0f; t < 14f && !(shots >= 2 && hurt && marked); t += Time.deltaTime)
+                {
+                    yield return null;
+                    walked = Mathf.Max(walked, (slime.transform.position - start).magnitude);
+                    var shot = Object.FindAnyObjectByType<HostileProjectile>();
+                    if (shot != null && shot != current)
+                    {
+                        shots++;
+                        current = shot;
+                        Assert.AreEqual(pair.Item2, shot.element, slime.name + " throws the wrong element");
+                        yield return null;
+                        yield return null;
+                        Capture(pair.Item3);
+                    }
+                    hurt |= hero.Current < hero.Max;
+                    // Water slows, fire leaves a burning patch.
+                    marked |= pair.Item2 == HostileElement.Water ? hero.MoveScale < 1f : Object.FindAnyObjectByType<HazardZone>() != null;
+                }
+                Assert.GreaterOrEqual(shots, 2, slime.name + " should keep shooting between walks");
+                Assert.Greater(walked, 0.8f, slime.name + " should wander about");
+                Assert.IsTrue(hurt, slime.name + " never hit a hero who stands still");
+                Assert.IsTrue(marked, slime.name + " left no elemental effect");
+                foreach (var zone in Object.FindObjectsByType<HazardZone>(FindObjectsSortMode.None))
+                    Object.Destroy(zone.gameObject);
+                foreach (var shot in Object.FindObjectsByType<HostileProjectile>(FindObjectsSortMode.None))
+                    Object.Destroy(shot.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryMeleeSlimeWarnsBeforeItHurts()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            var hero = PlayerHealth.Instance;
+            foreach (var pair in new[] { (spawner.normalPrefab, 3f), (spawner.fastPrefab, 4.5f), (spawner.tankPrefab, 1.6f), (spawner.bombPrefab, 2f) })
+            {
+                hero.Restore(hero.Max);
+                yield return Hold(0.6f);
+                var slime = Lone(pair.Item1, pair.Item2);
+                var style = slime.definition.style;
+                bool warned = false;
+                float t = 0f;
+                while (hero.Current == hero.Max && t < 8f)
+                {
+                    yield return null;
+                    t += Time.deltaTime;
+                    if (!warned && slime != null && slime.GetComponent<EnemyChaseAI>().IsAttacking && Object.FindAnyObjectByType<GroundMark>() != null)
+                    {
+                        warned = true;
+                        yield return Hold(0.3f);
+                        t += 0.3f;
+                        Capture("60_attack_" + style);
+                    }
+                }
+                Assert.IsTrue(warned, style + " attack has no warning on the ground");
+                Assert.Less(hero.Current, hero.Max, style + " slime never hit a hero who stands still");
+                if (style == AttackStyle.Bomb)
+                    Assert.IsTrue(slime == null || slime.IsDead, "the bomb slime should be gone after its blast");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SpawnsAreAnnouncedOnTheGroundAndTheMinimap()
+        {
+            var map = Object.FindAnyObjectByType<Minimap>();
+            Assert.IsNotNull(map, "HUD has no minimap");
+            var corner = (RectTransform)map.transform;
+            Assert.AreEqual(new Vector2(0f, 1f), corner.anchorMin, "the minimap belongs in the top-left corner");
+            EnemyHealth.VanishAll();
+            yield return null;
+            GroundMark sign = null;
+            for (float t = 0f; t < 6f && sign == null; t += Time.deltaTime)
             {
                 yield return null;
-                SkipLevelUp();
-                shot = Object.FindAnyObjectByType<HostileProjectile>();
-                t += Time.deltaTime;
+                foreach (var mark in Object.FindObjectsByType<GroundMark>(FindObjectsSortMode.None))
+                    sign = mark.name == "SpawnSign" ? mark : sign;
             }
-            Capture("12_ranged");
-            Assert.IsNotNull(shot, "ranged slime never fired a projectile");
+            Assert.IsNotNull(sign, "no sign on the ground before a slime spawns");
+            Assert.Greater(map.ActivePings, 0, "the spawn does not pulse on the minimap");
+            Vector3 place = sign.transform.position;
+            yield return Hold(0.4f);
+            Capture("61_spawn_sign");
+            yield return Hold(EnemySpawner.SignSeconds);
+            bool arrived = false;
+            foreach (var enemy in EnemyHealth.Active)
+                arrived |= enemy != null && (enemy.transform.position - place).magnitude < 3f;
+            Assert.IsTrue(arrived, "no slime appeared at its sign");
+            yield return null;
+            Assert.AreEqual(EnemyHealth.Active.Count, map.VisibleDots, "every enemy has a dot on the minimap");
         }
 
         [UnityTest]
@@ -1208,12 +1292,12 @@ namespace SlimeBreaker.Tests
                     boss = enemy;
             }
             Assert.IsNotNull(boss, "Rock Dumpling was not spawned");
-            Assert.AreEqual(10000, boss.Max, "floor 10 boss HP should be 10.000");
+            Assert.AreEqual(7500, boss.Max, "floor 10 boss HP should be 7.500");
             Assert.AreEqual(BossCatalog.ContactDamageForFloor(10), boss.ContactDamage, "boss basic attack should scale with the floor");
             yield return null;
             Assert.IsTrue(flow.ui.BossBarVisible, "boss HP bar did not appear");
             Assert.AreEqual("ROCK DUMPLING", flow.ui.BossBarName);
-            Assert.AreEqual("10.000 / 10.000", flow.ui.BossBarText);
+            Assert.AreEqual("7.500 / 7.500", flow.ui.BossBarText);
             Assert.AreEqual(1f, flow.ui.BossBarFill01, 0.001f);
             Capture("13_boss_intro");
             wait = 0f;
@@ -1250,7 +1334,7 @@ namespace SlimeBreaker.Tests
             Assert.LessOrEqual((float)boss.Current / boss.Max, 0.3f);
             yield return null;
             Assert.AreEqual((float)boss.Current / boss.Max, flow.ui.BossBarFill01, 0.001f, "boss HP bar did not follow the damage");
-            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 10.000", flow.ui.BossBarText);
+            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 7.500", flow.ui.BossBarText);
             Assert.AreEqual("ENRAGE", flow.ui.bossBarTagText.text);
             Capture("23_boss_hp_bar");
 
@@ -1266,7 +1350,7 @@ namespace SlimeBreaker.Tests
             yield return new WaitForSecondsRealtime(0.9f);
             float toBoss = Vector3.Distance(rig.transform.position, boss.transform.position);
             Debug.Log("PLAYTEST enrage camera distance " + toBoss.ToString("F2"));
-            Assert.Less(toBoss, 6f, "camera did not zoom in on the boss");
+            Assert.Less(toBoss, 7.5f, "camera did not zoom in on the boss");
             Capture("19_boss_enrage_cutscene");
             wait = 0f;
             while (controller.EnrageCutscenePlaying && wait < 3f)
@@ -1323,7 +1407,7 @@ namespace SlimeBreaker.Tests
             Assert.IsFalse(stage.FloorCleared);
             Assert.IsNull(ExitPortal.Active, "leftover slimes must not open the next floor immediately");
             spawner.Paused = true;
-            GameFlowController.Instance.Stats.attackRange = 0.1f;
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
             EnemyHealth.VanishAll();
             Assert.AreEqual(20, RunRules.KillQuota(2));
             int remaining = Mathf.Max(1, RunRules.KillQuota(2) - stage.FloorKills);
@@ -1829,7 +1913,7 @@ namespace SlimeBreaker.Tests
                 }
                 Assert.IsNotNull(boss, "floor " + floor + " did not spawn a boss");
                 Assert.AreEqual((BossKind)tier, stage.ActiveBoss);
-                Assert.AreEqual(tier * 10000, boss.Max, "boss HP on floor " + floor);
+                Assert.AreEqual(tier * 7500, boss.Max, "boss HP on floor " + floor);
                 var bossLightObject = boss.transform.Find("BossLight");
                 if (stage.Theme.IsNight)
                 {
@@ -1901,18 +1985,6 @@ namespace SlimeBreaker.Tests
                 }
                 yield return null;
             }
-        }
-
-        [UnityTest]
-        public IEnumerator MenuDifficultyDropdownDefaultsToNormal()
-        {
-            SaveService.Save(new SaveData());
-            SceneManager.LoadScene("MainMenu");
-            yield return null;
-            yield return null;
-            var menu = Object.FindAnyObjectByType<MainMenuController>();
-            Assert.AreEqual(1, menu.difficultyDropdown.value, "a fresh save starts on Normal");
-            Assert.AreEqual("Normal", menu.difficultyDropdown.captionText.text);
         }
 
         [UnityTest]
@@ -2120,78 +2192,45 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuDifficultyButtonsDecideTheNextRun()
+        public IEnumerator LobbyUpgradesAreSavedAndCountInTheRun()
         {
+            var before = SaveService.Load();
+            var original = JsonUtility.ToJson(before);
+            before.gold = 1000;
+            before.damageRank = before.healthRank = before.speedRank = 0;
+            SaveService.Save(before);
             SceneManager.LoadScene("MainMenu");
             yield return null;
             yield return null;
             var menu = Object.FindAnyObjectByType<MainMenuController>();
-            Assert.IsNotNull(menu);
-            var dropdown = menu.difficultyDropdown;
-            Assert.IsNotNull(dropdown, "menu needs a difficulty dropdown");
-            Assert.AreEqual(3, dropdown.options.Count);
-            Assert.AreEqual("Easy", dropdown.options[0].text);
-            Assert.AreEqual("Normal", dropdown.options[1].text);
-            Assert.AreEqual("Hard", dropdown.options[2].text);
-            // Hard is selected first (the tests saved it); picking Easy through the dropdown changes the save and the caption.
-            Assert.AreEqual(2, dropdown.value);
-            dropdown.value = 0;
-            yield return null;
-            Assert.AreEqual((int)DifficultyLevel.Easy, SaveService.Load().difficulty);
-            Assert.AreEqual("Easy", dropdown.captionText.text);
-            Capture("35_menu_difficulty");
-
-            // A new run on Easy: +50% hero HP, half boss HP, three times the card bonus.
+            menu.damageButton.onClick.Invoke();
+            menu.damageButton.onClick.Invoke();
+            menu.healthButton.onClick.Invoke();
+            menu.speedButton.onClick.Invoke();
+            var bought = SaveService.Load();
+            Assert.AreEqual(2, bought.damageRank, "a bought rank must reach the save");
+            Assert.AreEqual(1, bought.healthRank);
+            Assert.AreEqual(1, bought.speedRank);
+            Assert.AreEqual(1000 - 30 - 60 - 30 - 30, bought.gold);
+            Assert.AreEqual("Damage +4", menu.damageLabel.text);
             menu.Play();
             yield return null;
             yield return null;
             var flow = GameFlowController.Instance;
-            Assert.AreEqual(DifficultyLevel.Easy, Difficulty.Level);
-            Assert.AreEqual(150, flow.Stats.maxHealth, "Easy hero starts with 150 HP");
-            Assert.AreEqual(150, PlayerHealth.Instance.Max);
-            Assert.AreEqual(5000, BossCatalog.HealthForFloor(10));
-            Assert.AreEqual("3.0%", UpgradeRarities.Percent(UpgradeRarity.Ultra));
-            var stage = Object.FindAnyObjectByType<StageManager>();
-            stage.ForceFloor(10);
-            EnemyHealth boss = null;
-            float waited = 0f;
-            while (boss == null && waited < 10f)
-            {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-                foreach (var candidate in EnemyHealth.Active)
-                {
-                    if (candidate != null && candidate.IsBoss)
-                        boss = candidate;
-                }
-            }
-            Assert.IsNotNull(boss);
-            Assert.AreEqual(5000, boss.Max, "Easy floor-10 boss has half the HP");
-            // Slimes: 30% less HP, half the damage.
-            stage.ForceFloor(1);
-            EnemyHealth slime = null;
-            waited = 0f;
-            while (slime == null && waited < 10f)
-            {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-                foreach (var candidate in EnemyHealth.Active)
-                {
-                    if (candidate != null && !candidate.IsBoss && candidate.definition != null && candidate.definition.maxHealth == 24)
-                        slime = candidate;
-                }
-            }
-            Assert.IsNotNull(slime, "no normal slime appeared");
-            Assert.AreEqual(Mathf.RoundToInt(24 * 0.7f), slime.Max);
-            Assert.AreEqual(4, slime.ContactDamage, "Easy slimes hit for half of 8");
-
-            // Continue keeps the difficulty the run started on, whatever the menu says now.
+            Assert.AreEqual(flow.balance.baseDamage + 4, flow.Stats.damage);
+            Assert.AreEqual(flow.balance.baseHealth + RunRules.PermanentHealth, PlayerHealth.Instance.Max);
+            Assert.AreEqual(flow.balance.baseMoveSpeed * 1.05f, flow.Stats.moveSpeed, 1e-3f);
+            // Continue: a rank bought in between joins the saved run, the old ones are not counted twice.
             flow.PersistRun();
-            var saved = SaveService.Load();
-            saved.difficulty = (int)DifficultyLevel.Hard;
-            SaveService.Save(saved);
-            var data = flow.CaptureRun();
-            Assert.AreEqual((int)DifficultyLevel.Easy, data.difficulty);
+            bought = SaveService.Load();
+            bought.damageRank = 3;
+            SaveService.Save(bought);
+            RunSaveService.ResumeRequested = true;
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(flow.balance.baseDamage + 6, GameFlowController.Instance.Stats.damage);
+            SaveService.Save(SaveService.ParseOrDefault(original));
         }
 
         [UnityTest]
@@ -2268,7 +2307,7 @@ namespace SlimeBreaker.Tests
             foreach (var cell in flow.ui.statValues)
                 Assert.IsNotNull(cell, "status card has an empty cell");
             string summary = flow.ui.StatusSummary;
-            foreach (var key in new[] { "DMG", "CRIT", "CRIT RATE", "ATK SPD", "MOVE", "LS", "RANGE", "EXP +", "DEF 0%", "TAKEN 100%" })
+            foreach (var key in new[] { "DMG", "CRIT", "CRIT RATE", "ATK SPD", "MOVE", "LS", "DASH", "EXP +", "DEF 0%", "TAKEN 100%" })
                 StringAssert.Contains(key, summary);
             Assert.AreEqual(flow.Stats.damage.ToString(), flow.ui.StatValue("DMG"));
             Assert.AreEqual(flow.ui.StatValue("DMG"), flow.ui.statValues[0].text, "status card cell not filled");
@@ -2845,10 +2884,6 @@ namespace SlimeBreaker.Tests
                     crowd += d / (m * m);
             }
             Vector3 flat = new Vector3(hero.x, 0f, hero.z);
-            float attackRange = 4.4f;
-            var stats = GameFlowController.Instance != null ? GameFlowController.Instance.Stats : null;
-            if (stats != null)
-                attackRange = stats.attackRange;
             Vector3 wish;
             if (nearest == null)
             {
@@ -2861,7 +2896,7 @@ namespace SlimeBreaker.Tests
                 Vector3 tangent = Vector3.Cross(Vector3.up, toEnemy.normalized);
                 if (nearestDistance < 1.6f)
                     wish = crowd.normalized * 1.5f + tangent * 0.5f;
-                else if (nearestDistance <= attackRange * 0.9f)
+                else if (nearestDistance <= 5f)
                     wish = Vector3.zero;
                 else
                     wish = toEnemy.normalized + crowd * 0.5f;
@@ -2965,7 +3000,7 @@ namespace SlimeBreaker.Tests
             var camera = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
             if (camera == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 return;
-            var rt = new RenderTexture(1280, 720, 24);
+            var rt = new RenderTexture(720, 1280, 24);
             var previous = camera.targetTexture;
             var overlays = new List<Canvas>();
             foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))

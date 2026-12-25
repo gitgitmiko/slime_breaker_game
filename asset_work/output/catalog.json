@@ -392,27 +392,59 @@
     "notes": "no rig"
   },
   {
+    "id": "CHR_Hero_Main",
+    "file": "Characters/Hero/CHR_Hero_Main.fbx",
+    "kind": "character",
+    "triangles": 47536,
+    "vertices": 24771,
+    "notes": "generic rig, in-place clips"
+  },
+  {
     "id": "ENM_Slime_Normal",
     "file": "Enemies/Slime/ENM_Slime_Normal.fbx",
     "kind": "character",
-    "triangles": 5792,
-    "vertices": 2926,
+    "triangles": 5696,
+    "vertices": 2880,
     "notes": "generic rig, in-place clips"
   },
   {
     "id": "ENM_Slime_Fast",
     "file": "Enemies/Slime/ENM_Slime_Fast.fbx",
     "kind": "character",
-    "triangles": 5900,
-    "vertices": 2992,
+    "triangles": 4632,
+    "vertices": 2354,
     "notes": "generic rig, in-place clips"
   },
   {
     "id": "ENM_Slime_Tank",
     "file": "Enemies/Slime/ENM_Slime_Tank.fbx",
     "kind": "character",
-    "triangles": 6136,
-    "vertices": 3122,
+    "triangles": 6356,
+    "vertices": 3236,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "ENM_Slime_Water",
+    "file": "Enemies/Slime/ENM_Slime_Water.fbx",
+    "kind": "character",
+    "triangles": 5860,
+    "vertices": 2968,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "ENM_Slime_Fire",
+    "file": "Enemies/Slime/ENM_Slime_Fire.fbx",
+    "kind": "character",
+    "triangles": 7060,
+    "vertices": 3580,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "ENM_Slime_Bomb",
+    "file": "Enemies/Slime/ENM_Slime_Bomb.fbx",
+    "kind": "character",
+    "triangles": 4716,
+    "vertices": 2388,
     "notes": "generic rig, in-place clips"
   },
   {
@@ -421,14 +453,6 @@
     "kind": "character",
     "triangles": 11548,
     "vertices": 5804,
-    "notes": "generic rig, in-place clips"
-  },
-  {
-    "id": "CHR_Hero_Main",
-    "file": "Characters/Hero/CHR_Hero_Main.fbx",
-    "kind": "character",
-    "triangles": 47536,
-    "vertices": 24771,
     "notes": "generic rig, in-place clips"
   }
 ]

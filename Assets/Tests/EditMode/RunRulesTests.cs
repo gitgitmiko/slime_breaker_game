@@ -11,10 +11,7 @@ namespace SlimeBreaker.Tests
         {
             Assert.AreEqual(999, RunRules.MaxHeroLevel);
             Assert.AreEqual(100, RunRules.MaxFloor);
-            Assert.AreEqual(20, RunRules.PowerUpEvery);
-            Assert.AreEqual(5, Difficulty.For(DifficultyLevel.Easy).powerUpEvery);
-            Assert.AreEqual(10, Difficulty.For(DifficultyLevel.Normal).powerUpEvery);
-            Assert.AreEqual(20, Difficulty.For(DifficultyLevel.Hard).powerUpEvery);
+            Assert.AreEqual(10, RunRules.PowerUpEvery);
             Assert.AreEqual(30, GraphicsService.FpsFor(new SaveData()));
             Assert.AreEqual(2f / 3f, GraphicsService.For(GraphicsService.Low).RenderScale(1080f, 0.55f), 0.001f);
             Assert.AreEqual(1f, GraphicsService.For(GraphicsService.High).RenderScale(720f, 0.55f), 0.001f);
@@ -33,18 +30,18 @@ namespace SlimeBreaker.Tests
         }
 
         [Test]
-        public void FloorTenBossHasTenThousandHpAndOneEnrageSkill()
+        public void FloorTenBossHasItsTierHpAndOneEnrageSkill()
         {
             Assert.AreEqual(BossKind.Rock, BossCatalog.KindAtFloor(10));
-            Assert.AreEqual(10000, BossCatalog.HealthForFloor(10));
+            Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
             Assert.AreEqual(1, BossCatalog.EnrageSkillCount(10));
         }
 
         [Test]
-        public void FloorTwentyBossHasTwentyThousandHpAndTwoEnrageSkills()
+        public void FloorTwentyBossHasItsTierHpAndTwoEnrageSkills()
         {
             Assert.AreEqual(BossKind.Flame, BossCatalog.KindAtFloor(20));
-            Assert.AreEqual(20000, BossCatalog.HealthForFloor(20));
+            Assert.AreEqual(15000, BossCatalog.HealthForFloor(20));
             Assert.AreEqual(2, BossCatalog.EnrageSkillCount(20));
         }
 
@@ -52,7 +49,7 @@ namespace SlimeBreaker.Tests
         public void FloorOneHundredBossIsRoyalWithTenSkills()
         {
             Assert.AreEqual(BossKind.Royal, BossCatalog.KindAtFloor(100));
-            Assert.AreEqual(100000, BossCatalog.HealthForFloor(100));
+            Assert.AreEqual(75000, BossCatalog.HealthForFloor(100));
             Assert.AreEqual(10, BossCatalog.EnrageSkillCount(100));
             Assert.IsTrue(BossCatalog.IsFinal(BossKind.Royal));
         }
@@ -111,12 +108,12 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(20f, counts[1] * 100f / samples, 0.01f, "Rare chance");
             Assert.AreEqual(10f, counts[2] * 100f / samples, 0.01f, "Legend chance");
             Assert.AreEqual(5f, counts[3] * 100f / samples, 0.01f, "Ultra chance");
-            Assert.AreEqual(0.001f, UpgradeRarities.Fraction(UpgradeRarity.Normal), 1e-6f);
-            Assert.AreEqual(0.003f, UpgradeRarities.Fraction(UpgradeRarity.Rare), 1e-6f);
-            Assert.AreEqual(0.005f, UpgradeRarities.Fraction(UpgradeRarity.Legend), 1e-6f);
-            Assert.AreEqual(0.01f, UpgradeRarities.Fraction(UpgradeRarity.Ultra), 1e-6f);
-            Assert.AreEqual("+0.3% magic damage", UpgradeRarities.Describe(UpgradeKind.Damage, UpgradeRarity.Rare));
-            Assert.AreEqual("+1.0% critical chance", UpgradeRarities.Describe(UpgradeKind.CritChance, UpgradeRarity.Ultra));
+            Assert.AreEqual(0.002f, UpgradeRarities.Fraction(UpgradeRarity.Normal), 1e-6f);
+            Assert.AreEqual(0.006f, UpgradeRarities.Fraction(UpgradeRarity.Rare), 1e-6f);
+            Assert.AreEqual(0.01f, UpgradeRarities.Fraction(UpgradeRarity.Legend), 1e-6f);
+            Assert.AreEqual(0.02f, UpgradeRarities.Fraction(UpgradeRarity.Ultra), 1e-6f);
+            Assert.AreEqual("+0.6% magic damage", UpgradeRarities.Describe(UpgradeKind.Damage, UpgradeRarity.Rare));
+            Assert.AreEqual("+2.0% critical chance", UpgradeRarities.Describe(UpgradeKind.CritChance, UpgradeRarity.Ultra));
         }
 
         [Test]
@@ -135,24 +132,21 @@ namespace SlimeBreaker.Tests
                     return new UpgradeOffer(def, rarity);
                 }
                 manager.Apply(Offer(UpgradeKind.Damage, UpgradeRarity.Ultra), stats);
-                Assert.AreEqual(1010, stats.damage, "Ultra damage should add 1%");
+                Assert.AreEqual(1020, stats.damage, "Ultra damage should add 2%");
                 manager.Apply(Offer(UpgradeKind.Health, UpgradeRarity.Legend), stats);
-                Assert.AreEqual(1005, stats.maxHealth, "Legend HP should add 0.5%");
-                float range = stats.attackRange;
-                manager.Apply(Offer(UpgradeKind.Range, UpgradeRarity.Rare), stats);
-                Assert.AreEqual(range * 1.003f, stats.attackRange, 1e-5f);
+                Assert.AreEqual(1010, stats.maxHealth, "Legend HP should add 1%");
                 manager.Apply(Offer(UpgradeKind.Lifesteal, UpgradeRarity.Normal), stats);
-                Assert.AreEqual(0.001f, stats.lifesteal, 1e-6f);
+                Assert.AreEqual(0.002f, stats.lifesteal, 1e-6f);
                 manager.Apply(Offer(UpgradeKind.CritChance, UpgradeRarity.Ultra), stats);
-                Assert.AreEqual(0.01f, stats.critChance, 1e-6f);
+                Assert.AreEqual(0.02f, stats.critChance, 1e-6f);
                 float cooldown = stats.attackCooldown;
                 manager.Apply(Offer(UpgradeKind.AttackRate, UpgradeRarity.Legend), stats);
-                Assert.AreEqual(cooldown * 0.995f, stats.attackCooldown, 1e-6f);
+                Assert.AreEqual(cooldown * 0.99f, stats.attackCooldown, 1e-6f);
                 // Small Normal cards on a small integer stat still accumulate instead of rounding away.
                 var small = new RunStats { damage = 32 };
                 for (int i = 0; i < 40; i++)
                     manager.Apply(Offer(UpgradeKind.Damage, UpgradeRarity.Normal), small);
-                Assert.AreEqual(33, small.damage, "40 Normal damage cards on 32 should reach 33");
+                Assert.AreEqual(34, small.damage, "40 Normal damage cards on 32 should reach 34");
             }
             finally
             {
@@ -230,58 +224,32 @@ namespace SlimeBreaker.Tests
         }
 
         [Test]
-        public void DifficultyLevelsScaleMonstersBossesUpgradesAndDrops()
+        public void BalanceIsTheFormerNormalMode()
         {
-            try
-            {
-                Difficulty.Set(DifficultyLevel.Hard);
-                Assert.AreEqual(10000, BossCatalog.HealthForFloor(10), "Hard keeps the original boss HP");
-                Assert.AreEqual(50, BossCatalog.ContactDamageForFloor(1));
-                Assert.AreEqual("1.0%", UpgradeRarities.Percent(UpgradeRarity.Ultra));
-                Assert.AreEqual(0.05f, ItemCatalog.DropChanceNow, 1e-6f);
-
-                Difficulty.Set(DifficultyLevel.Normal);
-                Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
-                Assert.AreEqual(38, BossCatalog.ContactDamageForFloor(1));
-                Assert.AreEqual("2.0%", UpgradeRarities.Percent(UpgradeRarity.Ultra));
-                Assert.AreEqual(0.02f, UpgradeRarities.Fraction(UpgradeRarity.Ultra), 1e-6f);
-                Assert.AreEqual(0.08f, ItemCatalog.DropChanceNow, 1e-6f);
-
-                Difficulty.Set(DifficultyLevel.Easy);
-                Assert.AreEqual(5000, BossCatalog.HealthForFloor(10));
-                Assert.AreEqual(25, BossCatalog.ContactDamageForFloor(1));
-                Assert.AreEqual("3.0%", UpgradeRarities.Percent(UpgradeRarity.Ultra));
-                Assert.AreEqual(0.15f, ItemCatalog.DropChanceNow, 1e-6f);
-
-                var easy = Difficulty.For(DifficultyLevel.Easy);
-                var normal = Difficulty.For(DifficultyLevel.Normal);
-                var hard = Difficulty.For(DifficultyLevel.Hard);
-                Assert.Less(easy.monsterDamage, normal.monsterDamage);
-                Assert.Less(normal.monsterDamage, hard.monsterDamage);
-                Assert.Less(easy.monsterHealth, normal.monsterHealth);
-                Assert.Greater(easy.heroHealth, normal.heroHealth);
-                Assert.Greater(normal.heroHealth, hard.heroHealth);
-                Assert.Greater(easy.upgradeBonus, normal.upgradeBonus);
-                Assert.Greater(easy.dropChance, normal.dropChance);
-                Assert.Greater(easy.xp, normal.xp);
-                Assert.Greater(easy.spawnInterval, normal.spawnInterval);
-                Assert.AreEqual(1, Difficulty.Scale(1, 0.1f), "scaled values never drop below 1");
-            }
-            finally
-            {
-                Difficulty.Set(DifficultyLevel.Hard);
-            }
+            Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
+            Assert.AreEqual(38, BossCatalog.ContactDamageForFloor(1));
+            Assert.AreEqual(0.08f, ItemCatalog.DropChance, 1e-6f);
+            Assert.AreEqual(20, RunRules.SlimeMaxHealth(24, 1));
+            Assert.AreEqual(6, RunRules.SlimeContactDamage(8, 1));
+            Assert.AreEqual(1, RunRules.SlimeContactDamage(1, 1), "scaled values never drop below 1");
         }
 
         [Test]
-        public void DifficultyIsSavedWithTheRunAndOldSavesStayHard()
+        public void PermanentRanksAreAddedOnceAndTopUpAnOldRun()
         {
-            var fresh = SaveService.ParseOrDefault("{\"schemaVersion\":2,\"gold\":5}");
-            Assert.AreEqual((int)DifficultyLevel.Normal, fresh.difficulty, "new installs start on Normal");
-            var wild = SaveService.ParseOrDefault("{\"schemaVersion\":2,\"difficulty\":9}");
-            Assert.AreEqual(2, wild.difficulty);
-            var run = JsonUtility.FromJson<RunSave>("{\"level\":3}");
-            Assert.AreEqual((int)DifficultyLevel.Hard, run.difficulty, "runs saved before difficulties existed were Hard");
+            var stats = new RunStats { damage = 12, maxHealth = 125, moveSpeed = 5f };
+            var save = new SaveData { damageRank = 3, healthRank = 2, speedRank = 1 };
+            stats.ApplyPermanent(save);
+            Assert.AreEqual(18, stats.damage);
+            Assert.AreEqual(165, stats.maxHealth);
+            Assert.AreEqual(5.25f, stats.moveSpeed, 1e-4f);
+            stats.ApplyPermanent(save);
+            Assert.AreEqual(18, stats.damage, "continuing a run must not add the same ranks twice");
+            save.damageRank = 4;
+            save.speedRank = 2;
+            stats.ApplyPermanent(save);
+            Assert.AreEqual(20, stats.damage, "a rank bought before Continue joins the run");
+            Assert.AreEqual(5.5f, stats.moveSpeed, 1e-4f);
         }
 
         [Test]
@@ -396,12 +364,12 @@ namespace SlimeBreaker.Tests
         [Test]
         public void SlimeAndBossDamageGrowEveryFloor()
         {
-            Assert.AreEqual(8, RunRules.SlimeContactDamage(8, 1));
-            Assert.AreEqual(9, RunRules.SlimeContactDamage(8, 2));
-            Assert.AreEqual(17, RunRules.SlimeContactDamage(8, 10));
-            Assert.AreEqual(50, BossCatalog.ContactDamageForFloor(1));
-            Assert.AreEqual(50 + 9 * RunRules.BossDamagePerFloor, BossCatalog.ContactDamageForFloor(10));
-            Assert.AreEqual(50 + 99 * RunRules.BossDamagePerFloor, BossCatalog.ContactDamageForFloor(100));
+            Assert.AreEqual(6, RunRules.SlimeContactDamage(8, 1));
+            Assert.AreEqual(7, RunRules.SlimeContactDamage(8, 2));
+            Assert.AreEqual(13, RunRules.SlimeContactDamage(8, 10));
+            Assert.AreEqual(38, BossCatalog.ContactDamageForFloor(1));
+            Assert.AreEqual(UnityEngine.Mathf.RoundToInt((50 + 9 * RunRules.BossDamagePerFloor) * RunRules.MonsterDamageScale), BossCatalog.ContactDamageForFloor(10));
+            Assert.AreEqual(UnityEngine.Mathf.RoundToInt((50 + 99 * RunRules.BossDamagePerFloor) * RunRules.MonsterDamageScale), BossCatalog.ContactDamageForFloor(100));
             Assert.Greater(BossCatalog.SkillDamage(20, false), BossCatalog.SkillDamage(10, false));
             Assert.Greater(BossCatalog.SkillDamage(20, true), BossCatalog.SkillDamage(10, true));
         }
@@ -409,9 +377,9 @@ namespace SlimeBreaker.Tests
         [Test]
         public void SlimeHealthGrowsEveryFloor()
         {
-            Assert.AreEqual(24, RunRules.SlimeMaxHealth(24, 1));
+            Assert.AreEqual(20, RunRules.SlimeMaxHealth(24, 1));
             Assert.Greater(RunRules.SlimeMaxHealth(24, 2), RunRules.SlimeMaxHealth(24, 1));
-            Assert.AreEqual(UnityEngine.Mathf.RoundToInt(24 * 1.9f), RunRules.SlimeMaxHealth(24, 10));
+            Assert.AreEqual(UnityEngine.Mathf.RoundToInt(24 * 1.9f * RunRules.SlimeHealthScale), RunRules.SlimeMaxHealth(24, 10));
             Assert.Greater(RunRules.SlimeMaxHealth(24, 20), RunRules.SlimeMaxHealth(24, 10));
         }
 

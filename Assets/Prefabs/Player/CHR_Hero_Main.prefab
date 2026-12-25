@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 4184411883897798507}
   - component: {fileID: 1253542701964265840}
   - component: {fileID: 6090233788687449919}
+  - component: {fileID: 3617688675030417976}
   m_Layer: 0
   m_Name: CHR_Hero_Main
   m_TagString: Untagged
@@ -136,6 +137,20 @@ MonoBehaviour:
   orbitHeight: 0.75
   orbitSpeed: 150
   breakerAuraPrefab: {fileID: 8843672339256245259, guid: df7b52ae4b32d511c9c7595756ec0b2a, type: 3}
+--- !u!114 &3617688675030417976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1243028427710067233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74fe292a427cb97da9689376b385491d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.HatFit
+  scale: 0.74
+  tipForward: 24
 --- !u!1001 &2482172737852977876
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -28,7 +28,7 @@ namespace SlimeBreaker
         public static int HealthForFloor(int floor)
         {
             int tier = Mathf.Max(1, RunRules.BossTier(floor));
-            return Difficulty.Scale(tier * RunRules.BossHealthPerTier, Difficulty.Profile.bossHealth);
+            return tier * RunRules.BossHealthPerTier;
         }
 
         public static int EnrageSkillCount(int floor)
@@ -38,7 +38,7 @@ namespace SlimeBreaker
 
         public static int ContactDamageForFloor(int floor)
         {
-            return Difficulty.Scale(RunRules.BossContactDamage(floor), Difficulty.Profile.bossDamage);
+            return RunRules.BossContactDamage(floor);
         }
 
         public static int SkillDamage(bool enraged)
@@ -48,7 +48,7 @@ namespace SlimeBreaker
 
         public static int SkillDamage(int floor, bool enraged)
         {
-            return Difficulty.Scale(RunRules.BossSkillDamageAt(floor, enraged), Difficulty.Profile.bossDamage);
+            return RunRules.BossSkillDamageAt(floor, enraged);
         }
 
         public static string DisplayName(BossKind kind)

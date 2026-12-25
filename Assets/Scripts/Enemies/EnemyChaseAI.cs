@@ -81,7 +81,7 @@ namespace SlimeBreaker
                 if (!Obstacles.Blocked(origin, aim))
                     HostileProjectile.Launch(boltPrefab, origin, aim, health.ContactDamage, 8.5f);
                 contactTimer = definition.contactCooldown;
-                AudioService.Instance?.Play("cast");
+                AudioService.Instance?.Play("enemycast");
             }
         }
 

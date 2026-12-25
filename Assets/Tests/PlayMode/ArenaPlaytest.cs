@@ -188,6 +188,29 @@ namespace SlimeBreaker.Tests
             Capture("05_props");
         }
 
+        static void AssertStanding(Transform showcase)
+        {
+            var up = SkillController.FindDeep(showcase, "Head").position - SkillController.FindDeep(showcase, "Hips").position;
+            Assert.Greater(up.normalized.y, 0.85f, "menu hero is not standing upright");
+        }
+
+        static IEnumerator CheckHeroFace(HeroFace face)
+        {
+            Assert.IsNotNull(face, "menu hero has no HeroFace");
+            face.Show(EyeShape.Open, MouthShape.Smile);
+            float limit = Time.time + 8f;
+            while (face.VisibleEyes != EyeShape.Closed)
+            {
+                Assert.Less(Time.time, limit, "menu hero never blinks");
+                yield return null;
+            }
+            while (face.VisibleEyes != EyeShape.Open)
+            {
+                Assert.Less(Time.time, limit, "menu hero's eyes stay shut");
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator MenuPlayButtonOpensArena()
         {
@@ -224,9 +247,23 @@ namespace SlimeBreaker.Tests
             Assert.IsTrue(menuState.IsName("Menu"), "menu hero is not playing the Menu loop");
             var menuClips = showcaseAnimator.GetCurrentAnimatorClipInfo(0);
             Assert.Greater(menuClips.Length, 0);
-            Assert.AreEqual("Menu", menuClips[0].clip.name);
+            // "MenuIdle" is the Mixamo clip; a checkout without CHR_Hero_Mixamo.fbx plays the hero's own "Menu".
+            Assert.That(menuClips[0].clip.name, Is.EqualTo("MenuIdle").Or.EqualTo("Menu"));
             Assert.IsTrue(menuClips[0].clip.isLooping, "Menu clip should loop");
-            Assert.AreEqual(4f, menuClips[0].clip.length, 0.1f, "Menu loop should be about 4 s");
+            AssertStanding(menu.showcase);
+            yield return CheckHeroFace(menu.showcase.GetComponentInChildren<HeroFace>());
+            if (menuClips[0].clip.name == "MenuIdle")
+            {
+                float limit = Time.time + 12f;
+                while (!(showcaseAnimator.GetCurrentAnimatorStateInfo(0).IsName("Wave") && showcaseAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime > 0.4f))
+                {
+                    Assert.Less(Time.time, limit, "menu hero never waves");
+                    yield return null;
+                }
+                Assert.AreEqual(MouthShape.Happy, menu.showcase.GetComponentInChildren<HeroFace>().Mouth, "menu hero should greet with an open smile");
+                AssertStanding(menu.showcase);
+                Capture("40_menu_wave");
+            }
             menu.OpenSettings();
             yield return null;
             Capture("25_menu_settings");
@@ -552,7 +589,7 @@ namespace SlimeBreaker.Tests
                     Assert.Greater(clip.length, Object.FindAnyObjectByType<AutoAttackController>().releaseDelay, "bolt should leave during the swing");
             }
 
-            // Two black oval eyes on a cream face, painted hair gradient and felt hat textures.
+            // Painted eyes and mouth (HeroFace atlases), painted hair gradient and felt hat textures.
             bool eyes = false;
             bool hair = false;
             bool hat = false;
@@ -561,7 +598,11 @@ namespace SlimeBreaker.Tests
                 foreach (var material in renderer.sharedMaterials)
                 {
                     string materialName = material != null ? material.name.ToLowerInvariant() : string.Empty;
-                    eyes |= materialName.Contains("hero_blackeye");
+                    if (materialName.Contains("hero_face_"))
+                    {
+                        Assert.IsNotNull(material.GetTexture("_BaseMap"), materialName + " has no face atlas");
+                        eyes |= materialName.Contains("hero_face_a");
+                    }
                     if (materialName.Contains("hero_hair"))
                     {
                         Assert.IsNotNull(material.GetTexture("_BaseMap"), "hair gradient texture missing");
@@ -574,7 +615,7 @@ namespace SlimeBreaker.Tests
                     }
                 }
             }
-            Assert.IsTrue(eyes, "hero has no black eye material");
+            Assert.IsTrue(eyes, "hero has no painted eyes");
             Assert.IsTrue(hair, "hero has no hair material");
             Assert.IsTrue(hat, "hero has no hat material");
             Assert.IsNotNull(SkillController.FindDeep(hero.transform, "StaffTip"), "staff tip bone missing");
@@ -625,8 +666,14 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(60, Application.targetFrameRate, "target frame rate is not 60");
             var audio = AudioService.Instance;
             Assert.IsNotNull(audio, "GameArena has no AudioService");
-            foreach (var id in new[] { "hit", "cast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "rangedhit" })
+            foreach (var id in new[] { "hit", "cast", "enemycast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "rangedhit" })
                 Assert.IsTrue(audio.Has(id), "AudioService has no clip for '" + id + "'");
+            foreach (var id in new[] { "hit", "cast", "bolthit" })
+            {
+                var entry = System.Array.Find(audio.entries, e => e.id == id);
+                Assert.AreEqual(2, entry.variations.Length, id + " repeats all fight long and needs its variations");
+                Assert.IsTrue(System.Array.TrueForAll(entry.variations, c => c != null), id + " has a missing variation");
+            }
             Assert.IsNotNull(audio.music, "GameArena has no music clip");
             Assert.AreEqual(10, audio.biomeMusic != null ? audio.biomeMusic.Length : 0, "AudioService needs one music track per biome");
             Assert.AreEqual(10, audio.biomeAmbience != null ? audio.biomeAmbience.Length : 0, "AudioService needs one ambience bed per biome");

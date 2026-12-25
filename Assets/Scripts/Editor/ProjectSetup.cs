@@ -273,7 +273,7 @@ namespace SlimeBreaker.EditorTools
             var bossClips = LoadClips("Assets/Art/Enemies/SlimeKing/BOSS_SlimeKing.fbx");
 
             var heroController = BuildController("Assets/Animations/CHR_Hero_Main.controller", heroClips, "Run", true, false);
-            var heroMenuController = BuildLoopController("Assets/Animations/CHR_Hero_Menu.controller", heroClips, "Menu");
+            var heroMenuController = BuildMenuController("Assets/Animations/CHR_Hero_Menu.controller", heroClips, LoadClips("Assets/Art/Characters/Hero/CHR_Hero_Mixamo.fbx"));
             var normalController = BuildController("Assets/Animations/ENM_Slime_Normal.controller", normalClips, "Move", false, false);
             var fastController = BuildController("Assets/Animations/ENM_Slime_Fast.controller", fastClips, "Move", false, false);
             var tankController = BuildController("Assets/Animations/ENM_Slime_Tank.controller", tankClips, "Move", false, false);
@@ -636,7 +636,7 @@ namespace SlimeBreaker.EditorTools
                     int bar = clip.name.LastIndexOf('|');
                     if (bar >= 0)
                         clip.name = clip.name.Substring(bar + 1);
-                    clip.loopTime = clip.name == "Idle" || clip.name == "Run" || clip.name == "Move" || clip.name == "Menu";
+                    clip.loopTime = clip.name == "Idle" || clip.name == "Run" || clip.name == "Move" || clip.name == "Menu" || clip.name == "MenuIdle";
                     clip.lockRootRotation = true;
                     clip.lockRootHeightY = true;
                     clip.lockRootPositionXZ = true;
@@ -815,10 +815,10 @@ namespace SlimeBreaker.EditorTools
                 else if (name.Contains("robe") || name.Contains("hat") || name.Contains("cape"))
                     mat.SetFloat("_Smoothness", 0.32f);
                 // The witch is lit a little from within so she stays bright and colourful in shadow and at night.
-                if (name.Contains("hero_") && !name.Contains("blackeye"))
+                if (name.Contains("hero_") && !name.Contains("hero_ink"))
                 {
-                    float glow = name.Contains("boot") ? 0.12f : name.Contains("hat_trim") || name.Contains("hero_trim") ? 0.2f
-                        : name.Contains("shine") ? 1f : name.Contains("blush") ? 0.55f : 0.3f;
+                    float glow = name.Contains("boot") ? 0.12f : name.Contains("hero_trim") ? 0.2f
+                        : name.Contains("hero_skin") || name.Contains("hero_face") ? 0.42f : 0.3f;
                     mat.EnableKeyword("_EMISSION");
                     var map = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
                     if (map != null)
@@ -1310,19 +1310,36 @@ namespace SlimeBreaker.EditorTools
             return controller;
         }
 
-        /// <summary>Single looping state (the main-menu showcase).</summary>
-        static AnimatorController BuildLoopController(string path, Dictionary<string, AnimationClip> clips, string clipName)
+        /// <summary>
+        /// Main-menu showcase: the Mixamo idle, with a greeting every few loops (MenuHero.cs sets the face to match).
+        /// CHR_Hero_Mixamo.fbx is not in the public repository; without it the hero plays her own Menu clip.
+        /// </summary>
+        static AnimatorController BuildMenuController(string path, Dictionary<string, AnimationClip> clips, Dictionary<string, AnimationClip> mixamo)
         {
             if (File.Exists(path))
                 AssetDatabase.DeleteAsset(path);
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             var machine = controller.layers[0].stateMachine;
-            var state = machine.AddState(clipName);
-            if (clips.TryGetValue(clipName, out var clip))
-                state.motion = clip;
-            else if (clips.TryGetValue("Idle", out var idle))
-                state.motion = idle;
-            machine.defaultState = state;
+            var menu = machine.AddState("Menu");
+            machine.defaultState = menu;
+            if (!mixamo.TryGetValue("MenuIdle", out var idle) || !mixamo.TryGetValue("MenuWave", out var greet))
+            {
+                menu.motion = clips["Menu"];
+                return controller;
+            }
+            menu.motion = idle;
+            var wave = machine.AddState("Wave");
+            wave.motion = greet;
+            void Link(AnimatorState from, AnimatorState to, float exitTime)
+            {
+                var transition = from.AddTransition(to);
+                transition.hasExitTime = true;
+                transition.exitTime = exitTime;
+                transition.hasFixedDuration = true;
+                transition.duration = 0.3f;
+            }
+            Link(menu, wave, 1.9f);
+            Link(wave, menu, 0.93f);
             return controller;
         }
 
@@ -2357,6 +2374,8 @@ namespace SlimeBreaker.EditorTools
                 animator = model.AddComponent<Animator>();
             animator.runtimeAnimatorController = heroController;
             animator.applyRootMotion = false;
+            model.AddComponent<HeroFace>();
+            model.AddComponent<MenuHero>();
             // History: one dumpling per stage boss beaten (shown by MenuTrophies), in two arcs behind the hero.
             var trophyRoot = new GameObject("BossTrophies").AddComponent<MenuTrophies>();
             trophyRoot.trophies = new GameObject[10];
@@ -2395,7 +2414,7 @@ namespace SlimeBreaker.EditorTools
             audio.musicVolume = 0.5f;
             audio.biomeAmbience = new[] { Clip("Assets/Audio/Ambience/AMB_Forest.ogg") };
             audio.ambienceVolume = 0.35f;
-            audio.entries = new[] { Sfx("ui", "SFX_UI", 0.7f, 0.03f) };
+            audio.entries = new[] { Sfx("ui", "SFX_UI", 0.45f, 0.03f) };
 
             EventSystem();
             var menuCanvas = Canvas(out var safe);
@@ -2747,32 +2766,33 @@ namespace SlimeBreaker.EditorTools
             audio.ambienceVolume = 0.6f;
             audio.entries = new[]
             {
-                Sfx("hit", "SFX_Hit", 0.38f, 0.05f, 0.1f, 0.15f),
-                Sfx("bolthit", "SFX_BoltHit", 0.5f, 0.04f, 0.1f),
-                Sfx("cast", "SFX_Cast", 0.32f, 0.08f, 0.08f),
-                Sfx("enemydeath", "SFX_EnemyDeath", 0.4f, 0.09f, 0.12f, 0.3f),
-                Sfx("playerhit", "SFX_PlayerHit", 0.85f, 0.1f),
-                Sfx("dash", "SFX_Dash", 0.7f, 0.08f),
+                Sfx("hit", "SFX_Hit", 0.35f, 0.05f, 0.08f, 0.2f),
+                Sfx("bolthit", "SFX_BoltHit", 0.28f, 0.05f, 0.08f, 0.2f),
+                Sfx("cast", "SFX_Cast", 0.32f, 0.08f, 0.05f, 0.15f),
+                Sfx("enemycast", "SFX_EnemyCast", 0.34f, 0.1f, 0.08f, 0.3f),
+                Sfx("enemydeath", "SFX_EnemyDeath", 0.4f, 0.09f, 0.1f, 0.3f),
+                Sfx("playerhit", "SFX_PlayerHit", 0.75f, 0.1f),
+                Sfx("dash", "SFX_Dash", 0.5f, 0.08f),
                 Sfx("pickup", "SFX_Pickup", 0.2f, 0.08f, 0.05f, 0.4f),
-                Sfx("levelup", "SFX_LevelUp", 0.9f, 0.2f),
-                Sfx("powerupspawn", "SFX_PowerUpSpawn", 0.9f, 0.2f),
-                Sfx("powerup", "SFX_PowerUp", 0.95f, 0.2f),
-                Sfx("ice", "SFX_Ice", 0.5f, 0.08f),
-                Sfx("freeze", "SFX_Freeze", 0.38f, 0.14f, 0.1f),
-                Sfx("lightning", "SFX_Lightning", 0.7f, 0.08f),
-                Sfx("fire", "SFX_Fire", 0.7f, 0.12f),
-                Sfx("arcane", "SFX_Arcane", 0.55f, 0.1f),
-                Sfx("arcanehit", "SFX_BoltHit", 0.45f, 0.05f, 0.15f),
+                Sfx("levelup", "SFX_LevelUp", 0.5f, 0.2f),
+                Sfx("powerupspawn", "SFX_PowerUpSpawn", 0.45f, 0.2f),
+                Sfx("powerup", "SFX_PowerUp", 0.6f, 0.2f),
+                Sfx("ice", "SFX_Ice", 0.36f, 0.08f, 0.05f, 0.2f),
+                Sfx("freeze", "SFX_Freeze", 0.26f, 0.14f, 0.06f, 0.3f),
+                Sfx("lightning", "SFX_Lightning", 0.65f, 0.08f, 0.06f, 0.2f),
+                Sfx("fire", "SFX_Fire", 0.55f, 0.12f),
+                Sfx("arcane", "SFX_Arcane", 0.42f, 0.1f, 0.05f, 0.2f),
+                Sfx("arcanehit", "SFX_BoltHit", 0.26f, 0.05f, 0.12f, 0.2f),
                 Sfx("bosswarn", "SFX_BossWarn", 0.9f, 0.3f),
                 Sfx("slam", "SFX_BossSlam", 0.9f, 0.1f),
-                Sfx("ui", "SFX_UI", 0.7f, 0.03f),
-                Sfx("victory", "SFX_Victory", 1f, 0.5f, 0f),
-                Sfx("defeat", "SFX_Defeat", 1f, 0.5f, 0f),
-                Sfx("portal", "SFX_Portal", 0.85f, 0.2f, 0f),
+                Sfx("ui", "SFX_UI", 0.45f, 0.03f),
+                Sfx("victory", "SFX_Victory", 0.65f, 0.5f, 0f),
+                Sfx("defeat", "SFX_Defeat", 0.55f, 0.5f, 0f),
+                Sfx("portal", "SFX_Portal", 0.6f, 0.2f, 0f),
                 Sfx("door", "SFX_DoorOpen", 0.8f, 0.3f, 0.03f),
-                Sfx("rangedhit", "SFX_RangedHit", 0.7f, 0.1f, 0.08f),
-                Sfx("rain", "SFX_Rain", 0.35f, 0f, 0f),
-                Sfx("wind", "SFX_Wind", 0.28f, 0f, 0f)
+                Sfx("rangedhit", "SFX_RangedHit", 0.6f, 0.1f, 0.06f),
+                Sfx("rain", "SFX_Rain", 0.5f, 0f, 0f),
+                Sfx("wind", "SFX_Wind", 0.35f, 0f, 0f)
             };
             vfx.entries = vfxEntries.ToArray();
 
@@ -3080,9 +3100,14 @@ namespace SlimeBreaker.EditorTools
 
         static AudioService.Entry Sfx(string id, string file, float volume, float minInterval, float jitter = 0.06f, float crowdFalloff = 0f)
         {
+            // SFX_Name_2.ogg, SFX_Name_3.ogg, ... are extra takes of SFX_Name.ogg.
+            var takes = new List<AudioClip>();
+            for (int i = 2; File.Exists("Assets/Audio/SFX/" + file + "_" + i + ".ogg"); i++)
+                takes.Add(Clip("Assets/Audio/SFX/" + file + "_" + i + ".ogg"));
             return new AudioService.Entry
             {
                 id = id,
+                variations = takes.ToArray(),
                 clip = Clip("Assets/Audio/SFX/" + file + ".ogg"),
                 volume = volume,
                 minInterval = minInterval,

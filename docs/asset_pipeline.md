@@ -172,6 +172,10 @@ Efek suara disintesis numpy 44,1 kHz (osilator, noise berfilter, envelope) ke WA
 - Klip boss menambah Telegraph dan Slam.
 - Nama clip di FBX berbentuk `NamaArmature|Idle`. Skrip editor memendekkannya saat impor.
 
+### Suara lembut (Desember 2026)
+
+`python3 asset_work/scripts/build_audio_soft.py [nama ...]` membuat SFX pertarungan/UI/cuaca dan ambience Hutan, Malam, Salju dari rekaman di `asset_work/audio_src` (sumber dan lisensi: `CREDITS.md` di sana). Aturan untuk bunyi yang sering berulang: serangan awal halus, energi terutama di bawah 2 kHz, semua berkas -18 LUFS sehingga volume di `ProjectSetup.cs` bisa dibandingkan langsung. `SFX_Nama_2.ogg`, `_3.ogg` adalah variasi yang dipilih acak oleh `AudioService`. Sisanya tetap dari `build_audio_hd.py`.
+
 ## Integrasi Unity
 
 Skrip `SlimeBreaker.EditorTools.ProjectSetup.BuildAll` menyalin aset, mengatur importer (sprite, normal map, klip animasi), mengubah material ke URP Lit dengan tabel look, membuat Animator Controller, prefab (hero, musuh, boss, proyektil, skill, power-up, VFX), ScriptableObject (musuh, upgrade, skill, balance), scene Boot/MainMenu/GameArena, dan menyetel URP Mobile (render scale 1, MSAA 2×, HDR aktif untuk post-processing, bayangan 28 m). Audio: musik `Streaming`, ambience `CompressedInMemory`, SFX `DecompressOnLoad` (Vorbis). Perintahnya ada di `docs/build_android.md`.

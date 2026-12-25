@@ -392,14 +392,6 @@
     "notes": "no rig"
   },
   {
-    "id": "CHR_Hero_Main",
-    "file": "Characters/Hero/CHR_Hero_Main.fbx",
-    "kind": "character",
-    "triangles": 32922,
-    "vertices": 17494,
-    "notes": "generic rig, in-place clips"
-  },
-  {
     "id": "ENM_Slime_Normal",
     "file": "Enemies/Slime/ENM_Slime_Normal.fbx",
     "kind": "character",
@@ -429,6 +421,14 @@
     "kind": "character",
     "triangles": 11548,
     "vertices": 5804,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "CHR_Hero_Main",
+    "file": "Characters/Hero/CHR_Hero_Main.fbx",
+    "kind": "character",
+    "triangles": 47536,
+    "vertices": 24771,
     "notes": "generic rig, in-place clips"
   }
 ]

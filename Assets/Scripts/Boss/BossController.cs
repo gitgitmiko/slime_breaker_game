@@ -358,7 +358,7 @@ namespace SlimeBreaker
             {
                 case BossKind.Rock:
                     Rain(target, dmg, count + 2, ElementTint, 1.2f);
-                    AudioService.Instance?.Play("cast");
+                    AudioService.Instance?.Play("enemycast");
                     return true;
                 case BossKind.Flame:
                     FireBolts(target, dmg, count + 1);
@@ -524,7 +524,7 @@ namespace SlimeBreaker
                 Vector3 aim = target + new Vector3(Random.Range(-1.5f, 1.5f), 0f, Random.Range(-1.5f, 1.5f));
                 HostileProjectile.Launch(boltPrefab, origin, aim, damage, 8.2f + i * 0.35f);
             }
-            AudioService.Instance?.Play("cast");
+            AudioService.Instance?.Play("enemycast");
         }
 
         void ZapEnrage(PlayerHealth player, int damage)
@@ -657,7 +657,7 @@ namespace SlimeBreaker
             timer = 0.35f;
             Vector3 origin = transform.position + Vector3.up * 1.2f + transform.forward * 0.6f;
             HostileProjectile.Launch(boltPrefab, origin, target, damage, speed);
-            AudioService.Instance?.Play("cast");
+            AudioService.Instance?.Play("enemycast");
         }
 
         void FireBurst(Vector3 center, float radius, int damage)

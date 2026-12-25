@@ -18,6 +18,8 @@ namespace SlimeBreaker
         {
             public string id;
             public AudioClip clip;
+            /// <summary>Other takes of the same sound; one is picked at random so frequent sounds do not wear out.</summary>
+            public AudioClip[] variations;
             [Range(0f, 1f)] public float volume = 0.8f;
             [Range(0f, 0.5f)] public float pitchJitter = 0.06f;
             /// <summary>Minimum seconds between two plays of the same id, so swarms do not stack into noise.</summary>
@@ -277,7 +279,8 @@ namespace SlimeBreaker
             var source = pool[nextVoice];
             nextVoice = (nextVoice + 1) % pool.Length;
             source.pitch = 1f + Random.Range(-entry.pitchJitter, entry.pitchJitter);
-            source.PlayOneShot(entry.clip, Mathf.Clamp01(entry.volume * volumeScale * SfxLevel));
+            int take = entry.variations != null ? Random.Range(0, entry.variations.Length + 1) : 0;
+            source.PlayOneShot(take == 0 ? entry.clip : entry.variations[take - 1], Mathf.Clamp01(entry.volume * volumeScale * SfxLevel));
         }
 
         public void SetMusic(AudioClip clip)

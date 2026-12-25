@@ -143,9 +143,11 @@ def sh(cmd):
 
 
 def make_textures():
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_textures.py")
+    here = os.path.dirname(os.path.abspath(__file__))
     if MODE not in ("hero", "slime"):
-        sh(["python3", script, TEX])
+        sh(["python3", os.path.join(here, "build_textures.py"), TEX])
+    if MODE in ("hero", "all"):
+        sh(["python3", os.path.join(here, "build_hero_face.py"), TEX])
     return {
         "ground": os.path.join(TEX, "TEX_Forest_Ground.png"),
         "bark": os.path.join(TEX, "TEX_Bark.png"),
@@ -556,8 +558,16 @@ def pulse(t, start, end):
 # The head (with hat and hair) is built at body scale and then enlarged around the neck: the big-headed chibi
 # read of the 2D key art. Bones that live on the head move with it.
 HEAD_SCALE = 1.42
-HEAD_PIVOT = (0.0, 0.0, 0.745)
+HEAD_PIVOT = (0.0, 0.0, 0.69)
 HEAD_BONES = ("Hat", "HatTip", "Hair.L", "Hair.L.2", "Hair.R", "Hair.R.2")
+
+
+# The staff leans outward and forward (per unit of height above the hand) so it clears the big hair.
+STAFF_LEAN = (0.40, -0.22)
+
+
+def staff_point(z):
+    return (0.225 + (z - 0.37) * STAFF_LEAN[0], -0.07 + (z - 0.37) * STAFF_LEAN[1], z)
 
 
 def head_scaled(point):
@@ -601,9 +611,8 @@ def hero_bones_base():
         ("UpperArm.R", (0.13, 0, 0.67), (0.19, -0.01, 0.52), "Shoulder.R"),
         ("Forearm.R", (0.19, -0.01, 0.52), (0.21, -0.04, 0.40), "UpperArm.R"),
         ("Hand.R", (0.21, -0.04, 0.40), (0.22, -0.06, 0.33), "Forearm.R"),
-        # The staff leans outward (0.22 per unit of height above the hand) so it clears the big head.
-        ("Staff", (0.225, -0.07, 0.37), (0.331, -0.07, 0.85), "Hand.R"),
-        ("StaffTip", (0.333, -0.07, 0.86), (0.353, -0.07, 0.95), "Staff"),
+        ("Staff", staff_point(0.37), staff_point(0.85), "Hand.R"),
+        ("StaffTip", staff_point(0.86), staff_point(0.95), "Staff"),
         ("UpLeg.L", (-0.075, 0, 0.40), (-0.084, 0, 0.22), "Hips"),
         ("Leg.L", (-0.084, 0, 0.22), (-0.085, 0, 0.07), "UpLeg.L"),
         ("Foot.L", (-0.085, 0, 0.07), (-0.085, -0.10, 0.02), "Leg.L"),
@@ -616,7 +625,7 @@ def hero_bones_base():
 # ---------------------------------------------------------------- hero mesh helpers
 
 
-def loft(name, centers, radii, segments=16, ovals=None, wave=None, cap_start=True, cap_end=True):
+def loft(name, centers, radii, segments=16, ovals=None, wave=None, cap_start=True, cap_end=True, steady=False):
     """Tube through `centers` with per-ring radius. `ovals` scales (x, y) per ring; `wave(theta, i)` adds to the radius."""
     bm = bmesh.new()
     rings = []
@@ -636,6 +645,11 @@ def loft(name, centers, radii, segments=16, ovals=None, wave=None, cap_start=Tru
             # Vertical rings: keep u on world X and v on world Y so ovals mean what they say.
             u = mathutils.Vector((1, 0, 0))
             v = mathutils.Vector((0, 1, 0)) if axis.z > 0 else mathutils.Vector((0, -1, 0))
+        if steady:
+            # Carry the ring direction along the bend, so the tube never twists.
+            u = (last_u - axis * last_u.dot(axis)).normalized() if i else (mathutils.Vector((1, 0, 0)) - axis * axis.x).normalized()
+            v = axis.cross(u)
+            last_u = u
         sx, sy = ovals[i] if ovals else (1.0, 1.0)
         ring = []
         for k in range(segments):
@@ -745,7 +759,7 @@ def uv_height(obj, z0, z1):
     for poly in mesh.polygons:
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
-            layer[li].uv = (0.5, max(0.0, min(1.0, (co.z - z0) / (z1 - z0))))
+            layer[li].uv = (0.01, max(0.01, min(0.99, (co.z - z0) / (z1 - z0))))
     return obj
 
 
@@ -802,14 +816,22 @@ def witch_textures():
     cape = np.array((0.52, 0.36, 0.78), np.float32)[None, None, :] * rib[..., None] * (0.9 + 0.2 * noise[..., None])
     paths["capelet"] = save_texture(os.path.join(TEX, "TEX_Hero_Capelet.png"), np.clip(cape, 0, 1))
     # Hair: blonde crown fading through peach to pink tips (V = height).
-    gradient = np.zeros((256, 8, 3), np.float32)
+    gradient = np.zeros((256, 256, 3), np.float32)
     for row in range(256):
         t = row / 255.0  # 0 = tips, 1 = crown
-        tips = np.array((1.0, 0.50, 0.70), np.float32)
-        mid = np.array((1.0, 0.78, 0.62), np.float32)
-        crown = np.array((1.0, 0.90, 0.52), np.float32)
+        tips = np.array((1.0, 0.52, 0.70), np.float32)
+        mid = np.array((1.0, 0.72, 0.44), np.float32)
+        crown = np.array((0.97, 0.70, 0.30), np.float32)
         color = tips * (1 - min(1, t * 2.0)) + mid * min(1, t * 2.0) if t < 0.5 else mid * (1 - (t - 0.5) * 2.0) + crown * ((t - 0.5) * 2.0)
         gradient[255 - row, :, :] = color
+    # Cartoon highlights on the bangs: rounded blocks with a wavy lower edge (U = angle, V = height).
+    across, up = np.meshgrid(np.arange(256) / 255.0, 1.0 - np.arange(256) / 255.0)
+    for centre, half, top, bottom in ((0.315, 0.040, 0.835, 0.765), (0.475, 0.070, 0.850, 0.755), (0.605, 0.022, 0.845, 0.785), (0.715, 0.036, 0.830, 0.765)):
+        side = (across - centre) / half
+        low = bottom + 0.012 * np.cos(side * 4.0)
+        inside = np.minimum(np.minimum((1 - np.abs(side) ** 4) * 0.03, top - 0.015 * side ** 2 - up), up - low)
+        mask = np.clip(inside / 0.006 + 0.5, 0, 1)[..., None] * 0.75
+        gradient = gradient * (1 - mask) + np.array((1.0, 0.94, 0.74), np.float32) * mask
     paths["hair"] = save_texture(os.path.join(TEX, "TEX_Hero_Hair.png"), gradient)
     return paths
 
@@ -835,7 +857,7 @@ def ring_points(center, radius, count=48, oval=(1.0, 1.0), tilt=0.0):
     return points
 
 
-OUTLINE_SKIP = ("hat_stitch", "hat_rim", "hat_flap", "cape_trim", "jacket_trim", "frog", "clasp", "cuff", "waist", "eye", "shine", "blush", "staff_grip")
+OUTLINE_SKIP = ("hat_rim", "hat_star_string", "cape_trim", "clasp", "cuff", "seam", "pin_", "staff_grip")
 
 
 def outline_hulls(parts, mat, thickness, only=None):
@@ -854,6 +876,10 @@ def outline_hulls(parts, mat, thickness, only=None):
         bm.normal_update()
         for vert in bm.verts:
             vert.co += vert.normal * thickness
+        # A shell's faces are: outer sheet, inner sheet, rims. The inner sheet's outline is never seen.
+        sheet = part.get("sheet", 0)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=bm.faces[sheet:sheet * 2], context="FACES")
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(hull.data)
         bm.free()
@@ -865,10 +891,97 @@ def outline_hulls(parts, mat, thickness, only=None):
     return hulls
 
 
-def build_hero(mats):
-    """Chibi witch girl: a huge floppy purple hat with gold trim, X stitches and a torn rim, a cream face with two
-    black oval eyes, a blonde-to-pink bob, a two-tier capelet, a lilac bell-sleeved jacket, a cream skirt and brown
-    boots. Bones and clip names are unchanged, so every animation and the StaffTip socket still work."""
+# Rectangles of the painted face on the head (x0, z0, width, height), as in build_hero_face.py.
+EYES_RECT = (-0.17, 0.735, 0.34, 0.27)
+MOUTH_RECT = (-0.075, 0.71, 0.15, 0.105)
+
+
+def shell(name, columns, rows, surface, thickness=0.012, closed=False, lined=True):
+    """Cloth/hair sheet: `surface(u, v)` gives a point (v runs downward), then the sheet gets a real thickness."""
+    bm = bmesh.new()
+    grid = [[bm.verts.new(surface(c / columns, r / rows)) for c in range(columns if closed else columns + 1)] for r in range(rows + 1)]
+    width = len(grid[0])
+    for a, b in zip(grid, grid[1:]):
+        for c in range(columns):
+            bm.faces.new((a[c], b[c], b[(c + 1) % width], a[(c + 1) % width]))
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    solid = obj.modifiers.new("Solid", "SOLIDIFY")
+    solid.thickness = thickness
+    solid.offset = -1.0
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+    if lined:
+        obj["sheet"] = columns * rows
+    else:
+        # The inside lies against another part: keep the outer sheet and the rims only.
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=bm.faces[columns * rows:columns * rows * 2], context="FACES")
+        bm.to_mesh(obj.data)
+        bm.free()
+    smooth(obj, math.radians(80))
+    return obj
+
+
+def star(name, radius, depth, center, normal=(0, -1, 0)):
+    """Puffy five-pointed star facing `normal`."""
+    bm = bmesh.new()
+    ring = []
+    for k in range(10):
+        a = math.pi / 2 + k * math.pi / 5
+        r = radius if k % 2 == 0 else radius * 0.52
+        ring.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, 0)))
+    front, back = bm.verts.new((0, 0, depth)), bm.verts.new((0, 0, -depth))
+    for k in range(10):
+        a, b = ring[k], ring[(k + 1) % 10]
+        bm.faces.new((a, b, front))
+        bm.faces.new((b, a, back))
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    orient_to(obj, normal)
+    obj.location = center
+    apply_xform(obj)
+    return obj
+
+
+def paint_face(head, skin, eyes, mouth):
+    """Split the head into skin / eyes / mouth materials. All three show the same flat skin colour outside the painted
+    features, so the seams are invisible and Unity changes the expression by offsetting the eye and mouth UVs."""
+    mesh = head.data
+    for mat in (skin, eyes, mouth):
+        mesh.materials.append(mat)
+    layer = (mesh.uv_layers.active or mesh.uv_layers.new(name="UVMap")).data
+    for poly in mesh.polygons:
+        c = poly.center
+        rect = None
+        if c.y < -0.02:
+            if abs(c.x) < 0.060 and 0.722 < c.z < 0.802:
+                poly.material_index, rect = 2, MOUTH_RECT
+            elif abs(c.x) < 0.152 and 0.748 < c.z < 0.985:
+                poly.material_index, rect = 1, EYES_RECT
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            if rect:
+                u, v = (co.x - rect[0]) / rect[2], (co.z - rect[1]) / rect[3]
+                layer[li].uv = (u * 0.25, 0.5 + v * 0.5)     # cell 0: top left of the 4 x 2 atlas
+            else:
+                layer[li].uv = (0.004, 0.992)
+
+
+def build_hero(mats, mixamo=False):
+    """Chibi anime witch (concept 2026-12): big painted violet eyes, honey-to-pink bob, a wide floppy hat tipped back
+    with a dumpling pin and a dangling star, a two-tier capelet with a star clasp, a lilac bell-sleeved jacket, a
+    ruffled cream skirt and chunky boots. Bone and clip names are unchanged, so every animation still works."""
     arm = new_armature("CHR_Hero_Main", hero_bones())
     # Head parts are modelled at body scale, so their bone weights are measured against the unscaled head bones.
     scaled_bones = {name: BONES[name] for name in HEAD_BONES}
@@ -876,277 +989,268 @@ def build_hero(mats):
         if name in HEAD_BONES:
             BONES[name] = (head_pos, tail_pos)
     tex = witch_textures()
+    eyes_png, mouth_png = os.path.join(TEX, "TEX_Hero_Eyes.png"), os.path.join(TEX, "TEX_Hero_Mouth.png")
+    white = (1, 1, 1, 1)
     cloth = {
-        "hat": material("MAT_hero_hat", (1, 1, 1, 1), rough=0.85, image_path=tex["hat"]),
-        "jacket": material("MAT_hero_jacket", (1, 1, 1, 1), rough=0.8, image_path=tex["jacket"]),
-        "capelet": material("MAT_hero_capelet", (1, 1, 1, 1), rough=0.85, image_path=tex["capelet"]),
-        "hair": material("MAT_hero_hair", (1, 1, 1, 1), rough=0.5, image_path=tex["hair"]),
-        "skin": material("MAT_hero_skin", (1.0, 0.90, 0.78, 1), rough=0.55),
-        "blush": material("MAT_hero_blush", (1.0, 0.56, 0.62, 1), rough=0.7),
-        "shine": material("MAT_hero_shine", (1.0, 1.0, 1.0, 1), rough=0.3, emission=0.6),
+        "hat": material("MAT_hero_hat", white, rough=0.85, image_path=tex["hat"]),
+        "band": material("MAT_hero_band", (0.10, 0.045, 0.24, 1), rough=0.8),
+        "jacket": material("MAT_hero_jacket", white, rough=0.8, image_path=tex["jacket"]),
+        "capelet": material("MAT_hero_capelet", white, rough=0.85, image_path=tex["capelet"]),
+        "hair": material("MAT_hero_hair", white, rough=0.5, image_path=tex["hair"]),
+        "skin": material("MAT_hero_skin", white, rough=0.55, image_path=eyes_png),
+        "eyes": material("MAT_hero_face_a", white, rough=0.55, image_path=eyes_png),
+        "mouth": material("MAT_hero_face_b", white, rough=0.55, image_path=mouth_png),
         "outline": material("MAT_hero_outline", (0.10, 0.05, 0.20, 1), rough=1.0),
-        "glove": material("MAT_hero_glove", (1.0, 0.88, 0.80, 1), rough=0.6),
-        "skirt": material("MAT_hero_skirt", (1.0, 0.97, 0.92, 1), rough=0.75),
-        "legwear": material("MAT_hero_legwear", (0.86, 0.78, 0.98, 1), rough=0.8),
-        "boot": material("MAT_hero_boot", (0.46, 0.27, 0.16, 1), rough=0.6),
-        "trim": material("MAT_hero_trim", (0.66, 0.42, 0.12, 1), rough=0.45),
-        "hat_trim": material("MAT_hero_hat_trim", (0.98, 0.80, 0.10, 1), rough=0.45),
-        "stitch": material("MAT_hero_stitch", (0.86, 0.60, 0.20, 1), rough=0.6),
-        "flap": material("MAT_hero_flap", (0.18, 0.11, 0.30, 1), rough=0.9),
-        "blackeye": material("MAT_hero_blackeye", (0.01, 0.01, 0.012, 1), rough=0.2),
+        "skirt": material("MAT_hero_skirt", (1.0, 0.90, 0.72, 1), rough=0.75),
+        "legwear": material("MAT_hero_legwear", (0.60, 0.42, 0.88, 1), rough=0.8),
+        "boot": material("MAT_hero_boot", (0.27, 0.105, 0.05, 1), rough=0.6),
+        "sole": material("MAT_hero_sole", (0.10, 0.035, 0.02, 1), rough=0.8),
+        "trim": material("MAT_hero_trim", (0.95, 0.56, 0.10, 1), rough=0.45),
+        "bao": material("MAT_hero_bao", (1.0, 0.93, 0.84, 1), rough=0.6),
+        "ink": material("MAT_hero_ink", (0.03, 0.01, 0.05, 1), rough=0.6),
+        "pink": material("MAT_hero_pink", (1.0, 0.36, 0.40, 1), rough=0.7),
     }
     p = []
 
-    # --- head: a wide, soft, cream face; two tall black oval eyes and nothing else
-    head = add_sphere("head", 0.178, (0, 0, 0.865), scale=(1.0, 0.92, 0.88), seg=40, rings=24)
+    # --- head: round cheeks, small soft chin, painted face
+    head = add_sphere("head", 0.178, (0, 0, 0.865), scale=(1.0, 0.92, 0.88), seg=40, rings=26)
     for vert in head.data.vertices:
-        below = max(0.0, 0.865 - vert.co.z) / 0.157
-        vert.co.x *= 1.0 + 0.07 * math.sin(min(1.0, below * 1.6) * math.pi) - 0.14 * below ** 3
+        # Full low cheeks and a broad round chin: the lower half follows a squarer curve than a circle.
+        below = min(0.999, max(0.0, 0.865 - vert.co.z) / 0.157)
+        full = (1 - below ** 2.7) ** (1 / 2.7) / math.sqrt(1 - below ** 2)
+        vert.co.x *= 1.0 + (min(full, 1.6) - 1.0) * 0.85
+        vert.co.y *= 1.0 + (min(full, 1.6) - 1.0) * 0.45
     head.data.update()
     bpy.context.view_layer.update()
-    p.append(assign(head, "Head", cloth["skin"]))
-    for side in (-1, 1):
-        ex, ez = 0.072 * side, 0.885
-        eye = add_sphere(f"eye{side}", 0.026, (ex, surface_y(head, ex, ez, 0.0) + 0.003, ez), scale=(1.05, 0.4, 1.75), seg=20, rings=12)
-        p.append(assign(eye, "Head", cloth["blackeye"]))
-        # A small catchlight in each eye and a soft pink cheek under it, as in the 2D art.
-        hx, hz = ex - 0.007, ez + 0.022
-        shine = add_sphere(f"shine{side}", 0.008, (hx, surface_y(head, hx, hz, 0.0) - 0.011, hz), scale=(1.0, 0.5, 1.2), seg=10, rings=6)
-        p.append(assign(shine, "Head", cloth["shine"]))
-        bx, bz = 0.108 * side, 0.815
-        blush = add_sphere(f"blush{side}", 0.03, (bx, surface_y(head, bx, bz, 0.0) + 0.006, bz), scale=(1.25, 0.3, 0.7), seg=16, rings=8)
-        p.append(assign(blush, "Head", cloth["blush"]))
+    group = head.vertex_groups.new(name="Head")
+    group.add(list(range(len(head.data.vertices))), 1.0, "REPLACE")
+    paint_face(head, cloth["skin"], cloth["eyes"], cloth["mouth"])
+    p.append(head)
 
-    # --- hair: scalloped bob around the head, face opening carved, bangs and flicked pink side locks
-    z_rings = [1.08, 1.06, 1.03, 0.99, 0.95, 0.91, 0.87, 0.83, 0.79, 0.755, 0.725]
-    r_rings = [0.05, 0.13, 0.19, 0.222, 0.24, 0.25, 0.255, 0.256, 0.252, 0.24, 0.215]
+    # --- hair: a smooth bob whose tips curl in, rounded bangs, two long front locks
+    profile = ((1.105, 0.012), (1.095, 0.070), (1.07, 0.126), (1.03, 0.176), (0.98, 0.207), (0.92, 0.222), (0.86, 0.233), (0.80, 0.250), (0.75, 0.267), (0.71, 0.272), (0.68, 0.254), (0.664, 0.215))
 
-    def scallop(theta, index):
-        if index != len(z_rings) - 1:
-            return 0.0
-        return -0.02 * (0.5 + 0.5 * math.cos(theta * 14.0)) - 0.01
+    def hair_radius(z):
+        for (za, ra), (zb, rb) in zip(profile, profile[1:]):
+            if z >= zb:
+                t = min(1.0, max(0.0, (za - z) / (za - zb)))
+                return ra + (rb - ra) * t
+        return profile[-1][1]
 
-    bob = loft("bob", [(0, 0.012, z) for z in z_rings], r_rings, segments=56, ovals=[(1.0, 0.93)] * len(z_rings), wave=scallop, cap_start=True, cap_end=False)
-    carve(bob, lambda co: co.y < -0.075 and co.z < 1.0 and abs(co.x) < 0.16)
-    uv_height(bob, 0.72, 1.08)
-    p.append(assign(bob, "Head", cloth["hair"], sharpness=3.0))
-    bangs = ((-0.12, 0.17), (-0.06, 0.15), (0.0, 0.14), (0.06, 0.15), (0.12, 0.17))
-    for index, (x, drop) in enumerate(bangs):
-        root = (x, -0.11, 1.04)
-        tip = (x * 1.15, surface_y(head, x * 1.15, 0.99 - drop * 0.4, 0.012), 1.0 - drop * 0.55)
-        piece = lock(f"bang{index}", root, tip, 0.075, 0.05, bend=(0.01 * (1 if x >= 0 else -1), -0.01))
-        uv_height(piece, 0.74, 1.08)
+    def on_hair(angle, z, extra=0.0):
+        """`angle` is measured from the front (-Y), positive toward +X."""
+        r = hair_radius(z) + extra
+        return (math.sin(angle) * r, -math.cos(angle) * r * 0.95 + 0.015, z)
+
+    def bob_surface(u, v):
+        z = 1.105 - v * (1.105 - 0.664)
+        opening = 1.04 if z < 0.95 else max(0.0, 1.04 * (1.05 - z) / 0.10)
+        angle = opening + u * (math.tau - 2 * opening)
+        clump = abs(math.sin(u * math.pi * 6))
+        low = max(0.0, (0.84 - z) / 0.18)
+        x, y, z = on_hair(angle, z, 0.014 * clump * low)
+        return (x, y, z - 0.024 * clump * low * low)
+
+    bob = shell("bob", 48, 18, bob_surface, 0.016)
+    uv_height(bob, 0.655, 1.08)
+    p.append(assign(bob, "Head", cloth["hair"]))
+
+    # Bangs: five big swept strands. Each has a long rounded side, a short steep side and its tip at `skew`;
+    # `lift` stacks neighbours so the outline draws the line between them.
+    strands = ((-1.16, -0.60, 0.850, 0.30, 0.0), (-0.72, -0.12, 0.905, 0.80, 0.012), (-0.22, 0.34, 0.900, 0.78, 0.002), (0.22, 0.76, 0.892, 0.74, 0.013), (0.64, 1.16, 0.850, 0.66, 0.0))
+
+    def bang_surface(first, last, tip, skew, lift):
+        def surface(u, v):
+            side = u / skew if u < skew else (1 - u) / (1 - skew)
+            reach = 1 - (1 - side) ** 1.7 if (u < skew) == (skew > 0.5) else side
+            bottom = tip + 0.072 * (1 - reach)
+            z = 1.085 - v * (1.085 - bottom)
+            # Strands fan out from a parting near the top, so their edges sweep instead of hanging straight.
+            angle = 0.10 + (first + (last - first) * u - 0.10) * (0.72 + 0.28 * min(1.0, v * 1.5))
+            belly = math.sin(math.pi * min(1.0, max(0.0, u))) ** 0.8
+            return on_hair(angle, z, 0.008 + lift + 0.013 * belly * (0.3 + 0.7 * v) - 0.008 * v ** 4)
+        return surface
+
+    for index, strand in enumerate(strands):
+        piece = shell(f"bang{index}", 20, 7, bang_surface(*strand), 0.013, lined=False)
+        uv_height(piece, 0.655, 1.08)
+        for loop, uv in zip(piece.data.loops, piece.data.uv_layers.active.data):
+            co = piece.data.vertices[loop.vertex_index].co
+            uv.uv.x = min(0.99, max(0.01, 0.5 + math.atan2(co.x, 0.015 - co.y) / 2.6))      # across the painted highlights
         p.append(assign(piece, "Head", cloth["hair"]))
-    for side in (-1, 1):
-        tail = "Hair.L" if side < 0 else "Hair.R"
-        # Pink side locks hanging beside the cheeks and flicking outward.
-        for k, (z0, outx, z1, width) in enumerate(((0.98, 0.205, 0.80, 0.07), (0.94, 0.22, 0.78, 0.065))):
-            root = (0.17 * side, -0.03 - 0.03 * k, z0)
-            tip = (outx * side + 0.02 * side * k, -0.06 - 0.02 * k, z1)
-            piece = lock(f"sidelock{side}{k}", root, tip, width, 0.06, bend=(0.03 * side, 0.0))
-            uv_height(piece, 0.74, 1.08)
-            p.append(assign(piece, ["Head", tail], cloth["hair"], sharpness=3.0))
+    # Front locks: they leave the dome flush and thin, widen down the cheek and roll inward under the jaw.
+    for side, prefix in ((-1, "L"), (1, "R")):
+        piece = add_sphere(f"sidelock{prefix}", 1.0, (0, 0, 0), seg=18, rings=20)
+        for vert in piece.data.vertices:
+            # Every sphere ring becomes a level slice of the lock, so the strand never twists.
+            t = math.acos(max(-1.0, min(1.0, vert.co.z))) / math.pi
+            flat = math.hypot(vert.co.x, vert.co.y) or 1.0
+            z = 0.985 - 0.315 * t
+            x, y, _ = on_hair(side * (1.17 - 0.13 * t), max(z, 0.72), -0.012 + 0.010 * t)
+            curl = max(0.0, (t - 0.55) / 0.45) ** 2
+            radius = 0.058 * math.sin(min(1.0, t / 0.78) * math.pi / 2) ** 1.2 * math.sqrt(max(0.0, 1 - max(0.0, (t - 0.78) / 0.22) ** 2))
+            vert.co = (x - side * 0.050 * curl + vert.co.x / flat * radius, y - 0.030 * curl + vert.co.y / flat * radius * 0.8, z)
+        piece.data.update()
+        uv_height(piece, 0.655, 1.08)
+        p.append(assign(piece, ["Head", f"Hair.{prefix}", f"Hair.{prefix}.2"], cloth["hair"], sharpness=3.0))
 
-    # --- hat: wide floppy brim with a torn gold-trimmed rim, a tall crown bent to one side, X stitches
-    hat_z = 1.075
-    brim_r = 0.375
-    segs = 72
-    rings_r = [0.255, 0.30, 0.36, 0.42, 1.0]  # last one is the rim (fraction of rim radius below)
+    # --- hat: wide smooth brim, a round crown whose tip bends over and dangles a star, dark band, dumpling pin
+    hat_z, inner, brim_r = 1.072, 0.236, 0.425
+    segs = 56
 
-    def rim_radius(theta):
-        r = brim_r * (1.0 + 0.035 * math.sin(3.0 * theta + 0.8) + 0.02 * math.sin(7.0 * theta))
-        # Torn notches along the rim.
-        for centre, width, depth in ((-0.55, 0.16, 0.05), (2.2, 0.12, 0.04), (3.7, 0.14, 0.045), (5.2, 0.1, 0.035)):
-            d = abs(((theta - centre + math.pi) % math.tau) - math.pi)
-            if d < width:
-                r -= depth * math.cos(d / width * math.pi / 2.0) ** 2
-        return r
+    def brim_point(theta, t):
+        r = inner + (brim_r * (1.0 + 0.03 * math.sin(2.0 * theta + 0.6)) - inner) * t
+        z = hat_z - 0.050 * t ** 1.8 - 0.020 * t * abs(math.cos(theta)) + 0.012 * t * math.sin(3.0 * theta + 1.0)
+        return (math.cos(theta) * r, math.sin(theta) * r + 0.012, z)
 
-    def brim_z(radius, theta):
-        t = max(0.0, (radius - 0.25) / (brim_r - 0.25))
-        x, y = math.cos(theta), math.sin(theta)
-        droop = -0.075 * t ** 1.8                     # edge sags
-        front = -0.02 * t * max(0.0, -y)            # front edge a little lower, just over the eyes
-        side = -0.03 * t * abs(x)                    # sides droop a bit more
-        back = 0.05 * t * max(0.0, y)                # back edge lifts
-        ripple = 0.012 * t * math.sin(5.0 * theta + 1.0)
-        return hat_z + droop + front + side + back + ripple
-
-    bm = bmesh.new()
-    top, bottom = [], []
-    thickness = 0.012
-    for ring_index, frac in enumerate(rings_r):
-        trow, brow = [], []
-        for k in range(segs):
-            theta = k / segs * math.tau
-            r_edge = rim_radius(theta)
-            r = 0.255 + (r_edge - 0.255) * (ring_index / (len(rings_r) - 1)) ** 0.9 if ring_index else 0.255
-            z = brim_z(r, theta)
-            trow.append(bm.verts.new((math.cos(theta) * r, math.sin(theta) * r + 0.012, z)))
-            brow.append(bm.verts.new((math.cos(theta) * r, math.sin(theta) * r + 0.012, z - thickness)))
-        top.append(trow)
-        bottom.append(brow)
-    for a, b in zip(top, top[1:]):
-        for k in range(segs):
-            bm.faces.new((a[k], a[(k + 1) % segs], b[(k + 1) % segs], b[k]))
-    for a, b in zip(bottom, bottom[1:]):
-        for k in range(segs):
-            bm.faces.new((a[k], b[k], b[(k + 1) % segs], a[(k + 1) % segs]))
-    for k in range(segs):
-        a, b = top[-1], bottom[-1]
-        bm.faces.new((a[k], b[k], b[(k + 1) % segs], a[(k + 1) % segs]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    brim_mesh = bpy.data.meshes.new("hat_brim")
-    bm.to_mesh(brim_mesh)
-    bm.free()
-    brim = bpy.data.objects.new("hat_brim", brim_mesh)
-    bpy.context.scene.collection.objects.link(brim)
-    smooth(brim, math.radians(70))
+    brim = shell("hat_brim", segs, 4, lambda u, v: brim_point(u * math.tau, v), 0.012, closed=True)
     uv_planar(brim, 2.4)
     p.append(assign(brim, "Hat", cloth["hat"]))
-    rim_points = [(math.cos(k / segs * math.tau) * rim_radius(k / segs * math.tau), math.sin(k / segs * math.tau) * rim_radius(k / segs * math.tau) + 0.012,
-                   brim_z(rim_radius(k / segs * math.tau), k / segs * math.tau) - thickness * 0.5) for k in range(segs + 1)]
-    p.append(assign(path_tube("hat_rim", rim_points, 0.0085, segments=8), "Hat", cloth["hat_trim"]))
+    p.append(assign(path_tube("hat_rim", [brim_point(k / segs * math.tau, 1.0) for k in range(segs + 1)], 0.0105, segments=8), "Hat", cloth["trim"]))
 
-    crown_centers, crown_radii = [], []
-    steps = 16
-    for i in range(steps):
-        t = i / (steps - 1)
-        # Rises straight, then leans toward +X (the viewer's right) and flops back; the very tip droops.
-        x = 0.19 * t ** 2.4
-        y = 0.012 + 0.07 * t ** 2.0
-        z = hat_z - 0.02 + 0.42 * t - 0.06 * t ** 3
-        crown_centers.append((x, y, z))
-        crown_radii.append(0.255 * (1 - t) ** 0.95 + 0.016)
-    crown = loft("hat_crown", crown_centers, crown_radii, segments=40, cap_start=False,
-                 wave=lambda theta, i: 0.006 * math.sin(theta * 5.0 + i * 0.7) * (1.0 - i / steps))
+    # Round dome, then a thin tail that swings out, humps and droops (x, height over the brim, radius).
+    keys = ((0.0, -0.012, 0.241), (0.0, 0.045, 0.234), (0.002, 0.095, 0.219), (0.008, 0.140, 0.194), (0.020, 0.178, 0.160), (0.044, 0.206, 0.120),
+            (0.082, 0.218, 0.080), (0.124, 0.216, 0.053), (0.164, 0.216, 0.040), (0.202, 0.217, 0.031), (0.234, 0.203, 0.022), (0.250, 0.172, 0.008))
+    spine = []
+    for i in range(len(keys) - 1):
+        k0, k1, k2, k3 = keys[max(0, i - 1)], keys[i], keys[i + 1], keys[min(len(keys) - 1, i + 2)]
+        for t in (0.0, 0.5) if i < len(keys) - 2 else (0.0, 0.5, 1.0):
+            spine.append([0.5 * (2 * k1[c] + (k2[c] - k0[c]) * t + (2 * k0[c] - 5 * k1[c] + 4 * k2[c] - k3[c]) * t ** 2 + (3 * k1[c] - k0[c] - 3 * k2[c] + k3[c]) * t ** 3) for c in range(3)])
+    crown = loft("hat_crown", [(x, 0.012 + 0.031 * min(1.0, max(0.0, h) / 0.21), hat_z + h) for x, h, _ in spine], [k[2] for k in spine], segments=36, cap_start=False, steady=True)
     uv_cylinder(crown, 6.0, 4.0)
     p.append(assign(crown, ["Hat", "HatTip"], cloth["hat"], sharpness=3.0))
-    # Gold seam stitches (two X marks on the right side of the crown, as in the reference).
-    for t in (0.38, 0.62):
-        i = min(steps - 1, int(t * (steps - 1)))
-        cx, cy, cz = crown_centers[i]
-        r = crown_radii[i]
-        normal = mathutils.Vector((0.75, -0.55, 0.08)).normalized()
-        base = mathutils.Vector((cx, cy, cz)) + normal * (r + 0.004)
-        for sign in (-1, 1):
-            bar = add_cube("hat_stitch", 1.0, (0, 0, 0), scale=(0.05, 0.011, 0.009))
-            bar.location = base
-            orient_to(bar, normal)
-            bar.rotation_euler.rotate_axis("Z", sign * math.radians(45))
-            apply_xform(bar)
-            p.append(assign(bar, "Hat", cloth["stitch"]))
-    # Torn flaps hanging from the rim.
-    for centre, width, drop in ((-0.55, 0.12, 0.07), (2.2, 0.1, 0.06), (3.7, 0.11, 0.065)):
-        bm = bmesh.new()
-        theta_a, theta_b = centre - width * 0.5, centre + width * 0.5
-        pa, pb = rim_radius(theta_a) * 0.99, rim_radius(theta_b) * 0.99
-        a = bm.verts.new((math.cos(theta_a) * pa, math.sin(theta_a) * pa + 0.012, brim_z(pa, theta_a) - thickness))
-        b = bm.verts.new((math.cos(theta_b) * pb, math.sin(theta_b) * pb + 0.012, brim_z(pb, theta_b) - thickness))
-        mid = (theta_a + theta_b) / 2.0
-        pm = rim_radius(mid)
-        c = bm.verts.new((math.cos(mid) * pm * 1.0, math.sin(mid) * pm + 0.012, brim_z(pm, mid) - thickness - drop))
-        bm.faces.new((a, b, c))
-        a2, b2, c2 = (bm.verts.new(v.co) for v in (a, b, c))
-        bm.faces.new((a2, c2, b2))
-        mesh = bpy.data.meshes.new("hat_flap")
-        bm.to_mesh(mesh)
-        bm.free()
-        flap = bpy.data.objects.new("hat_flap", mesh)
-        bpy.context.scene.collection.objects.link(flap)
-        for poly in flap.data.polygons:
-            poly.use_smooth = False
-        p.append(assign(flap, "Hat", cloth["flap"]))
+    band = loft("hat_band", [(0, 0.012, hat_z + 0.004), (0, 0.013, hat_z + 0.022), (0, 0.014, hat_z + 0.046)], [0.245, 0.243, 0.238], segments=40, cap_start=False, cap_end=False)
+    p.append(assign(band, "Hat", cloth["band"]))
+    tip = mathutils.Vector((0.249, 0.043, hat_z + 0.176))
+    p.append(assign(path_tube("hat_star_string", [tuple(tip), tuple(tip + mathutils.Vector((0.004, 0, -0.045)))], 0.004, segments=6), "HatTip", cloth["trim"]))
+    p.append(assign(star("hat_star", 0.036, 0.013, tip + mathutils.Vector((0.004, 0, -0.072))), "HatTip", cloth["trim"]))
 
-    # Tip the whole hat back a little so the brim lifts off the face (and the face reads from the game camera).
-    tilt = mathutils.Matrix.Rotation(-0.17, 4, "X")
+    # Steamed dumpling pin on the band: the game's mascot, with a tiny sleepy face.
+    a = 0.62
+    out = mathutils.Vector((math.sin(a), -math.cos(a), 0.12)).normalized()
+    pin = mathutils.Vector((0, 0.013, hat_z + 0.028)) + out * 0.248
+    side_dir = mathutils.Vector((math.cos(a), math.sin(a), 0))
+    p.append(assign(add_sphere("hat_bao", 0.050, tuple(pin), scale=(1.05, 1.0, 0.86), seg=24, rings=14), "Hat", cloth["bao"]))
+    for k in range(5):
+        turn = (k - 2) * 0.55
+        foot = pin + mathutils.Vector((math.sin(a + turn) * 0.030, -math.cos(a + turn) * 0.030, 0.030))
+        p.append(assign(path_tube(f"pin_pleat{k}", [tuple(foot), tuple(pin + mathutils.Vector((0, 0, 0.046)))], 0.004, segments=6), "Hat", cloth["bao"]))
+    p.append(assign(add_sphere("hat_bao_knot", 0.012, tuple(pin + mathutils.Vector((0, 0, 0.047))), seg=12, rings=8), "Hat", cloth["bao"]))
+    for s in (-1, 1):
+        face = pin + out * 0.0485 + side_dir * 0.017 * s
+        p.append(assign(add_sphere(f"pin_eye{s}", 0.0062, tuple(face), seg=10, rings=6), "Hat", cloth["ink"]))
+        cheek = pin + out * 0.041 + side_dir * 0.030 * s + mathutils.Vector((0, 0, -0.010))
+        p.append(assign(add_sphere(f"pin_cheek{s}", 0.0066, tuple(cheek), scale=(1.2, 1.0, 0.7), seg=10, rings=6), "Hat", cloth["pink"]))
+
+    # Tip the hat back and to one side, so the whole face shows and the brim underside frames the hair.
     pivot = mathutils.Matrix.Translation((0.0, 0.0, hat_z - 0.02))
-    for part in p:
-        if part.name.startswith("hat_"):
-            part.data.transform(pivot @ tilt @ pivot.inverted())
-            part.data.update()
-
-    # Enlarge everything built so far (head, face, hair, hat) around the neck and hand the head bones back.
+    tilt = pivot @ mathutils.Matrix.Rotation(0.15, 4, "Y") @ mathutils.Matrix.Rotation(-0.27, 4, "X") @ pivot.inverted()
     grow = mathutils.Matrix.Translation(HEAD_PIVOT) @ mathutils.Matrix.Scale(HEAD_SCALE, 4) @ mathutils.Matrix.Translation(HEAD_PIVOT).inverted()
     for part in p:
-        part.data.transform(grow)
+        # Then enlarge the whole head around the neck and hand the head bones back.
+        part.data.transform(grow @ tilt if part.name.startswith(("hat_", "pin_")) else grow)
         part.data.update()
     BONES.update(scaled_bones)
 
-    # --- collar, capelet (two tiers with gold-brown trim) and the toggle clasp
-    collar = loft("collar", [(0, 0, 0.775), (0, 0, 0.73), (0, 0, 0.70)], [0.085, 0.105, 0.14], segments=32, cap_start=False, cap_end=False, ovals=[(1.0, 0.9)] * 3)
-    uv_cylinder(collar, 6.0, 8.0)
-    p.append(assign(collar, ["Neck", "Chest"], cloth["capelet"]))
-    upper = loft("cape_upper", [(0, 0.004, 0.745), (0, 0.005, 0.73), (0, 0.007, 0.705), (0, 0.01, 0.665)], [0.12, 0.155, 0.19, 0.215], segments=48,
-                 ovals=[(1.0, 0.9)] * 4, cap_start=False, cap_end=False, wave=lambda t, i: 0.008 * math.sin(t * 8.0) * (i / 3.0))
-    uv_cylinder(upper, 8.0, 8.0)
-    p.append(assign(upper, ["Chest", "Cape"], cloth["capelet"], sharpness=3.0))
-    lower = loft("cape_lower", [(0, 0.01, 0.705), (0, 0.012, 0.69), (0, 0.016, 0.655), (0, 0.022, 0.595)], [0.17, 0.2, 0.235, 0.265], segments=48,
-                 ovals=[(1.0, 0.9)] * 4, cap_start=False, cap_end=False, wave=lambda t, i: 0.010 * math.sin(t * 6.0 + 0.5) * (i / 3.0))
-    uv_cylinder(lower, 8.0, 8.0)
-    p.append(assign(lower, ["Chest", "Cape"], cloth["capelet"], sharpness=3.0))
-    p.append(assign(path_tube("cape_trim_up", [(x * 0.97, y * 0.97 + 0.01, 0.667) for x, y, _ in ring_points((0, 0, 0), 0.215, 56, (1.0, 0.9))], 0.0075, 8), ["Chest", "Cape"], cloth["trim"]))
-    p.append(assign(path_tube("cape_trim_low", [(x, y + 0.022, 0.596) for x, y, _ in ring_points((0, 0, 0), 0.265, 56, (1.0, 0.9))], 0.0085, 8), ["Chest", "Cape"], cloth["trim"]))
-    # Toggle clasp: two stacked brown-gold ovals with a knot between, at the front of the collar.
-    for z, s in ((0.738, 1.0), (0.705, 1.15)):
-        clasp = add_sphere("clasp", 0.02 * s, (0, -0.118 - 0.012 * (s - 1.0), z), scale=(1.55, 0.45, 0.8), seg=14, rings=8)
-        p.append(assign(clasp, "Chest", cloth["trim"]))
-    p.append(assign(add_sphere("clasp_knot", 0.013, (0, -0.127, 0.72), seg=10, rings=6), "Chest", cloth["hat_trim"]))
+    # --- neck, collar and the two-tier capelet, open at the front with two points
+    p.append(assign(loft("neck", [(0, 0, 0.79), (0, 0, 0.70)], [0.05, 0.055], segments=16), "Neck", cloth["skin"]))
+    uv_planar(p[-1], 0.0)
+    for loop in p[-1].data.uv_layers.active.data:
+        loop.uv = (0.004, 0.992)
 
-    # --- jacket: lilac flared peplum jacket, brown-gold trim, small frog fasteners
-    jacket = loft("jacket", [(0, 0, 0.405), (0, 0, 0.44), (0, 0, 0.50), (0, 0, 0.58), (0, 0, 0.665)], [0.255, 0.215, 0.185, 0.19, 0.2],
-                  segments=48, ovals=[(1.0, 0.86)] * 5, cap_start=False, cap_end=False)
+    def cape(name, top_z, top_r, hem_z, hem_r, point, bones):
+        gap = 0.09
+
+        def surface(u, v):
+            angle = gap + u * (math.tau - 2 * gap)
+            front = min(angle, math.tau - angle)
+            drop = point * math.exp(-((front - 0.34) / 0.30) ** 2)
+            z = top_z + (hem_z - drop - top_z) * v
+            r = top_r + (hem_r - top_r) * v ** 0.75 + 0.008 * math.sin(angle * 7) * v
+            return (math.sin(angle) * r, -math.cos(angle) * r * 0.90 + 0.004 + 0.016 * v, z)
+
+        cloak = shell(name, 45, 5, surface, 0.012)
+        uv_cylinder(cloak, 8.0, 8.0)
+        p.append(assign(cloak, bones, cloth["capelet"], sharpness=3.0))
+        edge = [surface(0.0, k / 5) for k in range(5)] + [surface(k / 45, 1.0) for k in range(46)] + [surface(1.0, 1 - k / 5) for k in range(1, 6)]
+        p.append(assign(path_tube("cape_trim_" + name, edge, 0.0078, 8), bones, cloth["trim"]))
+
+    cape("cape_lower", 0.700, 0.13, 0.600, 0.232, 0.042, ["Chest", "Cape"])
+    cape("cape_upper", 0.725, 0.100, 0.655, 0.198, 0.034, ["Chest", "Cape"])
+    p.append(assign(star("clasp", 0.036, 0.018, (0, -0.160, 0.690), normal=(0, -1, 0.25)), "Chest", cloth["trim"]))
+
+    # --- jacket: fitted waist, flared hem with a notch at the front
+    def jacket_surface(u, v):
+        angle = u * math.tau
+        front = min(angle, math.tau - angle)
+        hem = 0.415 + 0.050 * math.exp(-(front / 0.30) ** 2)
+        z = 0.69 + (hem - 0.69) * v
+        waist = 0.142 + 0.020 * max(0.0, (z - 0.56) / 0.13) + 0.075 * max(0.0, (0.54 - z) / 0.125) ** 1.3
+        return (math.sin(angle) * waist, -math.cos(angle) * waist * 0.88, z)
+
+    jacket = shell("jacket", 36, 9, jacket_surface, 0.012, closed=True, lined=False)
     uv_cylinder(jacket, 8.0, 8.0)
     p.append(assign(jacket, ["Hips", "Spine", "Chest"], cloth["jacket"], sharpness=3.0))
-    p.append(assign(path_tube("jacket_trim", [(x, y, 0.406) for x, y, _ in ring_points((0, 0, 0), 0.255, 56, (1.0, 0.86))], 0.0085, 8), ["Hips"], cloth["trim"]))
-    for z, w in ((0.565, 0.034), (0.52, 0.036), (0.475, 0.038)):
-        for side in (-1, 1):
-            frog = add_sphere("frog", 0.012, (0.018 * side, -0.171 - 0.005 * (0.58 - z), z), scale=(w / 0.012 * 0.55, 0.35, 0.8), seg=10, rings=6)
-            p.append(assign(frog, ["Spine", "Chest"], cloth["trim"]))
-    # Skirt: cream bell with a rippled hem peeking under the jacket.
-    skirt = loft("skirt", [(0, 0, 0.45), (0, 0, 0.36), (0, 0, 0.27), (0, 0, 0.215)], [0.17, 0.205, 0.245, 0.27], segments=56,
-                 ovals=[(1.0, 0.92)] * 4, cap_start=False, cap_end=False,
-                 wave=lambda t, i: (0.012 * math.sin(t * 9.0) + 0.006 * math.sin(t * 5.0 + 1.0)) * (i / 3.0))
-    uv_cylinder(skirt, 4.0, 2.0)
-    p.append(assign(skirt, ["Hips", "UpLeg.L", "UpLeg.R"], cloth["skirt"], sharpness=3.0))
-    for z, r in ((0.43, 0.185),):
-        p.append(assign(add_torus("waist", r, 0.01, (0, 0, z), scale=(1.0, 0.9, 1.0), major_segments=40, minor_segments=6), ["Hips"], cloth["skirt"]))
+    p.append(assign(path_tube("seam_front", [tuple(mathutils.Vector(jacket_surface(0.0, 0.25 + 0.75 * k / 8)) + mathutils.Vector((0, -0.002, 0))) for k in range(9)], 0.0035, 6), ["Hips", "Spine", "Chest"], cloth["ink"]))
+    p.append(assign(path_tube("cuff_hem", [jacket_surface(k / 36, 1.0) for k in range(37)], 0.0065, 8), "Hips", cloth["trim"]))
 
-    # --- arms: wide bell sleeves with trimmed cuffs, small cream mitten hands
-    for side, prefix in ((-1, "L"), (1, "R")):
-        s = side
-        start = mathutils.Vector((0.135 * s, 0.0, 0.672))
-        end = mathutils.Vector((0.215 * s, -0.045, 0.43))
-        centers = [tuple(start.lerp(end, t)) for t in (0.0, 0.3, 0.6, 1.0)]
-        sleeve = loft(f"sleeve{prefix}", centers, [0.06, 0.07, 0.092, 0.122], segments=24, ovals=[(1.0, 1.0)] * 4, cap_start=False, cap_end=False)
+    # --- skirt: two ruffled tiers
+    for name, top_z, top_r, hem_z, hem_r, waves, phase in (("skirt_low", 0.42, 0.135, 0.268, 0.238, 11, 0.6), ("skirt_top", 0.475, 0.140, 0.340, 0.250, 11, 0.0)):
+        def ruffle(u, v, top_z=top_z, top_r=top_r, hem_z=hem_z, hem_r=hem_r, waves=waves, phase=phase):
+            angle = u * math.tau
+            fold = math.sin(angle * waves + phase)
+            r = top_r + (hem_r - top_r) * v ** 0.8 + 0.013 * fold * v ** 1.5
+            return (math.sin(angle) * r, -math.cos(angle) * r * 0.92, top_z + (hem_z - top_z) * v + 0.007 * fold * v ** 2)
+
+        tier = shell(name, 66, 4, ruffle, 0.010, closed=True)
+        tier["sheet"] = 0      # here the inner outline draws the hem line over the tier below
+        uv_cylinder(tier, 4.0, 2.0)
+        p.append(assign(tier, ["Hips", "UpLeg.L", "UpLeg.R"], cloth["skirt"], sharpness=2.0))
+
+    # --- arms: bell sleeves, small mitten hands with a thumb
+    for s, prefix in ((-1, "L"), (1, "R")):
+        start = mathutils.Vector((0.118 * s, 0.0, 0.675))
+        end = mathutils.Vector((0.212 * s, -0.045, 0.435))
+        centers = [tuple(start.lerp(end, t)) for t in (0.0, 0.25, 0.55, 0.8, 1.0)]
+        sleeve = loft(f"sleeve{prefix}", centers, [0.050, 0.056, 0.064, 0.078, 0.094], segments=24, cap_start=False, cap_end=False)
         uv_cylinder(sleeve, 6.0, 8.0, center=(0.17 * s, 0.0))
         p.append(assign(sleeve, [f"Shoulder.{prefix}", f"UpperArm.{prefix}", f"Forearm.{prefix}"], cloth["jacket"], sharpness=2.5))
-        axis = (end - start).normalized()
-        cuff = add_torus(f"cuff{prefix}", 0.122, 0.0085, (0, 0, 0), major_segments=32, minor_segments=6)
-        orient_to(cuff, axis)
+        lining = loft(f"cuff_lining{prefix}", [tuple(start.lerp(end, 0.80)), tuple(start.lerp(end, 0.995))], [0.060, 0.090], segments=24, cap_end=False)
+        bm = bmesh.new()
+        bm.from_mesh(lining.data)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(lining.data)
+        bm.free()
+        p.append(assign(lining, f"Forearm.{prefix}", cloth["band"]))
+        cuff = add_torus(f"cuff{prefix}", 0.094, 0.0075, (0, 0, 0), major_segments=32, minor_segments=6)
+        orient_to(cuff, (end - start).normalized())
         cuff.location = end
         apply_xform(cuff)
         p.append(assign(cuff, f"Forearm.{prefix}", cloth["trim"]))
-        p.append(assign(add_sphere(f"hand{prefix}", 0.047, (0.218 * s, -0.052, 0.388), scale=(0.9, 0.95, 1.1), seg=16, rings=10), f"Hand.{prefix}", cloth["glove"]))
+        palm = add_sphere(f"hand{prefix}", 0.043, (0.218 * s, -0.052, 0.388), scale=(0.82, 0.95, 1.15), seg=18, rings=12)
+        thumb = add_sphere(f"thumb{prefix}", 0.018, (0.196 * s, -0.088, 0.398), scale=(0.9, 1.1, 1.3), seg=12, rings=8)
+        for part in (palm, thumb):
+            uv_planar(part, 0.0)
+            for loop in part.data.uv_layers.active.data:
+                loop.uv = (0.004, 0.992)
+            p.append(assign(part, f"Hand.{prefix}", cloth["skin"]))
 
-    # --- legs: pale lilac stockings and brown cuffed boots with round toes
-    for side, prefix in ((-1, "L"), (1, "R")):
-        s = side
-        p.append(assign(loft(f"leg{prefix}", [(0.08 * s, 0, 0.24), (0.082 * s, 0, 0.14)], [0.052, 0.05], segments=14), [f"UpLeg.{prefix}", f"Leg.{prefix}"], cloth["legwear"]))
-        shaft = loft(f"boot{prefix}", [(0.084 * s, 0, 0.19), (0.085 * s, 0, 0.13), (0.085 * s, 0, 0.06)], [0.074, 0.066, 0.068], segments=20,
-                     ovals=[(1.0, 1.05)] * 3, cap_start=False)
-        p.append(assign(shaft, f"Leg.{prefix}", cloth["boot"], sharpness=3.0))
-        cuff = loft(f"bootcuff{prefix}", [(0.084 * s, 0, 0.205), (0.084 * s, 0, 0.17)], [0.083, 0.079], segments=20, ovals=[(1.0, 1.05)] * 2)
-        p.append(assign(cuff, f"Leg.{prefix}", cloth["boot"], sharpness=3.0))
-        foot = add_sphere(f"foot{prefix}", 0.07, (0.085 * s, -0.045, 0.05), scale=(1.0, 1.55, 0.78), seg=18, rings=12)
+    # --- legs: lilac stockings and chunky slouchy boots with dark soles
+    for s, prefix in ((-1, "L"), (1, "R")):
+        p.append(assign(loft(f"leg{prefix}", [(0.076 * s, 0, 0.36), (0.080 * s, 0, 0.27), (0.083 * s, 0, 0.14)], [0.056, 0.054, 0.050], segments=16), [f"UpLeg.{prefix}", f"Leg.{prefix}"], cloth["legwear"]))
+        shaft = loft(f"boot{prefix}", [(0.084 * s, 0, z) for z in (0.182, 0.186, 0.165, 0.12, 0.08, 0.03)], [0.055, 0.076, 0.078, 0.068, 0.068, 0.070], segments=22, cap_start=False)
+        p.append(assign(shaft, f"Leg.{prefix}", cloth["boot"]))
+        foot = add_sphere(f"foot{prefix}", 0.072, (0.086 * s, -0.045, 0.055), scale=(1.02, 1.5, 0.86), seg=22, rings=14)
+        sole = add_cylinder(f"sole{prefix}", 0.077, 0.024, (0.086 * s, -0.043, 0.012), vertices=26, scale=(1.0, 1.42, 1.0))
         for vert in foot.data.vertices:
-            vert.co.z = max(vert.co.z, 0.0)
+            vert.co.z = max(vert.co.z, 0.012)
         p.append(assign(foot, f"Foot.{prefix}", cloth["boot"]))
+        p.append(assign(sole, f"Foot.{prefix}", cloth["sole"]))
 
-    # --- staff (unchanged socket): wooden shaft, curled top holding a crescent moon and a glowing crystal
+    # --- staff: wooden shaft leaning clear of the hair, curled top holding a crescent moon and a glowing crystal
     sx, sy = 0.225, -0.07
-    top = 0.78  # shorter than before: the crescent has to stay under the enlarged hat brim
-    p.append(assign(loft("staff", [(sx, sy, 0.03), (sx, sy, 0.5), (sx, sy, top)], [0.018, 0.02, 0.023], segments=10), "Staff", mats["staff_wood"]))
+    top = 0.74
+    p.append(assign(loft("staff", [(sx, sy, 0.15), (sx, sy, 0.5), (sx, sy, top)], [0.018, 0.02, 0.023], segments=10), "Staff", mats["staff_wood"]))
     curl = []
     for i in range(22):
         t = i / 21
@@ -1155,25 +1259,92 @@ def build_hero(mats):
         curl.append((sx + math.cos(angle) * r, sy, top + 0.07 + math.sin(angle) * r))
     curl = [(sx, sy, top - 0.015)] + curl
     p.append(assign(path_tube("staff_curl", curl, 0.019, segments=10, taper=lambda t: 1.0 - 0.45 * t), "Staff", mats["staff_wood"]))
-    p.append(assign(add_torus("staff_grip", 0.022, 0.007, (sx, sy, 0.37), major_segments=14, minor_segments=6), "Staff", mats["gold"]))
+    p.append(assign(add_torus("staff_grip", 0.022, 0.007, (sx, sy, 0.37), major_segments=14, minor_segments=6), "Staff", cloth["trim"]))
     moon = add_torus("staff_moon", 0.07, 0.016, (sx, sy - 0.005, top + 0.09), rot=(math.pi / 2, 0, 0), major_segments=28, minor_segments=8)
     carve(moon, lambda co: co.x > sx + 0.028)
-    p.append(assign(moon, "StaffTip", mats["gold"]))
+    p.append(assign(moon, "StaffTip", cloth["trim"]))
     p.append(assign(add_ico("staff_crystal", 0.046, (sx + 0.01, sy - 0.01, top + 0.09), scale=(0.75, 0.75, 1.3), subdiv=2), "StaffTip", mats["crystal"]))
-
     for part in p:
         if part.name.startswith("staff"):
             for vert in part.data.vertices:
-                vert.co.x += (vert.co.z - 0.37) * 0.22
+                vert.co.x += (vert.co.z - 0.37) * STAFF_LEAN[0]
+                vert.co.y += (vert.co.z - 0.37) * STAFF_LEAN[1]
             part.data.update()
-    p += outline_hulls(p, cloth["outline"], 0.017)
+
+    p += outline_hulls(p, cloth["outline"], 0.010)
     mesh = join(p, "CHR_Hero_Main")
     bind(mesh, arm)
-    actions = animate_hero(arm)
+    actions = animate_hero(arm, mixamo)
     return arm, mesh, actions
 
 
-def animate_hero(arm):
+# Menu clips retargeted from the owner's Mixamo downloads: action name -> (file, mirrored). The files may be used in
+# the game but not redistributed, so neither they nor CHR_Hero_Mixamo.fbx are committed (.gitignore).
+MIXAMO_DIR = os.environ.get("MIXAMO_DIR", os.path.expanduser("~/github-repos/gitgit3d/data/mixamo"))
+MIXAMO_CLIPS = {
+    "MenuIdle": ("Happy Idle Variation 2.fbx", False),
+    "MenuWave": ("Standing Greeting.fbx", True),   # mirrored: the right hand holds the staff
+}
+MIXAMO_BONES = {
+    "Hips": "Hips", "Spine": "Spine", "Chest": "Spine2", "Neck": "Neck", "Head": "Head",
+    "Shoulder.L": "LeftShoulder", "UpperArm.L": "LeftArm", "Forearm.L": "LeftForeArm", "Hand.L": "LeftHand",
+    "UpLeg.L": "LeftUpLeg", "Leg.L": "LeftLeg", "Foot.L": "LeftFoot",
+    "UpLeg.R": "RightUpLeg", "Leg.R": "RightLeg", "Foot.R": "RightFoot",
+}
+
+
+def read_mixamo(arm, path, mirror):
+    """World-space bone turns of a Mixamo clip, frame by frame: [{bone: quaternion}, hips offset]."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path, ignore_leaf_bones=True)
+    added = [o for o in bpy.data.objects if o not in before]
+    src = next(o for o in added if o.type == "ARMATURE")
+    names = {b.name.split(":")[-1]: b.name for b in src.data.bones}
+    world, turn = src.matrix_world.copy(), src.matrix_world.to_3x3()
+
+    def source(name):
+        if mirror:
+            name = name.replace("Left", "#").replace("Right", "Left").replace("#", "Right")
+        return names[name]
+
+    def flip_v(v):
+        return mathutils.Vector((-v.x, v.y, v.z)) if mirror else v
+
+    def flip_q(q):
+        return mathutils.Quaternion((q.w, q.x, -q.y, -q.z)) if mirror else q
+
+    rest, align = {}, {}
+    chain = {"UpperArm.L": "LeftForeArm", "Forearm.L": "LeftHand", "UpLeg.L": "LeftLeg", "Leg.L": "LeftFoot", "UpLeg.R": "RightLeg", "Leg.R": "RightFoot"}
+    for bone_name, mixamo_name in MIXAMO_BONES.items():
+        rest[bone_name] = (turn @ src.data.bones[source(mixamo_name)].matrix_local.to_3x3()).to_quaternion()
+        align[bone_name] = mathutils.Quaternion()
+        if bone_name in chain:
+            # The two rigs rest in different poses (T against A), so limbs are matched by direction.
+            a, b = src.data.bones[source(mixamo_name)].head_local, src.data.bones[source(chain[bone_name])].head_local
+            mine = arm.data.bones[bone_name]
+            align[bone_name] = (mine.tail_local - mine.head_local).normalized().rotation_difference(flip_v(turn @ (b - a)).normalized())
+    align["Hand.L"] = align["Forearm.L"]
+    hips = src.data.bones[source("Hips")]
+    floor = min((world @ b.head_local).z for b in src.data.bones)
+    scale = arm.data.bones["Hips"].head_local.z / ((world @ hips.head_local).z - floor)
+    first, last = (int(round(f)) for f in src.animation_data.action.frame_range)
+    frames = []
+    for frame in range(first, last + 1):
+        bpy.context.scene.frame_set(frame)
+        turns = {}
+        for bone_name, mixamo_name in MIXAMO_BONES.items():
+            posed = (world @ src.pose.bones[source(mixamo_name)].matrix).to_quaternion()
+            turns[bone_name] = flip_q(posed @ rest[bone_name].inverted()) @ align[bone_name]
+        offset = flip_v(world @ src.pose.bones[source("Hips")].head - world @ hips.head_local) * scale
+        frames.append((turns, offset))
+    action = src.animation_data.action
+    for obj in added:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.actions.remove(action)
+    return frames
+
+
+def animate_hero(arm, mixamo=False):
     def aim(name, direction, weight=1.0, spin=0.0):
         """Point bone `name` along world `direction`, blended from its current pose by `weight`.
 
@@ -1194,16 +1365,14 @@ def animate_hero(arm):
         pb.matrix = mathutils.Matrix.Translation(current.to_translation()) @ rot.to_4x4()
 
     def hair_follow(amount, lag=0.0):
+        amount, lag = amount * 0.4, lag * 0.4      # the front locks are thick: a full swing turns them into horns
         for side in ("L", "R"):
             bone(arm, f"Hair.{side}").rotation_euler.x += amount
             bone(arm, f"Hair.{side}.2").rotation_euler.x += amount * 0.8 + lag
 
     def staff_world_pitch(target):
-        """Rotate the staff inside the hand so its world pitch (positive = top forward) ignores the arm swing."""
-        total = 0.0
-        for name in ("Hips", "Spine", "Chest", "Shoulder.R", "UpperArm.R", "Forearm.R", "Hand.R"):
-            total += bone(arm, name).rotation_euler.x
-        bone(arm, "Staff").rotation_euler.x = target - total
+        """Hold the staff at a world pitch (positive = top forward) whatever the arm does, leaning clear of the hair."""
+        aim("Staff", (0.46, -math.sin(target + 0.22), math.cos(target + 0.22)))
 
     def hat(pitch=0.0, roll=0.0, tip=0.0, lift=0.0):
         bone(arm, "Hat").rotation_euler.x += pitch
@@ -1326,7 +1495,7 @@ def animate_hero(arm):
         bone(arm, "Head").rotation_euler.x = -0.35 * kick
         bone(arm, "Head").rotation_euler.z = 0.18 * kick
         hat(pitch=-0.2 * kick, tip=-0.7 * kick, lift=0.03 * kick)
-        hair_follow(-0.6 * kick)
+        hair_follow(1.3 * kick)      # the head snaps back, the locks keep hanging
         bone(arm, "Cape").rotation_euler.x = -0.3 * kick
         for side, sign in (("L", 1), ("R", -1)):
             bone(arm, f"UpperArm.{side}").rotation_euler.x = -0.7 * kick
@@ -1438,6 +1607,55 @@ def animate_hero(arm):
         aim("Staff", (0.0, -0.25, 1.0), twirl_arm, spin=twirl * math.tau)
         glow = pulse(t, 0.55, 0.8)
         bone(arm, "StaffTip").scale = (1 + glow * 0.5, 1 + glow * 0.5, 1 + glow * 0.5)
+
+    def mixamo_clip(path, mirror):
+        clip = read_mixamo(arm, path, mirror)
+        rest = {b.name: b.matrix_local.to_3x3().to_quaternion() for b in arm.data.bones}
+        previous = {}
+
+        def pose(frame, frames):
+            turns, offset = clip[frame - 1]
+            phase = (frame - 1) / (frames - 1) * math.tau
+            rest_arms(math.sin(phase * 2))
+            full = {}
+            for b in arm.data.bones:      # parents come before children
+                up = full.get(b.parent.name, mathutils.Quaternion()) if b.parent else mathutils.Quaternion()
+                if b.name not in turns:
+                    full[b.name] = up
+                    continue
+                # The head is huge, so it only takes part of the clip's tilt.
+                full[b.name] = up.slerp(turns[b.name], 0.65) if b.name == "Head" else turns[b.name]
+                local = rest[b.name].inverted() @ up.inverted() @ full[b.name] @ rest[b.name]
+                euler = local.to_euler("XYZ", previous[b.name]) if b.name in previous else local.to_euler("XYZ")
+                previous[b.name] = euler.copy()
+                bone(arm, b.name).rotation_euler = euler
+            bone(arm, "Hips").location = rest["Hips"].inverted() @ offset
+            # Chibi fit: keep the boots apart and the free arm outside the skirt and the big hair.
+            bpy.context.view_layer.update()
+            for name, clear in (("UpperArm.L", 0.55), ("Forearm.L", 0.30)):
+                pb = bone(arm, name)
+                d = (pb.tail - pb.head).normalized()
+                aim(name, (min(d.x, -clear), min(d.y, -0.12), d.z))
+            for side, sign in (("L", -1), ("R", 1)):
+                for name in (f"UpLeg.{side}", f"Leg.{side}"):
+                    pb = bone(arm, name)
+                    d = (pb.tail - pb.head).normalized()
+                    aim(name, (sign * max(sign * d.x, 0.14), d.y * 0.6, d.z))
+            staff_world_pitch(-0.10)
+            # Hat tip, hair and cape are ours: they trail the head's turn.
+            nod = bone(arm, "Head").rotation_euler
+            hat(tip=math.sin(phase * 2 + 1.0) * 0.10 - nod.x * 0.3)
+            bone(arm, "HatTip").rotation_euler.z = math.cos(phase * 2) * 0.07
+            hair_follow(math.sin(phase * 2 + 0.8) * 0.04)
+            bone(arm, "Cape").rotation_euler.x = math.sin(phase * 2 + 0.3) * 0.04
+        return len(clip), pose
+
+    if mixamo:
+        actions = []
+        for name, (filename, mirror) in MIXAMO_CLIPS.items():
+            length, pose = mixamo_clip(os.path.join(MIXAMO_DIR, filename), mirror)
+            actions.append(add_action(arm, name, length, pose))
+        return actions
 
     return [
         add_action(arm, "Idle", 48, idle),
@@ -1957,6 +2175,29 @@ def produce_character(asset_id, folder, builder, preview_distance, preview_heigh
     cleanup_objects()
 
 
+def produce_hero_mixamo(mats):
+    """FBX with only the armature (and one triangle) for the Mixamo menu clips; the hero prefab plays them because the bone paths are the same."""
+    missing = [f for f, _ in MIXAMO_CLIPS.values() if not os.path.exists(os.path.join(MIXAMO_DIR, f))]
+    if missing:
+        print("MIXAMO_SKIP file tidak ada di", MIXAMO_DIR, missing, flush=True)
+        return
+    arm, mesh, _actions = build_hero(mats, mixamo=True)
+    render_action_frames(arm, "CHR_Hero_Mixamo", 0.8, 3.6, 1.25, [("MenuIdle", (0.0, 0.33, 0.66)), ("MenuWave", (0.2, 0.35, 0.45, 0.55, 0.65, 0.8))])
+    # Keep one skinned triangle: without the mesh node Unity roots the file differently and the clips lay the hero down.
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=bm.faces[1:], context="FACES")
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.materials.clear()
+    arm.animation_data.action = None
+    reset_pose(arm)
+    bpy.context.view_layer.update()
+    export_fbx(os.path.join(OUT, "Characters/Hero", "CHR_Hero_Mixamo.fbx"), [arm], True)
+    cleanup_objects()
+
+
 def produce_static(asset_id, folder, obj, distance, height, target_z):
     render_preview(os.path.join(PREVIEW, asset_id + ".png"), (0, 0, target_z), distance, height)
     filename = os.path.join(folder, asset_id + ".fbx")
@@ -2032,8 +2273,9 @@ def main():
             3.6,
             1.25,
             0.8,
-            action_sheet=HERO_SHEET,
+            action_sheet=HERO_SHEET if not os.environ.get("HERO_MIXAMO_ONLY") else None,
         )
+        produce_hero_mixamo(mats)
         hero_studio_off(studio)
     if hero_only:
         write_catalog(merge=True)

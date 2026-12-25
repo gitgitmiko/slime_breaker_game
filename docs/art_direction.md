@@ -6,6 +6,11 @@ Semua aset dibuat sendiri di mesin ini (Blender, Python/numpy/Pillow, FluidSynth
 
 Sejak 0.37.0 hero dibuat lebih mirip art 2D-nya: kepala (beserta topi dan rambut) diperbesar 1,42× di sekitar leher (`HEAD_SCALE`), bob pirang-merah muda lebih tebal dan membingkai wajah, mata lebih kecil dengan titik kilau, pipi merona, warna topi dan rambut lebih cerah, tongkat lebih pendek dan miring ke luar supaya tidak menutupi wajah, dan seluruh bagian utama diberi garis tepi gelap (inverted hull `MAT_hero_outline`, `outline_hulls` di `build_assets.py`). Tulang dan klip tetap; tulang di kepala ikut bergeser. Sejak 0.38.0 ketiga slime dan boss memakai garis tepi yang sama (badan, benjolan, sirip, dan zirah; wajah tidak), dan semua outline memakai shader `SlimeBreaker/Outline` (warna sendiri `_OutlineColor`, jadi tint boss dan kilatan saat terkena serangan tidak mewarnainya).
 
+Sejak Desember 2026 penyihir memakai konsep chibi anime (menggantikan wajah bermata oval di atas): mata violet besar yang dilukis dengan bulu mata, alis, dan mulut; bob madu-ke-pink berponi membulat; topi lebar tanpa sobekan yang miring ke belakang dengan pin dumpling dan bandul bintang; capelet dua tingkat berkancing bintang; rok bertingkat; bot tebal. Tulang dan nama klip lama tetap.
+
+- **Wajah**: `build_hero_face.py` melukis `TEX_Hero_Eyes` (Open, Half, Closed, Happy, Surprised, Angry, Sad, Wink) dan `TEX_Hero_Mouth` (Smile, Happy, A, I, U, E, O, Sad), masing-masing 4 x 2 sel. `HeroFace.cs` memilih sel dengan menggeser UV material `MAT_hero_face_a/b` dan berkedip sendiri. Urutan sel harus sama dengan enum di `HeroFace.cs`.
+- **Mixamo**: klip menu (`MenuIdle`, `MenuWave`) di-retarget `build_assets.py ... hero` dari `MIXAMO_DIR` ke `CHR_Hero_Mixamo.fbx`. File itu tidak di-commit (repo publik, lisensi Mixamo); tanpa file itu menu memakai klip `Menu` buatan sendiri.
+
 ## Palet
 
 | Peran | Warna | Hex perkiraan |

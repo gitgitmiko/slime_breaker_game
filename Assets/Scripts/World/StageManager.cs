@@ -99,6 +99,9 @@ namespace SlimeBreaker
                         spawner.Paused = true;
                 }
                 ApplyTheme(true);
+                // The boss lands in the middle of the arena, where a resumed hero would be standing.
+                if (bossWaiting)
+                    PlaceHero(DoorwayInside);
                 // The boss itself is started by Update. Not begun when the game was closed means its ad was still on screen.
                 if (bossWaiting && !resume.intermission)
                     StartCoroutine(ResumeBossAd());

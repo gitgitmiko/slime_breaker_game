@@ -2349,6 +2349,8 @@ namespace SlimeBreaker.Tests
                 yield return new WaitForSecondsRealtime(0.5f);
                 Assert.AreEqual(1, fake.interstitials);
                 Assert.AreEqual(BossKind.Rock, stage.ActiveBoss, "the boss comes after the ad");
+                var boss = Object.FindAnyObjectByType<BossController>();
+                Assert.Greater(Vector3.Distance(boss.transform.position, PlayerHealth.Instance.transform.position), 8f, "the boss landed on the hero");
 
                 // "Coba Lagi" on a clean network restarts the app: it opens in the run, once.
                 RunSaveService.ResumeAfterRestart();

@@ -2242,17 +2242,156 @@ namespace SlimeBreaker.Tests
             Assert.IsNotNull(panel.cameraButton, "settings need a camera rotation button");
             panel.Show();
             yield return null;
-            Assert.AreEqual("Kamera: Normal", panel.cameraLabel.text);
+            Assert.AreEqual("Putar: Normal", panel.cameraLabel.text);
             panel.cameraButton.onClick.Invoke();
             yield return null;
             Assert.IsTrue(ControlSettings.InvertCamera);
             Assert.IsTrue(SaveService.Load().invertCamera, "choice is saved");
-            Assert.AreEqual("Kamera: Inverted", panel.cameraLabel.text);
+            Assert.AreEqual("Putar: Inverted", panel.cameraLabel.text);
             Capture("42_settings_camera");
             panel.cameraButton.onClick.Invoke();
             yield return null;
             Assert.IsFalse(ControlSettings.InvertCamera);
             panel.Hide();
+        }
+
+        [UnityTest]
+        public IEnumerator FixedCameraKeepsItsAngleAndTravelsWithTheHero()
+        {
+            Assert.IsFalse(new SaveData().fixedCamera, "3D is the default");
+            ControlSettings.FixedCamera = false;
+            QuietArena();
+            var zone = Object.FindAnyObjectByType<CameraDragZone>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            var panel = Object.FindAnyObjectByType<SettingsPanel>(FindObjectsInactive.Include);
+            var hero = PlayerHealth.Instance;
+            var drag = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { delta = new Vector2(500f, 80f) };
+            void Drag()
+            {
+                zone.OnPointerDown(drag);
+                zone.OnDrag(drag);
+                zone.OnPointerUp(drag);
+            }
+            try
+            {
+                yield return Hold(0.5f);
+                Quaternion straight = rig.transform.rotation;
+                Drag();
+                yield return Hold(1f);
+                Assert.Greater(Quaternion.Angle(straight, rig.transform.rotation), 20f, "3D turns freely");
+                panel.Show();
+                yield return null;
+                Assert.AreEqual("Kamera: 3D", panel.viewLabel.text);
+                panel.viewButton.onClick.Invoke();
+                Assert.AreEqual("Kamera: 2.5D", panel.viewLabel.text);
+                Assert.IsTrue(SaveService.Load().fixedCamera, "choice is saved");
+                Assert.IsFalse(panel.cameraButton.interactable, "nothing to turn in 2.5D");
+                yield return null;
+                Capture("42_settings_view");
+                panel.Hide();
+                Drag();
+                // Counted in frames: one long frame (shaders compiling) must not use up the time to turn back.
+                for (int i = 0; i < 90; i++)
+                    yield return null;
+                Assert.Less(Quaternion.Angle(straight, rig.transform.rotation), 1f, "2.5D goes back to its own angle and ignores drags");
+                float cameraX = rig.transform.position.x;
+                var body = hero.GetComponent<CharacterController>();
+                body.enabled = false;
+                hero.transform.position += Vector3.right * 6f;
+                body.enabled = true;
+                for (int i = 0; i < 120; i++)
+                    yield return null;
+                Assert.AreEqual(cameraX + 6f, rig.transform.position.x, 0.5f, "the camera travels with the hero");
+                Assert.Less(Quaternion.Angle(straight, rig.transform.rotation), 1f);
+                // Behind a tree: its leaves open up, the camera cannot be turned to look past them.
+                var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+                var tree = Object.Instantiate(generator.props.treeA, hero.transform.position + new Vector3(0f, 0f, -2.2f), generator.props.treeA.transform.rotation);
+                yield return Hold(0.3f);
+                Capture("43_camera_25d");
+                Object.Destroy(tree);
+            }
+            finally
+            {
+                ControlSettings.FixedCamera = false;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingTheGameDuringTheBossAdDoesNotSkipIt()
+        {
+            yield return null;
+            var fake = new FakeAdProvider();
+            var previous = AdService.Provider;
+            AdService.Provider = fake;
+            IEnumerator Reopen()
+            {
+                RunSaveService.ResumeRequested = true;
+                SceneManager.LoadScene("GameArena");
+                yield return null;
+                yield return null;
+                yield return null;
+            }
+            try
+            {
+                // Closed on the "blocked" screen: floor 10 is saved, its boss has not begun.
+                var run = GameFlowController.Instance.CaptureRun();
+                run.floor = run.stage = 10;
+                run.floorKills = 0;
+                run.intermission = run.floorCleared = false;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                var stage = StageManager.Instance;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(AdService.Instance.WaitingForInterstitial, "the ad is still owed after reopening");
+                Assert.AreEqual(BossKind.None, stage.ActiveBoss, "no boss before the ad");
+                Assert.IsFalse(GameFlowController.Instance.CaptureRun().intermission, "closing again still owes the ad");
+                fake.interstitialReady = true;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(1, fake.interstitials);
+                Assert.AreEqual(BossKind.Rock, stage.ActiveBoss, "the boss comes after the ad");
+
+                // "Coba Lagi" on a clean network restarts the app: it opens in the run, once.
+                RunSaveService.ResumeAfterRestart();
+                SceneManager.LoadScene("Boot");
+                for (int i = 0; i < 6; i++)
+                    yield return null;
+                Assert.AreEqual("GameArena", SceneManager.GetActiveScene().name, "the restart should skip the menu");
+                Assert.AreEqual(10, StageManager.Instance.Floor);
+                Assert.IsFalse(RunSaveService.TakeRestart(), "only the first start after a restart skips the menu");
+
+                // Closed in the middle of the fight: the boss returns without another ad.
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(1, fake.interstitials, "one ad per boss floor");
+                Assert.AreEqual(BossKind.Rock, StageManager.Instance.ActiveBoss);
+
+                // Closed after the boss was beaten: the door is open, no second boss.
+                run.floorCleared = true;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsNotNull(ExitPortal.Active, "a beaten boss leaves the door open");
+                Assert.AreEqual(BossKind.None, StageManager.Instance.ActiveBoss);
+                Assert.AreEqual(1, fake.interstitials);
+
+                // Closed during a power-up ad: ad and crystal both come back.
+                run.floor = run.stage = 2;
+                run.floorCleared = false;
+                run.level = run.stats.level = RunRules.PowerUpEvery;
+                run.crystalsOwed = 1;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(2, fake.interstitials, "the power-up ad is still owed");
+                Assert.AreEqual(0, StageManager.Instance.CrystalsOwed);
+                Assert.Greater(PowerUpPickup.Active.Count, 0, "the crystal was lost");
+            }
+            finally
+            {
+                AdService.Provider = previous;
+                Time.timeScale = 1f;
+                RunSaveService.Clear();
+            }
         }
 
         [UnityTest]

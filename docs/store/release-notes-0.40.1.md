@@ -1,4 +1,4 @@
-# Catatan rilis 0.40.0 (versionCode 58)
+# Catatan rilis 0.40.1 (versionCode 59)
 
 Menggantikan 0.39.1 (tidak diunggah).
 
@@ -10,6 +10,7 @@ Menggantikan 0.39.1 (tidak diunggah).
 - Setiap boss punya jurus, suara, dan mode rage sendiri.
 - Kehilangan nyawa: jatuh, bangkit, dan kebal sebentar.
 - Lampion menerangi arena malam.
+- Pilih kamera 3D bebas atau 2.5D tetap.
 - Minimap, efek, hujan, dan suara baru.
 - Perbaikan iklan setelah ganti jaringan dan peningkatan permanen.
 </id-ID>
@@ -20,6 +21,7 @@ Menggantikan 0.39.1 (tidak diunggah).
 - Every boss has its own skills, sounds and rage mode.
 - Losing a life: fall, get back up, brief immunity.
 - Lanterns light the night arenas.
+- Choose a free 3D or a fixed 2.5D camera.
 - Minimap, new effects, rain and sounds.
 - Fixed ads after switching networks and permanent upgrades.
 </en-US>

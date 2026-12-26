@@ -21,7 +21,7 @@ namespace SlimeBreaker
             bool IsInterstitialReady { get; }
             /// <summary>True when the interstitial is missing for a reason that is not the player's (AdMob no fill, consent refused).</summary>
             bool InterstitialSkippable { get; }
-            /// <summary>Asks again at once, giving up on a request that is still hanging.</summary>
+            /// <summary>Checks the network and asks again; may restart the game, so the run has to be saved before.</summary>
             void RetryInterstitial();
             /// <summary>What the blocked screen tells the player: loading, or why the last try failed.</summary>
             string InterstitialStatus { get; }
@@ -55,6 +55,9 @@ namespace SlimeBreaker
         Action<bool> closed;
         Action pendingInterstitial;
         float waitedFor;
+        /// <summary>Seconds between two looks at the provider during play, so ads recover before they are due.</summary>
+        const float PollSeconds = 20f;
+        float nextPoll;
 
         void Awake()
         {
@@ -135,6 +138,7 @@ namespace SlimeBreaker
         /// <summary>"Coba Lagi" on the blocked screen: asks AdMob again right away.</summary>
         public void Retry()
         {
+            GameFlowController.Instance?.PersistRun();
             Provider?.RetryInterstitial();
         }
 
@@ -166,6 +170,13 @@ namespace SlimeBreaker
         {
             if (pendingInterstitial != null)
                 UpdatePendingInterstitial();
+            else if (Provider != null && Time.unscaledTime >= nextPoll)
+            {
+                // Asking whether an ad is ready also makes the provider load a missing one.
+                nextPoll = Time.unscaledTime + PollSeconds;
+                _ = Provider.IsReady;
+                _ = Provider.IsInterstitialReady;
+            }
             if (!IsShowing)
                 return;
             Remaining = Mathf.Max(0f, Remaining - Time.unscaledDeltaTime);

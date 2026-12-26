@@ -12,6 +12,8 @@ namespace SlimeBreaker
         public Button mediumButton;
         public Button highButton;
         public Button closeButton;
+        public Button viewButton;
+        public Text viewLabel;
         public Button cameraButton;
         public Text cameraLabel;
         public Button fpsButton;
@@ -36,6 +38,8 @@ namespace SlimeBreaker
                 highButton.onClick.AddListener(() => Choose(GraphicsService.High));
             if (closeButton != null)
                 closeButton.onClick.AddListener(Hide);
+            if (viewButton != null)
+                viewButton.onClick.AddListener(ToggleView);
             if (cameraButton != null)
                 cameraButton.onClick.AddListener(ToggleCamera);
             if (fpsButton != null)
@@ -85,6 +89,13 @@ namespace SlimeBreaker
             Refresh();
         }
 
+        public void ToggleView()
+        {
+            AudioService.Instance?.Play("ui");
+            ControlSettings.FixedCamera = !ControlSettings.FixedCamera;
+            Refresh();
+        }
+
         public void ToggleCamera()
         {
             AudioService.Instance?.Play("ui");
@@ -106,9 +117,16 @@ namespace SlimeBreaker
             if (fpsLabel != null)
                 fpsLabel.text = "FPS: " + fps;
             Mark(fpsButton, fps == 60);
+            bool flat = ControlSettings.FixedCamera;
+            if (viewLabel != null)
+                viewLabel.text = "Kamera: " + (flat ? "2.5D" : "3D");
+            Mark(viewButton, flat);
+            // Nothing to turn in 2.5D.
+            if (cameraButton != null)
+                cameraButton.interactable = !flat;
             bool inverted = ControlSettings.InvertCamera;
             if (cameraLabel != null)
-                cameraLabel.text = "Kamera: " + (inverted ? "Inverted" : "Normal");
+                cameraLabel.text = "Putar: " + (inverted ? "Inverted" : "Normal");
             Mark(cameraButton, inverted);
             int current = GraphicsService.Instance != null ? GraphicsService.Instance.Level : GraphicsService.High;
             if (title != null)

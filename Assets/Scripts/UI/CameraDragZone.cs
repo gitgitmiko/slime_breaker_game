@@ -23,7 +23,7 @@ namespace SlimeBreaker
             if (!Dragging || Time.timeScale <= 0f)
                 return;
             var rig = cameraRig != null ? cameraRig : (Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null);
-            if (rig == null || rig.IsFocusing)
+            if (rig == null || rig.IsFocusing || ControlSettings.FixedCamera)
                 return;
             // Normal: drag right turns the view right, drag up looks up (camera drops toward the ground).
             // Inverted (Settings): the world follows the finger, so both signs flip.

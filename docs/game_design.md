@@ -101,7 +101,8 @@ Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak
 
 - HP habis: hero menghadap kamera, jatuh terduduk 1,8 detik (`RunRules.DownSeconds`, musuh berhenti), lalu bangkit dengan HP penuh dan kebal 3 detik; selama kebal ia berkedip di dalam pilar cahaya biru.
 - Lantai malam mendapat sampai 14 lampion (`ArenaGenerator.PlaceLanterns`). Cahaya di tanah adalah sprite; satu lampu asli berpindah ke lampion terdekat (`NightLamps`).
-- Iklan yang diblokir: permintaan yang menggantung dianggap gagal setelah 8 detik (`AdRequestGate`), dan ganti jaringan atau tombol Coba Lagi langsung meminta iklan baru.
+- Iklan yang diblokir: setelah sekali diblokir, SDK AdMob di proses yang sama bisa terus menjawab "Internal error" walau jaringannya sudah bersih. **Coba Lagi** mengecek apakah server iklan terjangkau; kalau ya, game memulai ulang prosesnya dan langsung kembali ke run (`RunSaveService.ResumeAfterRestart`, `BootLoader`).
+- Iklan yang belum ditonton ikut tersimpan: menutup game di layar iklan lalu Lanjutkan menampilkan iklannya lagi (lantai boss yang bossnya belum mulai, atau `RunSave.crystalsOwed` untuk power-up). `RunSave.floorCleared` menyimpan pintu boss yang sudah terbuka.
 
 ## Slime dan cara menyerangnya
 
@@ -181,4 +182,6 @@ Latar menu utama memakai generator arena yang sama dengan game: biome, cuaca, da
 
 ## Kamera
 
-Geser jari di mana pun di luar joystick dan tombol memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.
+Pengaturan > Kamera punya dua mode (`ControlSettings.FixedCamera`, disimpan di `fixedCamera`): **3D** (bawaan) bebas diputar dengan geser layar; **2.5D** sudutnya tetap dan kamera hanya bergerak mengikuti hero. Di kedua mode, daun di antara kamera dan hero membuka (`_SB_SeeThrough` di `SlimeBreaker/Lit`), jadi pohon tidak menutupi hero.
+
+Geser jari di mana pun di luar joystick dan tombol memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Putar (hanya di 3D): **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.

@@ -7,7 +7,7 @@ namespace SlimeBreaker
     {
         void Start()
         {
-            SceneManager.LoadScene("MainMenu");
+            SceneManager.LoadScene(RunSaveService.TakeRestart() ? "GameArena" : "MainMenu");
         }
     }
 }

@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-4794642754951101988
+--- !u!114 &-7092773249720934446
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}
@@ -132,7 +132,7 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.18974823, g: 0.09985276, b: 0.24780044, a: 1}
-    - _Color: {r: 0.1897482, g: 0.09985273, b: 0.24780041, a: 1}
+    - _Color: {r: 0.18974823, g: 0.09985276, b: 0.24780044, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

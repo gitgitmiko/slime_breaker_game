@@ -38,6 +38,8 @@ namespace SlimeBreaker
         public ArenaTheme Theme { get; private set; }
         public int HandledPowerTiers { get; private set; }
         public int HandledBossTiers { get; private set; }
+        /// <summary>Crystals waiting behind an ad that has not been closed yet; saved, so closing the game does not skip the ad.</summary>
+        public int CrystalsOwed { get; private set; }
         public int RunSeed { get; private set; }
         public BossKind ActiveBoss { get; private set; }
 
@@ -83,22 +85,23 @@ namespace SlimeBreaker
             {
                 Floor = Mathf.Clamp(resume.floor > 0 ? resume.floor : Mathf.Max(1, resume.stage), 1, RunRules.MaxFloor);
                 FloorKills = Mathf.Max(0, resume.floorKills);
-                FloorCleared = FloorKills >= RunRules.KillQuota(Floor) && !RunRules.IsBossFloor(Floor);
+                bool bossFloor = RunRules.IsBossFloor(Floor);
+                FloorCleared = resume.floorCleared || FloorKills >= RunRules.KillQuota(Floor) && !bossFloor;
+                bool bossWaiting = bossFloor && !FloorCleared;
                 RunSeed = resume.runSeed != 0 ? resume.runSeed : resume.themeSeed;
                 Theme = resume.ToTheme();
-                HandledPowerTiers = resume.level / RunRules.PowerUpEvery;
-                HandledBossTiers = Floor / RunRules.BossEvery;
-                if (resume.intermission)
-                    HandledBossTiers = Mathf.Max(0, HandledBossTiers - 1);
+                HandledPowerTiers = Mathf.Max(0, resume.level / RunRules.PowerUpEvery - resume.crystalsOwed);
+                HandledBossTiers = Floor / RunRules.BossEvery - (bossWaiting ? 1 : 0);
                 if (spawner != null)
                 {
                     spawner.Stage = Floor;
-                    if (resume.intermission)
+                    if (bossFloor)
                         spawner.Paused = true;
                 }
                 ApplyTheme(true);
-                if (resume.intermission)
-                    StartCoroutine(RestoreBoss());
+                // The boss itself is started by Update. Not begun when the game was closed means its ad was still on screen.
+                if (bossWaiting && !resume.intermission)
+                    StartCoroutine(ResumeBossAd());
                 else if (FloorCleared)
                     OfferPortal();
             }
@@ -178,12 +181,12 @@ namespace SlimeBreaker
                 StartCoroutine(BeginBoss(bosses));
         }
 
-        IEnumerator RestoreBoss()
+        IEnumerator ResumeBossAd()
         {
+            transitioning = true;
             yield return null;
-            int bosses = Floor / RunRules.BossEvery;
-            if (bosses > 0)
-                StartCoroutine(BeginBoss(bosses));
+            yield return PlayBossFloorAd();
+            transitioning = false;
         }
 
         IEnumerator BeginBoss(int tier)
@@ -199,6 +202,8 @@ namespace SlimeBreaker
                 spawner.Paused = true;
 
             var flow = GameFlowController.Instance;
+            // The ad has been seen: from here on reopening the game brings the boss back without another one.
+            flow?.PersistRun();
             flow?.BeginBossIntro();
             flow?.ui?.ShowBossWarning(BossCatalog.DisplayName(ActiveBoss), BossCatalog.Tint(ActiveBoss), Floor);
             flow?.ui?.ShowToast("BOSS LANTAI " + Floor + " — " + BossCatalog.DisplayName(ActiveBoss), BossCatalog.Tint(ActiveBoss));
@@ -423,6 +428,7 @@ namespace SlimeBreaker
         {
             if (powerUps == null || !powerUps.CanSpawn)
                 yield break;
+            CrystalsOwed = crystals;
             var flow = GameFlowController.Instance;
             if (flow != null && flow.ads != null)
             {
@@ -433,6 +439,7 @@ namespace SlimeBreaker
                     yield return null;
                 flow.EndAdBreak();
             }
+            CrystalsOwed = 0;
             for (int i = 0; i < crystals; i++)
                 powerUps.Spawn();
         }

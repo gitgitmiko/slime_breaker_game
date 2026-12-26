@@ -15,6 +15,25 @@ namespace SlimeBreaker
 
         static RunSave cached;
 
+        /// <summary>A file, not PlayerPrefs: Android writes those later, and the process ends right after this.</summary>
+        static string RestartPath => Path.Combine(Application.persistentDataPath, "slimebreaker-restart");
+
+        /// <summary>The next start of the app goes straight back into the saved run.</summary>
+        public static void ResumeAfterRestart()
+        {
+            File.WriteAllText(RestartPath, string.Empty);
+        }
+
+        /// <summary>True once after <see cref="ResumeAfterRestart"/> when there is a run to go back to.</summary>
+        public static bool TakeRestart()
+        {
+            if (!File.Exists(RestartPath))
+                return false;
+            File.Delete(RestartPath);
+            ResumeRequested = Exists();
+            return ResumeRequested;
+        }
+
         public static bool Exists()
         {
             try

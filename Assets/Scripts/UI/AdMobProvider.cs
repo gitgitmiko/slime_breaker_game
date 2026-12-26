@@ -2,6 +2,8 @@
 using System;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
+using System.Net;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace SlimeBreaker
@@ -34,6 +36,12 @@ namespace SlimeBreaker
         bool consentFormOpen;
         float consentRetryAt;
         NetworkReachability network;
+        /// <summary>A page every AdMob request needs; a blocker that stops ads stops this too.</summary>
+        const string ProbeUrl = "https://googleads.g.doubleclick.net/mads/static/sdk/native/sdk-core-v40.html";
+        /// <summary>A request failed in this process. The SDK then often keeps answering "internal error", also on a clean network.</summary>
+        bool failed;
+        bool probing;
+        string probeResult;
         int interstitialError;
         bool initialized;
         bool consentRefused;
@@ -117,6 +125,7 @@ namespace SlimeBreaker
             if (Application.internetReachability != network)
             {
                 network = Application.internetReachability;
+                probeResult = null;
                 rewardedGate.Abandon();
                 interstitialGate.Abandon();
                 consentGate.Abandon();
@@ -138,6 +147,7 @@ namespace SlimeBreaker
                 {
                     if (!current)
                         return;
+                    failed = true;
                     Debug.LogWarning("AdMob rewarded load failed: " + (error != null ? error.GetMessage() : "no ad"));
                     retryAt = Time.realtimeSinceStartup + RetrySeconds;
                     return;
@@ -175,6 +185,7 @@ namespace SlimeBreaker
                     int code = error != null ? error.GetCode() : -1;
                     Debug.LogWarning("AdMob interstitial load failed (" + code + "): " + (error != null ? error.GetMessage() : "no ad"));
                     interstitialError = code;
+                    failed = true;
                     // 3 = no fill, 9 = mediation no fill. Anything else (network, internal) is what an ad blocker or no connection looks like.
                     interstitialNoFill = code == 3 || code == 9;
                     interstitialRetryAt = Time.realtimeSinceStartup + (interstitialNoFill ? NoFillRetrySeconds : RetrySeconds);
@@ -201,14 +212,68 @@ namespace SlimeBreaker
 
         public bool InterstitialSkippable => consentRefused || interstitialNoFill;
 
-        public void RetryInterstitial()
+        /// <summary>
+        /// Looks whether the network still blocks ads. If it does not but this process has already failed, only a new process gets
+        /// ads again (seen on SDK 25.4: every load kept failing after the blocker was gone), so the game restarts into the saved run.
+        /// </summary>
+        public async void RetryInterstitial()
         {
+            if (probing)
+                return;
+            probing = true;
+            // Continues on the main thread (Unity's synchronisation context).
+            string problem = await Task.Run(Probe);
+            Debug.Log("AdMob probe: " + (problem ?? "open"));
+            probing = false;
+            probeResult = problem == null ? null : "Server iklan masih tidak terjangkau. Ganti jaringan, lalu Coba Lagi.";
+            if (problem != null || (interstitial != null && interstitial.CanShowAd()))
+                return;
+            if (failed)
+            {
+                RestartGame();
+                return;
+            }
             interstitialRetryAt = consentRetryAt = 0f;
-            interstitialGate.Abandon();
-            consentGate.Abandon();
             Refresh();
             if (initialized)
                 LoadInterstitial();
+        }
+
+        /// <summary>
+        /// Null when the ad page loads, otherwise the reason. Not UnityWebRequest: that remembers DNS answers for a minute, so
+        /// right after leaving a blocking Wi-Fi it would still report the old network.
+        /// </summary>
+        static string Probe()
+        {
+            try
+            {
+                ServicePointManager.DnsRefreshTimeout = 0;
+                var request = WebRequest.CreateHttp(ProbeUrl);
+                request.Timeout = 12000;
+                request.KeepAlive = false;
+                using var response = (HttpWebResponse)request.GetResponse();
+                return response.StatusCode == HttpStatusCode.OK ? null : response.StatusCode.ToString();
+            }
+            catch (Exception error)
+            {
+                return error.Message;
+            }
+        }
+
+        static void RestartGame()
+        {
+            RunSaveService.ResumeAfterRestart();
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var packages = activity.Call<AndroidJavaObject>("getPackageManager");
+            using var launch = packages.Call<AndroidJavaObject>("getLaunchIntentForPackage", Application.identifier);
+            using var component = launch.Call<AndroidJavaObject>("getComponent");
+            using var intents = new AndroidJavaClass("android.content.Intent");
+            using var restart = intents.CallStatic<AndroidJavaObject>("makeRestartActivityTask", component);
+            activity.Call("startActivity", restart);
+            using var runtimes = new AndroidJavaClass("java.lang.Runtime");
+            using var runtime = runtimes.CallStatic<AndroidJavaObject>("getRuntime");
+            runtime.Call("exit", 0);
         }
 
         public string InterstitialStatus
@@ -217,10 +282,13 @@ namespace SlimeBreaker
             {
                 if (network == NetworkReachability.NotReachable)
                     return "Tidak ada koneksi internet.";
-                float now = Time.realtimeSinceStartup;
-                if (interstitialGate.Busy(now) || consentGate.Busy(now) || interstitialError == 0 && !initialized)
+                if (probing)
+                    return "Memeriksa jaringan...";
+                if (probeResult != null)
+                    return probeResult;
+                if (!failed)
                     return "Memuat iklan...";
-                return "Iklan belum bisa dimuat (kode " + interstitialError + "). Mencoba lagi otomatis.";
+                return "Iklan belum bisa dimuat (kode " + interstitialError + "). Ganti jaringan, lalu Coba Lagi.";
             }
         }
 

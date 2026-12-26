@@ -11,7 +11,7 @@ namespace SlimeBreaker
         /// <summary>How far the camera leans toward the hero's travel direction so there is more room to see ahead.</summary>
         public float leadDistance = 1.1f;
         public Camera TargetCamera { get; private set; }
-        /// <summary>Orbit around the hero, in degrees; set by dragging the right half of the screen (movement is camera-relative, so it follows).</summary>
+        /// <summary>Orbit around the hero, in degrees; set by dragging the screen in 3D mode, always 0 in 2.5D (movement is camera-relative, so it follows).</summary>
         public float Yaw { get; private set; }
         /// <summary>Extra tilt on top of the default camera elevation (positive = more top-down).</summary>
         public float Pitch { get; private set; }
@@ -101,15 +101,32 @@ namespace SlimeBreaker
             velocity.y = 0f;
             Vector3 wantedLead = Vector3.ClampMagnitude(velocity * 0.22f, leadDistance);
             lead = Vector3.Lerp(lead, wantedLead, 1f - Mathf.Exp(-3f * dt));
+            if (ControlSettings.FixedCamera)
+            {
+                // Back to the default angle by the short way round.
+                targetYaw = Mathf.Round(targetYaw / 360f) * 360f;
+                targetPitch = 0f;
+            }
             float ease = 1f - Mathf.Exp(-orbitSmoothing * dt);
             Yaw = Mathf.Lerp(Yaw, targetYaw, ease);
             Pitch = Mathf.Lerp(Pitch, targetPitch, ease);
             Snap(1f - Mathf.Exp(-follow * dt));
+            Shader.SetGlobalVector(SeeThroughId, target.position + new Vector3(0f, 0.7f, 0f));
+            Shader.SetGlobalFloat(SeeThroughRadiusId, 1.7f);
             if (shake > 0f)
             {
                 shake -= dt;
                 transform.position += Random.insideUnitSphere * shake * 0.25f;
             }
+        }
+
+        /// <summary>Leaves between the camera and this point open up (SlimeBreaker/Lit), so a tree never hides the hero.</summary>
+        static readonly int SeeThroughId = Shader.PropertyToID("_SB_SeeThrough");
+        static readonly int SeeThroughRadiusId = Shader.PropertyToID("_SB_SeeThroughRadius");
+
+        void OnDisable()
+        {
+            Shader.SetGlobalFloat(SeeThroughRadiusId, 0f);
         }
 
         /// <summary>Jumps to the target without easing (used after the hero is teleported behind a black screen).</summary>

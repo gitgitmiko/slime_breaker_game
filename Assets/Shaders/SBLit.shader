@@ -65,6 +65,9 @@ Shader "SlimeBreaker/Lit"
         TEXTURE2D(_SB_CoverMap); SAMPLER(sampler_SB_CoverMap);
         half4 _SB_CoverColor;
         half _SB_CoverAmount;
+        // Followed character, set globally by FollowCamera (radius 0 = off).
+        float4 _SB_SeeThrough;
+        float _SB_SeeThroughRadius;
         ENDHLSL
 
         Pass
@@ -155,6 +158,15 @@ Shader "SlimeBreaker/Lit"
                 half4 albedo = albedoTex * _BaseColor;
             #if defined(_ALPHATEST_ON)
                 clip(albedo.a - _Cutoff);
+                // Leaves inside the cone from the character to the camera dissolve in a dither pattern.
+                float3 toCamera = _WorldSpaceCameraPos - _SB_SeeThrough.xyz;
+                float reach = max(length(toCamera), 0.01);
+                float3 fromHero = input.positionWS - _SB_SeeThrough.xyz;
+                float along = dot(fromHero, toCamera) / reach;
+                float aside = length(fromHero - toCamera / reach * along);
+                float cone = _SB_SeeThroughRadius * saturate(1.0 - along / reach);
+                float solid = along < 0.7 ? 1.0 : smoothstep(cone * 0.55, cone + 0.001, aside);
+                clip(solid - 0.98 * frac(52.9829189 * frac(dot(input.positionCS.xy, float2(0.06711056, 0.00583715)))) - 0.005);
             #endif
                 half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, input.uv);
             #if defined(SB_QUALITY_LOW)

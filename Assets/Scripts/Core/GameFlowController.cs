@@ -387,6 +387,8 @@ namespace SlimeBreaker
                 data.floorKills = stage.FloorKills;
                 data.runSeed = stage.RunSeed;
                 data.intermission = stage.Intermission;
+                data.floorCleared = stage.FloorCleared;
+                data.crystalsOwed = stage.CrystalsOwed;
                 data.biome = (int)stage.Theme.biome;
                 data.weather = (int)stage.Theme.weather;
                 data.time = (int)stage.Theme.time;

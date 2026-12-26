@@ -19,6 +19,10 @@ namespace SlimeBreaker
         public int[] skillKinds = Array.Empty<int>();
         public int[] skillLevels = Array.Empty<int>();
         public bool intermission;
+        /// <summary>The door of this floor is open (on a boss floor: the boss is beaten).</summary>
+        public bool floorCleared;
+        /// <summary>Crystals earned whose ad had not been closed yet; the ad and the crystals come after resuming.</summary>
+        public int crystalsOwed;
         public int biome;
         public int weather;
         public int time;

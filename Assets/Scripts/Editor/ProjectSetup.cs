@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.40.0";
+        const string AppVersion = "0.40.1";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -3320,11 +3320,13 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var high = Button(dim.transform, "High", "High", font, Color.white, ghostSprite);
             Place(high.gameObject, dim.transform, new Vector2(0.795f, 0.652f), new Vector2(300f, 96f));
             Caption(dim.transform, "ControlLabel", "KONTROL & FPS", font, new Vector2(0.5f, 0.59f), new Vector2(900f, 34f));
-            var cameraToggle = Button(dim.transform, "CameraMode", "Kamera: Normal", font, Color.white, ghostSprite);
-            Place(cameraToggle.gameObject, dim.transform, new Vector2(0.279f, 0.534f), new Vector2(460f, 96f));
+            var viewToggle = Button(dim.transform, "ViewMode", "Kamera: 3D", font, Color.white, ghostSprite);
+            Place(viewToggle.gameObject, dim.transform, new Vector2(0.205f, 0.534f), new Vector2(300f, 96f));
+            var cameraToggle = Button(dim.transform, "CameraMode", "Putar: Normal", font, Color.white, ghostSprite);
+            Place(cameraToggle.gameObject, dim.transform, new Vector2(0.5f, 0.534f), new Vector2(300f, 96f));
             var fpsToggle = Button(dim.transform, "FpsMode", "FPS: 30", font, Color.white, ghostSprite);
-            Place(fpsToggle.gameObject, dim.transform, new Vector2(0.721f, 0.534f), new Vector2(460f, 96f));
-            foreach (var toggle in new[] { low, medium, high, cameraToggle, fpsToggle })
+            Place(fpsToggle.gameObject, dim.transform, new Vector2(0.795f, 0.534f), new Vector2(300f, 96f));
+            foreach (var toggle in new[] { low, medium, high, viewToggle, cameraToggle, fpsToggle })
                 toggle.GetComponentInChildren<Text>().fontSize = 28;
             // Sound: BGM and game-sound volume sliders.
             Caption(dim.transform, "SoundLabel", "SUARA", font, new Vector2(0.5f, 0.47f), new Vector2(900f, 34f));
@@ -3342,6 +3344,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             panel.mediumButton = medium;
             panel.highButton = high;
             panel.closeButton = close;
+            panel.viewButton = viewToggle;
+            panel.viewLabel = viewToggle.GetComponentInChildren<Text>();
             panel.cameraButton = cameraToggle;
             panel.cameraLabel = cameraToggle.GetComponentInChildren<Text>();
             panel.fpsButton = fpsToggle;
@@ -4123,7 +4127,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 58;
+            PlayerSettings.Android.bundleVersionCode = 59;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;

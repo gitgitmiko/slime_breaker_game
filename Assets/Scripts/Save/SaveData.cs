@@ -19,6 +19,8 @@ namespace SlimeBreaker
         public int dashHints;
         /// <summary>False = normal camera drag (default); true = inverted (the world follows the finger).</summary>
         public bool invertCamera;
+        /// <summary>False = 3D, a free camera (default); true = 2.5D, a fixed angle that travels with the hero.</summary>
+        public bool fixedCamera;
         /// <summary>Music volume 0..1 (BGM). Default full; the mix itself is already balanced.</summary>
         public float musicLevel = 1f;
         /// <summary>Game sound volume 0..1 (effects and ambience).</summary>

@@ -2297,6 +2297,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             sparkRenderer.sharedMaterial = additiveParticleMaterial;
             sparkRenderer.shadowCastingMode = ShadowCastingMode.Off;
 
+            AddRadiance(root.transform);
             var pickup = root.AddComponent<PowerUpPickup>();
             pickup.crystal = crystal.transform;
             pickup.beam = beam.transform;
@@ -2337,7 +2338,47 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             pickup.gem = gem.transform;
             pickup.beam = beam.transform;
             pickup.icon = icon;
+            pickup.radiance = AddRadiance(root.transform);
+            pickup.radiance.SetActive(false);
             return SavePrefab(root, path);
+        }
+
+        /// <summary>White additive glow, coloured per renderer. Its own asset: the lamps' pools of light colour theirs.</summary>
+        static Material LootGlow()
+        {
+            var material = ParticleMaterial("Assets/Art/VFX/Materials/MAT_Loot_Glow.mat", "TEX_FX_Glow", true);
+            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            return material;
+        }
+
+        /// <summary>Halo and turning rune on the ground, a flare behind the loot and a tall shaft of light; tinted by the pickup.</summary>
+        static GameObject AddRadiance(Transform parent)
+        {
+            var root = new GameObject("Radiance");
+            root.transform.SetParent(parent, false);
+            Transform Sheet(string name, PrimitiveType shape, Material material, Vector3 position, Quaternion turn, Vector3 scale)
+            {
+                var sheet = GameObject.CreatePrimitive(shape);
+                sheet.name = name;
+                UnityEngine.Object.DestroyImmediate(sheet.GetComponent<Collider>());
+                sheet.transform.SetParent(root.transform, false);
+                sheet.transform.localPosition = position;
+                sheet.transform.localRotation = turn;
+                sheet.transform.localScale = scale;
+                var renderer = sheet.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                return sheet.transform;
+            }
+            var flat = Quaternion.Euler(90f, 0f, 0f);
+            var radiance = root.AddComponent<Radiance>();
+            // Halo and rune are not additive: they have to show on snow and sand as well.
+            radiance.halo = Sheet("Halo", PrimitiveType.Quad, SpriteMaterial("Glow", false), new Vector3(0f, 0.05f, 0f), flat, Vector3.one * 3.6f);
+            radiance.rune = Sheet("Rune", PrimitiveType.Quad, SpriteMaterial("Rune", false), new Vector3(0f, 0.07f, 0f), flat, Vector3.one * 2.4f);
+            radiance.flare = Sheet("Flare", PrimitiveType.Quad, LootGlow(), new Vector3(0f, 0.9f, 0f), Quaternion.identity, Vector3.one * 2.5f);
+            Sheet("Shaft", PrimitiveType.Cylinder, TranslucentMaterial("Assets/Art/VFX/Materials/MAT_Loot_Shaft.mat", new Color(1f, 1f, 1f, 0.32f)), new Vector3(0f, 4f, 0f), Quaternion.identity, new Vector3(0.22f, 4f, 0.22f));
+            return root;
         }
 
         static Material TranslucentMaterial(string path, Color color)
@@ -2588,6 +2629,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
         static void WireBossSkills(GameObject boss, Dictionary<string, GameObject> env)
         {
             var skills = boss.GetComponent<BossSkills>();
+            boss.GetComponent<BossController>().rayMaterial = LootGlow();
             skills.boulderPrefab = env["Rock_A"];
             skills.spikePrefab = env["IceSpike"];
             skills.crystalPrefab = env["CrystalSpire"];
@@ -3592,8 +3634,14 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             AnchorBox(frame.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(268f, 268f));
             var rim = Graphic(frame.transform, "Rim", ringSprite, Gold);
             Stretch(rim.rectTransform);
-            var ground = Graphic(frame.transform, "Ground", circleSprite, new Color(0.56f, 0.86f, 0.6f, 1f));
-            Place(ground.gameObject, frame.transform, new Vector2(0.5f, 0.5f), new Vector2(226f, 226f));
+            var ground = Graphic(frame.transform, "Ground", circleSprite, Color.white);
+            Place(ground.gameObject, frame.transform, new Vector2(0.5f, 0.5f), new Vector2(236f, 236f));
+            ground.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var terrain = new GameObject("Terrain", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            Place(terrain.gameObject, ground.transform, new Vector2(0.5f, 0.5f), new Vector2(236f, 236f));
+            terrain.raycastTarget = false;
+            // The rim covers the hard edge of the mask.
+            rim.transform.SetAsLastSibling();
             var field = new GameObject("Field", typeof(RectTransform));
             Place(field, frame.transform, new Vector2(0.5f, 0.5f), new Vector2(214f, 214f));
             var map = frame.gameObject.AddComponent<Minimap>();
@@ -3607,7 +3655,23 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 return mark;
             }
             map.pingTemplate = Mark("Ping", ringSprite, 58f, Color.white);
+            map.terrain = terrain;
             map.dotTemplate = Mark("Dot", circleSprite, 22f, Color.white);
+            // A dark edge, readable on snow as well as on grass.
+            var edge = map.dotTemplate.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(0.08f, 0.04f, 0.16f, 0.9f);
+            edge.effectDistance = new Vector2(3f, 3f);
+            map.bossMark = Mark("Boss", Icon("ICON_Skull"), 46f, Color.white);
+            map.lootTemplate = Mark("Loot", burstSprite, 108f, Color.white);
+            var disc = Graphic(map.lootTemplate.transform, "Disc", circleSprite, Color.white);
+            Place(disc.gameObject, map.lootTemplate.transform, new Vector2(0.5f, 0.5f), new Vector2(50f, 50f));
+            var lootEdge = disc.gameObject.AddComponent<Outline>();
+            lootEdge.effectColor = edge.effectColor;
+            lootEdge.effectDistance = edge.effectDistance;
+            var lootIcon = Graphic(disc.transform, "Icon", null, Color.white);
+            lootIcon.preserveAspect = true;
+            Place(lootIcon.gameObject, disc.transform, new Vector2(0.5f, 0.5f), new Vector2(42f, 42f));
+            map.breakerIcon = Icon("ICON_Skill_Breaker");
             map.door = Mark("Door", Icon("ICON_Door"), 42f, Color.white);
             map.hero = Mark("Hero", pointerSprite, 42f, Color.white).rectTransform;
             foreach (var graphic in frame.GetComponentsInChildren<Image>(true))
@@ -3621,6 +3685,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var uiObject = new GameObject("UI");
             var ui = uiObject.AddComponent<UIController>();
             ui.popupFont = displayFont;
+            ui.hud = safe.gameObject.AddComponent<CanvasGroup>();
 
             // Top-left: minimap. Right of it the hero badge with the level tag, HP and EXP bars and the lives.
             BuildMinimap(safe, dash);

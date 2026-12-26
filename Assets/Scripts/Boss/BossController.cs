@@ -14,6 +14,8 @@ namespace SlimeBreaker
         /// <summary>Chance that a summon wave includes a golden carrier slime that drops Boss Breaker.</summary>
         [Range(0f, 1f)] public float breakerDropChance = 0.35f;
         public EnemyHealth BreakerCarrier { get; private set; }
+        /// <summary>Soft additive glow for the light that breaks out of a dying boss.</summary>
+        public Material rayMaterial;
         public float slamRadius = 3.6f;
         public float arenaRadius = RunRules.ArenaRadius;
         public BossKind kind = BossKind.Rock;
@@ -286,6 +288,266 @@ namespace SlimeBreaker
             ApplyLook(EnrageLook);
             EnrageCutscenePlaying = false;
             flow?.EndBossIntro();
+        }
+
+        /// <summary>The last moments: seconds until it bursts (or, for Bao, has shrunk) and until the scene is over.</summary>
+        public const float BurstAt = 3.3f;
+        public const float FallSeconds = 4.9f;
+
+        /// <summary>
+        /// Death scene: a blow in slow motion, the camera close on its face while light breaks out of it faster and faster, then
+        /// it bursts. Bao (<paramref name="spared"/>) does not burst: the anger leaves and a small dumpling stays behind.
+        /// </summary>
+        public System.Collections.IEnumerator Fall(bool spared, System.Action burst)
+        {
+            // A blow that lands in the middle of the enrage scene ends that scene.
+            StopAllCoroutines();
+            EnrageCutscenePlaying = false;
+            var flow = GameFlowController.Instance;
+            flow?.BeginBossIntro();
+            PlayerHealth.Instance?.GiveInvulnerability(FallSeconds + 1f);
+            if (ring != null)
+                ring.gameObject.SetActive(false);
+            var rig = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
+            float yaw = FaceAngle();
+            var hud = flow != null && flow.ui != null ? flow.ui.hud : null;
+            Color glow = Color.Lerp(BossCatalog.Tint(kind), Color.white, 0.25f);
+            Vector3 size = transform.localScale;
+            if (animator != null)
+                animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            AudioService.Instance?.Play("rage", 0.9f, 0.72f);
+
+            bool dying = false;
+            bool gone = false;
+            float nextLight = 0.5f;
+            var rays = new System.Collections.Generic.List<(Transform quad, float angle, float born)>();
+            var flash = Ray();
+            var chunks = new System.Collections.Generic.List<(Transform body, Vector3 speed)>();
+            var dusk = new Dusk();
+            for (float t = 0f; t < FallSeconds; t += Time.unscaledDeltaTime)
+            {
+                // Particles follow the game clock: nearly still on the blow, slow in the agony and while the burst spreads.
+                if (flow != null && flow.State == GameState.BossIntro)
+                    Time.timeScale = t < 0.35f ? 0.15f : t < BurstAt ? 0.6f : t < BurstAt + 0.12f ? 1f : t < BurstAt + 0.7f ? 0.4f : 1f;
+                if (hud != null)
+                    hud.alpha = Mathf.MoveTowards(hud.alpha, 0f, Time.unscaledDeltaTime * 4f);
+                float agony = Mathf.Clamp01(t / BurstAt);
+                dusk.Set(Mathf.Lerp(1f, 0.28f, Mathf.Min(t / 0.7f, (FallSeconds - 0.2f - t) / 1f)));
+                rig?.Focus(transform, FallSeconds, gone && !spared ? WideShot : Vector3.Lerp(CloseShot, TightShot, agony), 1.25f, yaw + Mathf.Lerp(-16f, 16f, t / FallSeconds));
+                if (!dying && t >= 0.3f)
+                {
+                    dying = true;
+                    if (animator != null)
+                        animator.SetTrigger(spared ? "Telegraph" : "Death");
+                }
+                if (!gone)
+                {
+                    float throb = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * Mathf.Lerp(8f, 34f, agony)), 2f) * agony;
+                    ApplyLook(Color.Lerp(tint, Color.white, t < 0.12f ? 1f : throb * 0.85f));
+                    if (spared)
+                        transform.localScale = size * Mathf.Lerp(1f, 0.42f, Mathf.SmoothStep(0f, 1f, (t - 1.5f) / (BurstAt - 1.5f)));
+                    if (t >= nextLight)
+                    {
+                        nextLight = t + Mathf.Lerp(0.42f, 0.13f, agony);
+                        LightBreaksOut(glow, spared);
+                        rays.Add((Ray(), Mathf.Repeat(rays.Count * 0.618f, 1f) * 190f - 95f, t));
+                        rig?.Shake(0.1f + 0.2f * agony);
+                    }
+                }
+                if (!gone && t >= BurstAt)
+                {
+                    gone = true;
+                    if (spared)
+                    {
+                        ApplyLook(tint);
+                        VfxPlayer.Instance?.Play("levelup", transform.position + Vector3.up * 0.3f, glow);
+                        AudioService.Instance?.Play("revive", 0.8f);
+                    }
+                    else
+                        BurstApart(glow, rig, chunks);
+                    PlayerHealth.Instance?.Emote("Victory");
+                }
+                Shine(rays, flash, glow, t);
+                Tumble(chunks, t - BurstAt);
+                // The loot shows once the blast has cleared.
+                if (burst != null && t >= BurstAt + 0.6f)
+                {
+                    burst();
+                    burst = null;
+                }
+                yield return null;
+            }
+            burst?.Invoke();
+            dusk.Set(1f);
+            if (flash != null)
+                Destroy(flash.gameObject);
+            foreach (var ray in rays)
+                if (ray.quad != null)
+                    Destroy(ray.quad.gameObject);
+            foreach (var chunk in chunks)
+                if (chunk.body != null)
+                    Destroy(chunk.body.gameObject);
+            if (hud != null)
+                hud.alpha = 1f;
+            rig?.EndFocus();
+            flow?.EndBossIntro();
+            // Bao stays where he is until the picture covers him.
+            Destroy(gameObject, spared ? 3f : 0f);
+        }
+
+        static readonly Vector3 CloseShot = new Vector3(0f, 3.6f, -5.6f);
+        static readonly Vector3 WideShot = new Vector3(0f, 4.8f, -7f);
+        static readonly Vector3 TightShot = new Vector3(0f, 2.5f, -4f);
+
+        Transform Ray()
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(quad.GetComponent<Collider>());
+            quad.name = "Ray";
+            quad.transform.SetParent(transform.parent, false);
+            quad.transform.localScale = Vector3.zero;
+            quad.GetComponent<Renderer>().sharedMaterial = rayMaterial;
+            Destroy(quad, FallSeconds + 2f);
+            return quad.transform;
+        }
+
+        /// <summary>Rays turn slowly round the body and grow until it bursts; the flash swallows everything and is gone in half a second.</summary>
+        void Shine(System.Collections.Generic.List<(Transform quad, float angle, float born)> rays, Transform flash, Color glow, float t)
+        {
+            if (Camera.main == null)
+                return;
+            var view = Camera.main.transform.rotation;
+            Vector3 centre = transform.position + Vector3.up * 0.95f * transform.localScale.y;
+            float after = Mathf.Max(0f, t - BurstAt);
+            foreach (var (quad, angle, born) in rays)
+            {
+                float age = Mathf.Clamp01((t - born) / 0.5f);
+                float length = (3.4f + 1.2f * Mathf.Sin(angle * 7f + t * 3f)) * age * (1f + after * 3f);
+                var turn = view * Quaternion.Euler(0f, 0f, angle + t * 14f);
+                quad.SetPositionAndRotation(centre + turn * Vector3.up * length * 0.42f, turn);
+                quad.localScale = new Vector3(0.75f, length, 1f);
+                Paint(quad, glow, 0.95f * age * Mathf.Clamp01(1f - after / 0.35f));
+            }
+            // Right before the lens, scaled to look as if it were at the boss: there it cannot cut into the ground.
+            Vector3 lens = Camera.main.transform.position;
+            float distance = Vector3.Distance(lens, centre);
+            flash.SetPositionAndRotation(Vector3.Lerp(lens, centre, 1f / distance), view);
+            bool blast = t >= BurstAt;
+            flash.localScale = Vector3.one / distance * (blast ? 5f + after * 16f : 2.5f + 2.5f * t / BurstAt);
+            Paint(flash, blast ? Color.Lerp(Color.white, glow, after * 3f) : glow, blast ? Mathf.Clamp01(1f - after / 0.55f) : 0.35f * t / BurstAt);
+        }
+
+        static MaterialPropertyBlock rayBlock;
+
+        static void Paint(Transform quad, Color color, float alpha)
+        {
+            rayBlock ??= new MaterialPropertyBlock();
+            color.a = alpha;
+            rayBlock.SetColor("_BaseColor", color);
+            quad.GetComponent<Renderer>().SetPropertyBlock(rayBlock);
+        }
+
+        /// <summary>Camera angle that looks it in the face, or as near to that as rocks and houses allow.</summary>
+        float FaceAngle()
+        {
+            float front = transform.eulerAngles.y + 180f;
+            foreach (float side in new[] { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 180f })
+            {
+                Vector3 eye = transform.position + Quaternion.Euler(0f, front + side, 0f) * CloseShot;
+                if (!Physics.CheckSphere(eye, 0.4f, Obstacles.Mask) && !Obstacles.Blocked(transform.position + Vector3.up * 1.3f, eye))
+                    return front + side;
+            }
+            return front;
+        }
+
+        void LightBreaksOut(Color glow, bool spared)
+        {
+            var way = Random.onUnitSphere;
+            way.y = Mathf.Abs(way.y);
+            Vector3 spot = transform.position + Vector3.up * 0.9f * transform.localScale.y + way * 0.95f * transform.localScale.x;
+            VfxPlayer.Instance?.Play(spared ? "pickup" : "hit", spot, glow);
+            VfxPlayer.Instance?.Play("cast", spot, Color.Lerp(glow, Color.white, 0.4f));
+            AudioService.Instance?.Play("bolthit", 0.8f, Random.Range(0.6f, 0.8f));
+        }
+
+        /// <summary>Dims sun, sky and haze together, so the dying boss is the brightest thing even at noon in the desert.</summary>
+        class Dusk
+        {
+            readonly Light sun = RenderSettings.sun;
+            readonly Camera eye = Camera.main;
+            readonly float power = RenderSettings.sun != null ? RenderSettings.sun.intensity : 0f;
+            readonly Color sky = RenderSettings.ambientSkyColor, equator = RenderSettings.ambientEquatorColor, ground = RenderSettings.ambientGroundColor, fog = RenderSettings.fogColor;
+            readonly Color back = Camera.main != null ? Camera.main.backgroundColor : Color.black;
+
+            public void Set(float light)
+            {
+                if (sun != null)
+                    sun.intensity = power * light;
+                RenderSettings.ambientSkyColor = sky * light;
+                RenderSettings.ambientEquatorColor = equator * light;
+                RenderSettings.ambientGroundColor = ground * light;
+                RenderSettings.fogColor = fog * light;
+                if (eye != null)
+                    eye.backgroundColor = back * light;
+            }
+        }
+
+        /// <summary>Lumps of jelly fly out, bounce once or twice and melt away before the scene ends.</summary>
+        static void Tumble(System.Collections.Generic.List<(Transform body, Vector3 speed)> chunks, float age)
+        {
+            float dt = Time.unscaledDeltaTime * (age < 0.7f ? 0.6f : 1f);
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                var (body, speed) = chunks[i];
+                if (body == null)
+                    continue;
+                speed.y -= 15f * dt;
+                Vector3 at = body.position + speed * dt;
+                if (at.y < 0.12f)
+                {
+                    at.y = 0.12f;
+                    speed = new Vector3(speed.x * 0.55f, Mathf.Abs(speed.y) * 0.4f, speed.z * 0.55f);
+                }
+                body.position = at;
+                body.localScale *= Mathf.Exp(-Mathf.Max(0f, age - 0.6f) * 5f * dt);
+                chunks[i] = (body, speed);
+            }
+        }
+
+        void BurstApart(Color glow, FollowCamera rig, System.Collections.Generic.List<(Transform body, Vector3 speed)> chunks)
+        {
+            var jelly = System.Array.Find(GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterials, m => m.name.Contains("king"));
+            rayBlock ??= new MaterialPropertyBlock();
+            rayBlock.SetColor("_BaseColor", tint);
+            for (int i = 0; i < 16; i++)
+            {
+                var lump = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(lump.GetComponent<Collider>());
+                var way = Quaternion.Euler(0f, i * 137f, 0f) * Vector3.forward;
+                lump.transform.position = transform.position + Vector3.up * Random.Range(0.4f, 1.5f) + way * 0.5f;
+                lump.transform.localScale = Vector3.one * Random.Range(0.22f, 0.62f);
+                var skin = lump.GetComponent<Renderer>();
+                skin.sharedMaterial = jelly;
+                skin.SetPropertyBlock(rayBlock);
+                Destroy(lump, 5f);
+                chunks.Add((lump.transform, way * Random.Range(2f, 5.5f) + Vector3.up * Random.Range(3f, 7.5f)));
+            }
+            foreach (var part in GetComponentsInChildren<Renderer>())
+                part.enabled = false;
+            var vfx = VfxPlayer.Instance;
+            Vector3 centre = transform.position + Vector3.up * 0.8f;
+            var bang = vfx != null ? vfx.Play("death", centre, glow) : null;
+            if (bang != null)
+                bang.transform.localScale = Vector3.one * 2.4f;
+            vfx?.Play("powerup", centre, glow);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                vfx?.Play(i % 2 == 0 ? "splat" : "cast", centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.7f, glow);
+            }
+            AudioService.Instance?.Play("explode", 1.2f, 0.8f);
+            AudioService.Instance?.Play(BossSkills.SoundOf(kind), 0.8f, 0.8f);
+            rig?.Shake(0.9f);
         }
 
         /// <summary>Ring of fire/impact bursts around a point; the "heboh" look of enraged casts.</summary>

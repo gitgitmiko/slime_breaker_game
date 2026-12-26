@@ -205,7 +205,12 @@ namespace SlimeBreaker
 
         // ------------------------------------------------------------------ loot
 
-        void OnEnemyDied(EnemyHealth enemy) => DropLoot(enemy, -1f);
+        void OnEnemyDied(EnemyHealth enemy)
+        {
+            // A boss lets go of its loot when it bursts (StageManager.BossFalls).
+            if (!enemy.IsBoss)
+                DropLoot(enemy, -1f);
+        }
 
         /// <summary>Roll loot for a dead enemy (slime chance ItemCatalog.DropChance unless overridden; bosses always drop 4).</summary>
         public void DropLoot(EnemyHealth enemy, float chanceOverride)

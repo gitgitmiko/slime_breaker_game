@@ -12,6 +12,8 @@ namespace SlimeBreaker
         public Transform gem;
         public Transform beam;
         public SpriteRenderer icon;
+        /// <summary>Glow that only Ultra items have.</summary>
+        public GameObject radiance;
 
         public ItemData Item { get; private set; }
 
@@ -40,6 +42,7 @@ namespace SlimeBreaker
             if (item == null)
                 return;
             Color tint = UpgradeRarities.Color(item.Rarity);
+            radiance.SetActive(item.Rarity == UpgradeRarity.Ultra);
             if (block == null)
                 block = new MaterialPropertyBlock();
             foreach (var renderer in GetComponentsInChildren<Renderer>())

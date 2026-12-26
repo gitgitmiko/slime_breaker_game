@@ -50,6 +50,8 @@ namespace SlimeBreaker
         bool introducing;
         bool transitioning;
         Coroutine entrance;
+        Coroutine falling;
+        GameObject fallen;
 
         /// <summary>Where the hero stands, out of sight in the south door, before walking in.</summary>
         static readonly Vector3 DoorwayOutside = new Vector3(0f, 0f, -24.6f);
@@ -295,7 +297,6 @@ namespace SlimeBreaker
                 var kind = ActiveBoss;
                 ActiveBoss = BossKind.None;
                 AudioService.Instance?.SetBossMusic(false);
-                PlayerHealth.Instance?.Emote("Victory");
                 Intermission = false;
                 VanishMinions();
                 if (spawner != null)
@@ -303,15 +304,7 @@ namespace SlimeBreaker
                     spawner.Paused = true;
                     spawner.Stage = Floor;
                 }
-                if (BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor)
-                {
-                    if (StoryDirector.Instance != null)
-                        StoryDirector.Instance.BeginEnding();
-                    else
-                        GameFlowController.Instance?.EndRun(true);
-                    return;
-                }
-                OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
+                falling = StartCoroutine(BossFalls(enemy, kind));
                 return;
             }
 
@@ -322,6 +315,31 @@ namespace SlimeBreaker
             FloorKills++;
             if (FloorKills >= RunRules.KillQuota(Floor))
                 OfferPortal();
+        }
+
+        /// <summary>The boss dies in front of the camera, then the story goes on: a memory and the open door, or the ending.</summary>
+        IEnumerator BossFalls(EnemyHealth enemy, BossKind kind)
+        {
+            introducing = true;
+            fallen = enemy.gameObject;
+            bool final = BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor;
+            var boss = enemy.GetComponent<BossController>();
+            yield return boss.Fall(final, () =>
+            {
+                if (!final)
+                    Inventory.Instance?.DropLoot(enemy, -1f);
+            });
+            introducing = false;
+            falling = null;
+            if (!final)
+            {
+                OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
+                StoryDirector.Instance?.Remember(Floor);
+            }
+            else if (StoryDirector.Instance != null)
+                StoryDirector.Instance.BeginEnding();
+            else
+                GameFlowController.Instance?.EndRun(true);
         }
 
         void OfferPortal(string message = null)
@@ -382,6 +400,16 @@ namespace SlimeBreaker
         public void ForceFloor(int floor)
         {
             SkipEntrance();
+            if (falling != null)
+            {
+                StopCoroutine(falling);
+                falling = null;
+                Destroy(fallen);
+                GameFlowController.Instance?.EndBossIntro();
+                if (GameFlowController.Instance != null && GameFlowController.Instance.ui != null)
+                    GameFlowController.Instance.ui.hud.alpha = 1f;
+                cameraRig?.EndFocus();
+            }
             entryDoor?.SetOpen(false, true);
             exitDoor?.SetOpen(false, true);
             Floor = Mathf.Clamp(floor, 1, RunRules.MaxFloor);

@@ -1680,6 +1680,8 @@ namespace SlimeBreaker.Tests
                 while (enemy != null && enemy.IsBoss && !enemy.IsDead)
                     enemy.TakeDamage(999999);
             Assert.AreNotEqual(GameState.Victory, flow.State, "the story ends before the run does");
+            yield return new WaitForSecondsRealtime(4.3f);
+            Capture("95_story_spared");
             yield return WaitForScene(box, Story.Sorry, "forgiveness first");
             yield return Hold(1.5f);
             Capture("96_story_sorry");
@@ -1704,6 +1706,49 @@ namespace SlimeBreaker.Tests
             yield return null;
             Assert.AreEqual(GameState.Victory, flow.State);
             Assert.IsTrue(SaveService.Load().storyEnding);
+        }
+
+        [UnityTest]
+        public IEnumerator ABossDiesInFrontOfTheCamera()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var map = Object.FindAnyObjectByType<Minimap>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(20);
+            PutHero(new Vector3(0f, 0f, -7f));
+            yield return new WaitForSecondsRealtime(4f);
+            Assert.IsTrue(map.bossMark.enabled, "the boss has its own mark on the minimap");
+            Capture("60_minimap_boss");
+            var boss = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
+            boss.TakeDamage(999999);
+            float start = Time.realtimeSinceStartup;
+            int shot = 0;
+            foreach (float at in new[] { 0.25f, 1f, 1.8f, 2.6f, 3.1f, 3.4f, 3.6f, 4.3f })
+            {
+                while (Time.realtimeSinceStartup - start < at)
+                    yield return null;
+                Assert.AreEqual(GameState.BossIntro, flow.State, "nothing interrupts the death scene");
+                Assert.IsTrue(rig.IsFocusing, "the camera stays on the boss");
+                if (at < 3f)
+                    Assert.AreEqual(0, ItemPickup.Active.Count, "the loot comes with the burst");
+                Capture("61_boss_death_" + shot++);
+            }
+            yield return Hold(2f);
+            Assert.IsTrue(boss == null, "nothing is left of the boss");
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.AreEqual(1f, flow.ui.hud.alpha);
+            Assert.IsNotNull(ExitPortal.Active, "the door is open");
+            Assert.AreEqual(4, ItemPickup.Active.Count);
+            int ultras = ItemPickup.Active.FindAll(p => p.Item.Rarity == UpgradeRarity.Ultra).Count;
+            Assert.AreEqual(ultras, map.VisibleLoot, "only Ultra items glow on the minimap");
+            Object.FindAnyObjectByType<PowerUpSpawner>().Spawn();
+            yield return Hold(0.4f);
+            Assert.AreEqual(ultras + 1, map.VisibleLoot, "and power-up crystals");
+            PutHero(ItemPickup.Active.Find(p => p.Item.Rarity == UpgradeRarity.Ultra).transform.position + new Vector3(0f, 0f, -3f));
+            yield return Hold(0.6f);
+            Capture("62_loot_glow");
         }
 
         [UnityTest]

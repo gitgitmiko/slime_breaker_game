@@ -68,6 +68,7 @@ MonoBehaviour:
   minionPrefab: {fileID: 0}
   breakerPickupPrefab: {fileID: 0}
   breakerDropChance: 0.35
+  rayMaterial: {fileID: 2100000, guid: 291e707fc0b4cad04a979ef81c5ea645, type: 2}
   slamRadius: 3.6
   arenaRadius: 22
   kind: 1

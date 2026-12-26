@@ -118,7 +118,7 @@ namespace SlimeBreaker
                 nextTracker = Time.unscaledTime + 0.4f;
                 RefreshTracker(stage);
             }
-            if (stage.FloorCleared && RunRules.IsBossFloor(stage.Floor) && stage.Floor < RunRules.MaxFloor && !Has(save.storyMemories, stage.Floor / RunRules.BossEvery - 1))
+            if (stage.FloorCleared && MemoryUnseen(stage.Floor))
                 pendingMemory = stage.Floor / RunRules.BossEvery;
             // Wait for a quiet moment: no level-up cards, no doors, no EXP still flying in.
             calm = GameFlowController.IsPlaying && !stage.Busy && !box.Open && !PlayerHealth.Instance.IsDead ? calm + Time.deltaTime : 0f;
@@ -127,16 +127,27 @@ namespace SlimeBreaker
             if (!save.storyOpening && stage.Floor == 1)
                 box.Play(Story.Opening, null, () => Change(data => data.storyOpening = true));
             else if (pendingMemory > 0 && FindAnyObjectByType<XPOrb>() == null)
+                PlayMemory(pendingMemory);
+        }
+
+        bool MemoryUnseen(int floor) => RunRules.IsBossFloor(floor) && floor < RunRules.MaxFloor && !Has(save.storyMemories, floor / RunRules.BossEvery - 1);
+
+        /// <summary>The boss of this floor has just fallen: its memory comes back at once (Update catches it later if the run was closed).</summary>
+        public void Remember(int floor)
+        {
+            if (MemoryUnseen(floor))
+                PlayMemory(floor / RunRules.BossEvery);
+        }
+
+        void PlayMemory(int number)
+        {
+            AudioService.Instance?.Play("revive");
+            box.Play(Story.Memory(number), null, () =>
             {
-                int number = pendingMemory;
-                AudioService.Instance?.Play("revive");
-                box.Play(Story.Memory(number), null, () =>
-                {
-                    pendingMemory = 0;
-                    Change(data => data.storyMemories |= 1 << (number - 1));
-                    GameFlowController.Instance?.ui?.ShowToast("Kenangan " + number + " / " + Story.Memories + " kembali", new Color(0.8f, 0.6f, 1f));
-                });
-            }
+                pendingMemory = 0;
+                Change(data => data.storyMemories |= 1 << (number - 1));
+                GameFlowController.Instance?.ui?.ShowToast("Kenangan " + number + " / " + Story.Memories + " kembali", new Color(0.8f, 0.6f, 1f));
+            });
         }
 
         void RefreshTracker(StageManager stage)
@@ -183,12 +194,6 @@ namespace SlimeBreaker
             tracker.SetActive(false);
             var flow = GameFlowController.Instance;
             PlayerHealth.Instance.GiveInvulnerability(600f);
-            float quiet = 0f;
-            while (quiet < 1.4f)
-            {
-                quiet = GameFlowController.IsPlaying ? quiet + Time.deltaTime : 0f;
-                yield return null;
-            }
             yield return Watch(Story.Sorry);
             flow.BeginDialogue();
             yield return fader.FadeOut(0.8f);

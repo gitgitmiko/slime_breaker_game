@@ -291,8 +291,10 @@ namespace SlimeBreaker
             IsDead = true;
             slowTimer = 0f;
             burnTicks = 0;
+            flashTimer = 0f;
             RefreshTint();
-            if (animator != null)
+            // A boss gets a scene of its own (BossController.Fall), which also removes it.
+            if (animator != null && !IsBoss)
             {
                 animator.ResetTrigger("Hit");
                 animator.SetTrigger("Death");
@@ -316,7 +318,8 @@ namespace SlimeBreaker
             var boss = GetComponent<BossController>();
             if (boss != null)
                 boss.enabled = false;
-            Destroy(gameObject, IsBoss ? 1.1f : 0.6f);
+            if (!IsBoss)
+                Destroy(gameObject, 0.6f);
         }
 
         Color BodyColor()

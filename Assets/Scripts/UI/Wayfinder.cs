@@ -17,7 +17,8 @@ namespace SlimeBreaker
             Transform power = null;
             if (PowerUpPickup.Active.Count > 0 && PowerUpPickup.Active[0] != null)
                 power = PowerUpPickup.Active[0].transform;
-            Point(powerArrow, powerLabel, power, "Power-up");
+            var ultra = power == null ? ItemPickup.Active.Find(p => p.Item != null && p.Item.Rarity == UpgradeRarity.Ultra) : null;
+            Point(powerArrow, powerLabel, ultra != null ? ultra.transform : power, ultra != null ? "Ultra" : "Power-up");
         }
 
         void Point(RectTransform arrow, Text label, Transform target, string caption)

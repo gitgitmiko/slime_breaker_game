@@ -274,6 +274,9 @@ namespace SlimeBreaker
         float trailHold;
         int lastBossHp = -1;
 
+        /// <summary>Everything on the play screen; fades out while a boss dies.</summary>
+        public CanvasGroup hud;
+
         public bool BossBarVisible => bossBar != null && bossBar.activeSelf;
         public float BossBarFill01 => bossBarFill != null ? bossBarFill.fillAmount : 0f;
         public string BossBarText => bossBarValue != null ? bossBarValue.text : string.Empty;

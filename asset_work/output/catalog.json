@@ -448,14 +448,6 @@
     "notes": "generic rig, in-place clips"
   },
   {
-    "id": "BOSS_SlimeKing",
-    "file": "Enemies/SlimeKing/BOSS_SlimeKing.fbx",
-    "kind": "character",
-    "triangles": 11548,
-    "vertices": 5804,
-    "notes": "generic rig, in-place clips"
-  },
-  {
     "id": "ENV_Dimsum_Lantern",
     "file": "Environment/Dimsum/ENV_Dimsum_Lantern.fbx",
     "kind": "static",
@@ -854,5 +846,13 @@
     "triangles": 16490,
     "vertices": 8573,
     "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "BOSS_SlimeKing",
+    "file": "Enemies/SlimeKing/BOSS_SlimeKing.fbx",
+    "kind": "character",
+    "triangles": 11548,
+    "vertices": 5804,
+    "notes": "generic rig, in-place clips"
   }
 ]

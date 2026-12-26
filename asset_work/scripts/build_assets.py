@@ -1907,6 +1907,22 @@ def build_slime(name, body_mat, radius, height_scale, kind, mats):
         top_bone.rotation_euler.x = 0.8 * melt
         body_bone.location.y = -0.02 * melt
 
+    def boss_death(frame, frames):
+        """3 s: thrown back, staggers left and right, swells up trying to hold on, sinks into itself."""
+        t = (frame - 1) / (frames - 1)
+        seconds = t * (frames - 1) / 30.0
+        reel = curve(t, [(0.0, 0.0), (0.06, 1.0), (0.2, 0.25), (0.8, 0.0)])
+        sway = curve(t, [(0.12, 0.0), (0.25, 1.0), (0.62, 0.8), (0.72, 0.0)])
+        swell = curve(t, [(0.3, 0.0), (0.72, 1.0), (0.8, 1.15), (0.86, 0.0)])
+        melt = curve(t, [(0.8, 0.0), (1.0, 1.0)])
+        shiver = math.sin(seconds * 42.0) * curve(t, [(0.2, 0.0), (0.75, 1.0), (0.84, 0.0)])
+        wide = 1.0 + 0.10 * reel + 0.20 * swell + 0.035 * shiver + 0.45 * melt
+        body_bone.scale = (wide, wide, max(0.08, 1.0 - 0.18 * reel + 0.22 * swell - 0.05 * shiver - 0.92 * melt))
+        body_bone.rotation_euler.x = -0.42 * reel + 0.10 * swell
+        body_bone.rotation_euler.z = math.sin(seconds * 5.2) * 0.30 * sway
+        top_bone.rotation_euler.x = -0.6 * reel + 0.8 * melt
+        top_bone.rotation_euler.z = math.sin(seconds * 5.2 - 0.9) * 0.45 * sway
+
     def telegraph(frame, frames):
         t = (frame - 1) / (frames - 1)
         p1 = pulse(t, 0.0, 1.0)
@@ -1927,7 +1943,7 @@ def build_slime(name, body_mat, radius, height_scale, kind, mats):
         add_action(arm, "Idle", 36, idle),
         add_action(arm, "Move", 18, move),
         add_action(arm, "Hit", 8, hit),
-        add_action(arm, "Death", 18, death),
+        add_action(arm, "Death", 91, boss_death) if kind == "king" else add_action(arm, "Death", 18, death),
     ]
     if kind == "king":
         clips.append(add_action(arm, "Telegraph", 18, telegraph))

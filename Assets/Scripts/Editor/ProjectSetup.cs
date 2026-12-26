@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.40.1";
+        const string AppVersion = "0.41.0";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -1115,11 +1115,13 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             graphicsPresets = new RenderPipelineAsset[3];
             if (mobile == null)
                 return;
-            // Low: hard shadows around the hero (the camera alone stands 11 m away), no MSAA or HDR, vertex-lit extra lights, plain upscaling.
-            graphicsPresets[0] = MakeUrpPreset("Assets/Settings/URP_Low.asset", mobile, 1f, 1, false, 16f, 512, 1, false, 1, 2, 1);
-            // Medium: mobile GPUs are fill-rate bound, so no MSAA; one hard cascade. GraphicsProfile caps the resolution of each level.
-            graphicsPresets[1] = MakeUrpPreset("Assets/Settings/URP_Medium.asset", mobile, 1f, 1, true, 18f, 1024, 1, false, 1, 1, 3);
-            graphicsPresets[2] = MakeUrpPreset("Assets/Settings/URP_High.asset", mobile, 1f, 2, true, 32f, 2048, 2, true, 2, 1, 3);
+            // The portrait camera stands 15 m from the hero: shadows have to reach well past that to be seen at all, and a second
+            // cascade would spend half the shadow map on the empty air in front of the camera.
+            // Low: hard shadows, no MSAA or HDR, vertex-lit extra lights.
+            graphicsPresets[0] = MakeUrpPreset("Assets/Settings/URP_Low.asset", mobile, 1f, 1, false, 24f, 1024, 1, false, 1, 2, 1);
+            // Medium: mobile GPUs are fill-rate bound, so no MSAA. GraphicsProfile caps the resolution of each level.
+            graphicsPresets[1] = MakeUrpPreset("Assets/Settings/URP_Medium.asset", mobile, 1f, 1, true, 28f, 1024, 1, true, 1, 1, 1);
+            graphicsPresets[2] = MakeUrpPreset("Assets/Settings/URP_High.asset", mobile, 1f, 2, true, 32f, 2048, 1, true, 1, 1, 1);
             ConfigureQualityLevels();
         }
 
@@ -4127,7 +4129,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 59;
+            PlayerSettings.Android.bundleVersionCode = 60;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;

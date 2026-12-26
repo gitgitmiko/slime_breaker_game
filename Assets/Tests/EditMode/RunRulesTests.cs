@@ -29,8 +29,22 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(100, RunRules.MaxFloor);
             Assert.AreEqual(10, RunRules.PowerUpEvery);
             Assert.AreEqual(30, GraphicsService.FpsFor(new SaveData()));
-            Assert.AreEqual(2f / 3f, GraphicsService.For(GraphicsService.Low).RenderScale(1080f, 0.55f), 0.001f);
-            Assert.AreEqual(1f, GraphicsService.For(GraphicsService.High).RenderScale(720f, 0.55f), 0.001f);
+            Assert.AreEqual(new Vector2Int(1080, 2400), GraphicsService.For(GraphicsService.High).PictureSize(1440, 3200));
+            Assert.AreEqual(new Vector2Int(720, 1600), GraphicsService.For(GraphicsService.Low).PictureSize(1080, 2400));
+            Assert.AreEqual(new Vector2Int(720, 1600), GraphicsService.For(GraphicsService.High).PictureSize(720, 1600), "never larger than the panel");
+        }
+
+        [Test]
+        public void WarmPhoneLowersTheResolutionAndRecovers()
+        {
+            float hot = 1f;
+            for (int i = 0; i < 10; i++)
+                hot = AdaptiveResolution.HeatStep(hot, 0.95f, 0);
+            Assert.AreEqual(0.65f, hot, 0.001f, "stops at the floor");
+            Assert.AreEqual(0.65f, AdaptiveResolution.HeatStep(hot, 0.8f, 0), 0.001f, "holds while it is still warm");
+            Assert.Greater(AdaptiveResolution.HeatStep(hot, 0.5f, 0), hot, "recovers once it is cool");
+            Assert.Less(AdaptiveResolution.HeatStep(1f, float.NaN, 2), 1f, "phones without a headroom reading still report a status");
+            Assert.AreEqual(1f, AdaptiveResolution.HeatStep(1f, float.NaN, 0), 0.001f);
             Assert.AreEqual(10, RunRules.BossEvery);
         }
 

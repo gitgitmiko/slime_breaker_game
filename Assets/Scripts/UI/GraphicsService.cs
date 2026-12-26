@@ -6,8 +6,9 @@ namespace SlimeBreaker
     /// <summary>What one graphics level costs: internal resolution and how much the arena holds.</summary>
     public struct GraphicsProfile
     {
-        /// <summary>Cap on the short side of the render target, in pixels.</summary>
-        public float maxRenderHeight;
+        /// <summary>Cap on the short side of the whole picture, HUD included. The display chip stretches it to the panel for free,
+        /// where upscaling in the renderer costs extra passes at full panel resolution (4.6 million pixels on a 1440p phone).</summary>
+        public int maxShortSide;
         public float treeDensity;
         public float propDensity;
         public float scatterDensity;
@@ -16,10 +17,11 @@ namespace SlimeBreaker
         /// <summary>Half-resolution textures (saves memory and GPU bandwidth).</summary>
         public int textureMipLimit;
 
-        /// <summary>URP render scale that holds <see cref="maxRenderHeight"/> on a screen with this short side.</summary>
-        public float RenderScale(float screenShortSide, float minScale)
+        /// <summary>Picture size for a panel of this size: same shape, never larger than the panel.</summary>
+        public Vector2Int PictureSize(int panelWidth, int panelHeight)
         {
-            return screenShortSide <= 0f ? 1f : Mathf.Clamp(maxRenderHeight / screenShortSide, minScale, 1f);
+            float scale = Mathf.Min(1f, maxShortSide / (float)Mathf.Max(1, Mathf.Min(panelWidth, panelHeight)));
+            return new Vector2Int(Mathf.RoundToInt(panelWidth * scale), Mathf.RoundToInt(panelHeight * scale));
         }
     }
 
@@ -43,6 +45,9 @@ namespace SlimeBreaker
 
         public static int FpsFor(SaveData save) => save.fps60 ? 60 : 30;
 
+        /// <summary>Size of the whole picture at the current level (Screen follows a frame after a change).</summary>
+        public static Vector2Int PictureSize => Current.PictureSize(Display.main.systemWidth, Display.main.systemHeight);
+
         /// <summary>The profile in use; without a service (tools, tests) the High numbers apply.</summary>
         public static GraphicsProfile Current => For(Instance != null ? Instance.Level : High);
 
@@ -53,19 +58,19 @@ namespace SlimeBreaker
                 case Low:
                     return new GraphicsProfile
                     {
-                        maxRenderHeight = 720f, treeDensity = 0.35f, propDensity = 0.5f, scatterDensity = 0.25f,
+                        maxShortSide = 720, treeDensity = 0.35f, propDensity = 0.5f, scatterDensity = 0.25f,
                         weatherDensity = 0.4f, mist = false, textureMipLimit = 1
                     };
                 case Medium:
                     return new GraphicsProfile
                     {
-                        maxRenderHeight = 900f, treeDensity = 0.6f, propDensity = 0.75f, scatterDensity = 0.6f,
+                        maxShortSide = 900, treeDensity = 0.6f, propDensity = 0.75f, scatterDensity = 0.6f,
                         weatherDensity = 0.7f, mist = true, textureMipLimit = 0
                     };
                 default:
                     return new GraphicsProfile
                     {
-                        maxRenderHeight = 1080f, treeDensity = 0.8f, propDensity = 1f, scatterDensity = 1f,
+                        maxShortSide = 1080, treeDensity = 0.8f, propDensity = 1f, scatterDensity = 1f,
                         weatherDensity = 1f, mist = true, textureMipLimit = 0
                     };
             }
@@ -91,6 +96,12 @@ namespace SlimeBreaker
                 Instance = null;
         }
 
+        /// <summary>Menus over a frozen game look the same at half the frame rate, and the phone cools down meanwhile.</summary>
+        void Update()
+        {
+            OnDemandRendering.renderFrameInterval = Fps == 60 && Time.timeScale == 0f ? 2 : 1;
+        }
+
         public void Apply(int level, bool persist = true)
         {
             int previous = Level;
@@ -110,6 +121,13 @@ namespace SlimeBreaker
                 Shader.EnableKeyword("SB_QUALITY_LOW");
             else
                 Shader.DisableKeyword("SB_QUALITY_LOW");
+            // Many slimes are skinned on the CPU of a weak phone.
+            QualitySettings.skinWeights = Level == Low ? SkinWeights.TwoBones : SkinWeights.FourBones;
+            if (!Application.isEditor)
+            {
+                var size = PictureSize;
+                Screen.SetResolution(size.x, size.y, FullScreenMode.FullScreenWindow);
+            }
             PostFx.Instance?.SetQuality(Level);
             AdaptiveResolution.Instance?.ResetScale();
             if (Level != previous)

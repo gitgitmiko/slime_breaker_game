@@ -109,7 +109,22 @@ blender --background --python asset_work/scripts/build_arena_dimsum.py -- asset_
 - `build_arena_dimsum.py ... all` juga membangun set properti dimsum (dumpling mini jelly berwajah, bambu, pak choi, sumpit, dll.) dan dekor meja; set itu belum dipakai di game (disiapkan untuk tahap boss dumpling).
 - `ProjectSetup` memasang dinding di scene arena dan menu; terrain digandakan 1,6× agar tepinya tak terlihat dari balik dinding.
 
-### Preset grafis (0.34.0)
+### Preset grafis (0.41.0)
+
+Yang mahal di game ini adalah piksel, bukan geometri (±130 ribu segitiga, ±150 draw call per frame).
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Resolusi seluruh gambar (sisi pendek, `maxShortSide`) | 720 | 900 | 1080 |
+| Cahaya | difus saja (`SBCheapLit.hlsl`) | PBR | PBR + bloom + MSAA 2x |
+| Bayangan | 24 m, 1024, tajam | 28 m, 1024, lembut | 32 m, 2048, lembut |
+
+- `Screen.SetResolution` memperkecil seluruh gambar; layar HP yang membesarkannya tanpa biaya GPU. Sebelumnya HUD dan FSR digambar di resolusi penuh panel (1440p = 4,6 juta piksel per pass).
+- `AdaptiveResolution` menurunkan resolusi 3D kalau fps meleset, dan juga kalau HP panas (`HeatStep`, suhu dari `PowerManager`, tiap 10 detik, paling rendah 65%). Pengaturan menampilkan resolusi dan "HP hangat, dihemat".
+- Satu cascade: kamera potret berdiri 15 m dari hero, jadi cascade dekat hanya berisi udara. Jarak bayangan harus jauh di atas 15 m supaya terlihat.
+- Saat game dijeda pada 60 FPS, gambar disegarkan 30 kali per detik.
+
+### Preset grafis lama (0.34.0)
 
 FPS 30/60 adalah tombol terpisah (`GraphicsService.SetFps`, `SaveData.fps60`, bawaan 30). `GraphicsService.For(level)` memegang batas resolusi (720/900/1080), kepadatan pohon/properti/rumput/cuaca, dan batas mipmap. URP preset ada di `ProjectSetup.ConfigureRenderPipeline`, masing-masing jadi quality level supaya varian shadernya ikut di build.
 

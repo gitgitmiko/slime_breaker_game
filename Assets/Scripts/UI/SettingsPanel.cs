@@ -130,7 +130,12 @@ namespace SlimeBreaker
             Mark(cameraButton, inverted);
             int current = GraphicsService.Instance != null ? GraphicsService.Instance.Level : GraphicsService.High;
             if (title != null)
-                title.text = "Grafis: " + GraphicsService.Label(current);
+            {
+                var heat = AdaptiveResolution.Instance;
+                var size = GraphicsService.PictureSize;
+                title.text = GraphicsService.Label(current) + " · " + Mathf.Min(size.x, size.y) + "p"
+                    + (heat != null && heat.HeatLimit < 1f ? " · HP hangat, dihemat" : string.Empty);
+            }
             Mark(lowButton, current == GraphicsService.Low);
             Mark(mediumButton, current == GraphicsService.Medium);
             Mark(highButton, current == GraphicsService.High);

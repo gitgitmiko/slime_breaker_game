@@ -7,7 +7,7 @@ namespace SlimeBreaker
     public class CameraDragZone : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         public FollowCamera cameraRig;
-        /// <summary>Degrees of orbit per screen pixel dragged.</summary>
+        /// <summary>Degrees of orbit per pixel dragged on a 1080 pixel wide screen; other sizes are scaled to it.</summary>
         public float degreesPerPixel = 0.16f;
         public float tiltDegreesPerPixel = 0.12f;
 
@@ -28,8 +28,9 @@ namespace SlimeBreaker
             // Normal: drag right turns the view right, drag up looks up (camera drops toward the ground).
             // Inverted (Settings): the world follows the finger, so both signs flip.
             float sign = ControlSettings.InvertCamera ? -1f : 1f;
-            rig.Rotate(sign * eventData.delta.x * degreesPerPixel);
-            rig.Tilt(-sign * eventData.delta.y * tiltDegreesPerPixel);
+            Vector2 drag = eventData.delta * (sign * 1080f / Mathf.Max(1, Screen.width));
+            rig.Rotate(drag.x * degreesPerPixel);
+            rig.Tilt(-drag.y * tiltDegreesPerPixel);
         }
 
         public void OnPointerUp(PointerEventData eventData)

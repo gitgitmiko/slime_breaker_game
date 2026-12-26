@@ -98,6 +98,7 @@ Shader "SlimeBreaker/Lit"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "SBCommon.hlsl"
+            #include "SBCheapLit.hlsl"
 
             TEXTURE2D(_BaseMap);      SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
@@ -168,10 +169,11 @@ Shader "SlimeBreaker/Lit"
                 float solid = along < 0.7 ? 1.0 : smoothstep(cone * 0.55, cone + 0.001, aside);
                 clip(solid - 0.98 * frac(52.9829189 * frac(dot(input.positionCS.xy, float2(0.06711056, 0.00583715)))) - 0.005);
             #endif
-                half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, input.uv);
             #if defined(SB_QUALITY_LOW)
+                half4 mask = half4(1, 0, 0, 1);
                 half3 normalTS = half3(0, 0, 1);
             #else
+                half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, input.uv);
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, input.uv), _BumpScale);
             #endif
 
@@ -239,7 +241,11 @@ Shader "SlimeBreaker/Lit"
                     surfaceData.emission += _RimColor.rgb * rim * _RimStrength;
                 }
 
+            #if defined(SB_QUALITY_LOW)
+                half4 color = SB_CheapLit(inputData, surfaceData.albedo, surfaceData.occlusion, surfaceData.emission);
+            #else
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+            #endif
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
                 // Last line of defence: no NaN/Inf/negative may reach bloom (max() drops NaN on GPUs).
                 color.rgb = min(max(color.rgb, 0.0), 32.0);

@@ -1,4 +1,4 @@
-# Catatan rilis 0.40.1 (versionCode 59)
+# Catatan rilis 0.41.0 (versionCode 60)
 
 Menggantikan 0.39.1 (tidak diunggah).
 
@@ -12,6 +12,7 @@ Menggantikan 0.39.1 (tidak diunggah).
 - Lampion menerangi arena malam.
 - Pilih kamera 3D bebas atau 2.5D tetap.
 - Minimap, efek, hujan, dan suara baru.
+- HP lebih dingin dan lancar di semua grafis.
 - Perbaikan iklan setelah ganti jaringan dan peningkatan permanen.
 </id-ID>
 <en-US>
@@ -23,6 +24,7 @@ Menggantikan 0.39.1 (tidak diunggah).
 - Lanterns light the night arenas.
 - Choose a free 3D or a fixed 2.5D camera.
 - Minimap, new effects, rain and sounds.
+- Cooler and smoother on every graphics level.
 - Fixed ads after switching networks and permanent upgrades.
 </en-US>
 ```

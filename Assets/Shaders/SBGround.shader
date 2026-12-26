@@ -1,5 +1,5 @@
 // Arena floor: world-space PBR with anti-tiling (second rotated sample blended by height and macro noise),
-// macro colour variation, and optional pulsing emission (lava, crystal veins). SB_QUALITY_LOW drops the second sample.
+// macro colour variation, and optional pulsing emission (lava, crystal veins). SB_QUALITY_LOW keeps one albedo sample and plain diffuse light.
 Shader "SlimeBreaker/Ground"
 {
     Properties
@@ -65,6 +65,7 @@ Shader "SlimeBreaker/Ground"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "SBCheapLit.hlsl"
 
             TEXTURE2D(_BaseMap);      SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
@@ -114,8 +115,13 @@ Shader "SlimeBreaker/Ground"
                 half3 macro = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, input.positionWS.xz / _MacroMeters).rgb;
 
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
+            #if defined(SB_QUALITY_LOW)
+                half4 mask = half4(1, 0, 0, 1);
+                half3 normalTS = half3(0, 0, 1);
+            #else
                 half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, uv);
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, uv), _BumpScale);
+            #endif
             #if defined(_EMISSION)
                 half3 emit = SAMPLE_TEXTURE2D(_EmissionMap, sampler_BaseMap, uv).rgb;
             #endif
@@ -173,7 +179,11 @@ Shader "SlimeBreaker/Ground"
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
+            #if defined(SB_QUALITY_LOW)
+                half4 color = SB_CheapLit(inputData, surfaceData.albedo, surfaceData.occlusion, surfaceData.emission);
+            #else
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+            #endif
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
                 // Last line of defence: no NaN/Inf/negative may reach bloom (max() drops NaN on GPUs).
                 color.rgb = min(max(color.rgb, 0.0), 32.0);

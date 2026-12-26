@@ -1775,7 +1775,8 @@ namespace SlimeBreaker.Tests
                 SlayOne();
             Assert.AreEqual(1, QuestThing.Active.Count, "slimes drop the marbles");
             yield return Hold(0.6f);
-            Assert.AreEqual(1, map.VisibleLoot, "and the minimap shows them");
+            // A slime may drop an Ultra as well, which has a mark of its own.
+            Assert.AreEqual(1 + ItemPickup.Active.FindAll(p => p.Glows).Count, map.VisibleLoot, "and the minimap shows them");
             Capture("72_errand_marble");
             for (int kills = 0; kills < 900 && quests.States[0].progress < 5; kills++)
             {
@@ -2925,6 +2926,41 @@ namespace SlimeBreaker.Tests
                 }
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator OneTapWearsTheBestItems()
+        {
+            var inventory = Inventory.Instance;
+            inventory.Items.Clear();
+            ItemData Give(ItemSlot slot, UpgradeRarity rarity, int level)
+            {
+                var item = ItemCatalog.Create(slot, rarity, level);
+                Assert.IsTrue(inventory.Add(item));
+                return item;
+            }
+            // The first of a slot is worn by itself. A high level can beat a better rarity.
+            Give(ItemSlot.Staff, UpgradeRarity.Ultra, 1);
+            var staff = Give(ItemSlot.Staff, UpgradeRarity.Legend, 3);
+            var hat = Give(ItemSlot.Hat, UpgradeRarity.Legend, 2);
+            Give(ItemSlot.Hat, UpgradeRarity.Normal, 2);
+            Give(ItemSlot.Armor, UpgradeRarity.Normal, 1);
+            var armor = Give(ItemSlot.Armor, UpgradeRarity.Rare, 1);
+            var boots = Give(ItemSlot.Boots, UpgradeRarity.Rare, 1);
+            inventory.Unequip(ItemSlot.Boots);
+            var panel = Object.FindAnyObjectByType<InventoryPanel>(FindObjectsInactive.Include);
+            panel.Open();
+            yield return null;
+            panel.bestButton.onClick.Invoke();
+            foreach (var item in new[] { staff, hat, armor, boots })
+                Assert.IsTrue(inventory.IsEquipped(item), item.Name + " is the best of its slot");
+            Assert.IsNull(inventory.Equipped(ItemSlot.Pants));
+            Assert.AreEqual(staff.damage, GameFlowController.Instance.Stats.gearDamage);
+            Assert.AreEqual("3 item terbaik dipakai.", panel.detailTitle.text);
+            Capture("37_inventory_best");
+            panel.bestButton.onClick.Invoke();
+            Assert.AreEqual("Item terbaik sudah dipakai.", panel.detailTitle.text);
+            panel.Close();
         }
 
         [UnityTest]

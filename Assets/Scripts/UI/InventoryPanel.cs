@@ -32,6 +32,7 @@ namespace SlimeBreaker
         public Button equipButton;
         public Text equipLabel;
         public Button discardButton;
+        public Button bestButton;
 
         // Selling: "Mode jual" toggles multi-select, the two cycle buttons pick a rarity / level, Auto selects every match.
         public Button sellModeButton;
@@ -118,6 +119,7 @@ namespace SlimeBreaker
             closeButton?.onClick.AddListener(Close);
             equipButton?.onClick.AddListener(ToggleEquip);
             discardButton?.onClick.AddListener(DiscardSelected);
+            bestButton?.onClick.AddListener(EquipBest);
             sellModeButton?.onClick.AddListener(ToggleSellMode);
             rarityButton?.onClick.AddListener(CycleRarity);
             levelButton?.onClick.AddListener(CycleLevel);
@@ -264,6 +266,21 @@ namespace SlimeBreaker
                 inventory.Equip(item.id);
                 AudioService.Instance?.Play("equip");
             }
+        }
+
+        /// <summary>"Pakai terbaik": the strongest item in every slot at one tap.</summary>
+        public void EquipBest()
+        {
+            var inventory = Inventory.Instance;
+            if (inventory == null)
+                return;
+            int changed = inventory.EquipBest();
+            // What is worn now can no longer be sold.
+            marked.RemoveWhere(id => inventory.IsEquipped(inventory.Find(id)));
+            selectedId = -1;
+            message = changed > 0 ? changed + " item terbaik dipakai." : "Item terbaik sudah dipakai.";
+            AudioService.Instance?.Play(changed > 0 ? "equip" : "ui");
+            Refresh();
         }
 
         public void DiscardSelected()

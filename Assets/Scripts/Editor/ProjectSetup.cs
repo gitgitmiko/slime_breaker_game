@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.44.0";
+        const string AppVersion = "0.44.1";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -3498,6 +3498,10 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             capacity.fontStyle = FontStyle.Bold;
             Place(capacity.gameObject, panel.transform, new Vector2(0.84f, 0.658f), new Vector2(200f, 40f));
             inv.capacityText = capacity;
+            var best = Button(panel.transform, "Best", "Pakai terbaik", font, Color.white, greenSprite);
+            Place(best.gameObject, panel.transform, new Vector2(0.52f, 0.658f), new Vector2(330f, 78f));
+            best.GetComponentInChildren<Text>().fontSize = 27;
+            inv.bestButton = best;
 
             // Detail strip under the grid.
             var strip = Graphic(panel.transform, "Detail", cardSprite, Color.white);
@@ -4406,7 +4410,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 63;
+            PlayerSettings.Android.bundleVersionCode = 64;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;

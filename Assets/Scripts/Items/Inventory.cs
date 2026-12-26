@@ -87,6 +87,35 @@ namespace SlimeBreaker
             Recompute();
         }
 
+        /// <summary>The strongest item for a slot (<see cref="ItemData.Power"/>); what is worn stays when nothing beats it, null when there is none.</summary>
+        public ItemData Best(ItemSlot slot)
+        {
+            var best = Equipped(slot);
+            foreach (var item in Items)
+            {
+                if (item.Slot == slot && (best == null || item.Power > best.Power))
+                    best = item;
+            }
+            return best;
+        }
+
+        /// <summary>Wears the strongest item in every slot. Returns how many slots changed.</summary>
+        public int EquipBest()
+        {
+            int changed = 0;
+            for (int slot = 0; slot < equipped.Length; slot++)
+            {
+                var best = Best((ItemSlot)slot);
+                if (best == null || IsEquipped(best))
+                    continue;
+                equipped[slot] = best.id;
+                changed++;
+            }
+            if (changed > 0)
+                Recompute();
+            return changed;
+        }
+
         public void Unequip(ItemSlot slot)
         {
             equipped[(int)slot] = -1;

@@ -342,7 +342,8 @@ namespace SlimeBreaker
             if (State == GameState.Victory || State == GameState.Defeat)
                 return;
             var health = PlayerHealth.Instance;
-            if (health != null && health.IsDead)
+            // Down with lives left is saved too, so quitting in that moment does not give the life back.
+            if (health != null && health.Lives <= 0)
                 return;
             RunSaveService.Save(CaptureRun());
             RecordBossProgress();
@@ -375,7 +376,7 @@ namespace SlimeBreaker
                 stats = Stats ?? new RunStats(),
                 elapsed = run != null ? run.Elapsed : 0f,
                 xp = XPManager.Instance != null ? XPManager.Instance.Xp : 0,
-                hp = PlayerHealth.Instance != null ? PlayerHealth.Instance.Current : (Stats != null ? Stats.TotalMaxHealth : 100),
+                hp = PlayerHealth.Instance != null ? (PlayerHealth.Instance.IsDead ? PlayerHealth.Instance.Max : PlayerHealth.Instance.Current) : (Stats != null ? Stats.TotalMaxHealth : 100),
                 lives = PlayerHealth.Instance != null ? PlayerHealth.Instance.Lives : RunRules.HeroLives
             };
             var stage = StageManager.Instance;

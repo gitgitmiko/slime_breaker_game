@@ -272,8 +272,6 @@ namespace SlimeBreaker.Tests
         [UnityTest]
         public IEnumerator TouchJoystickMovesHero()
         {
-            Assert.IsFalse(new SaveData().fixedJoystick, "joystick must default to floating");
-            ControlSettings.FreeJoystick = false;
             var touch = InputSystem.AddDevice<Touchscreen>();
             try
             {
@@ -289,7 +287,7 @@ namespace SlimeBreaker.Tests
                 Vector3 restBase = baseRect.position;
                 Debug.Log("PLAYTEST joystick centre " + centre + " screen " + Screen.width + "x" + Screen.height);
 
-                // Fixed: dragging from the base steers.
+                // Dragging from the base steers.
                 var start = player.transform.position;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = centre });
                 yield return null;
@@ -302,43 +300,26 @@ namespace SlimeBreaker.Tests
                 Assert.AreEqual(Vector2.zero, player.joystick.Direction, "joystick did not reset on release");
                 Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "fixed joystick base moved");
 
-                // Fixed: holding a touch elsewhere does not steer.
-                Vector2 elsewhere = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMin + rect.rect.width * 0.85f, rect.rect.yMin + rect.rect.height * 0.8f, 0f)));
+                // Everywhere else belongs to the camera, right beside the pad too: dragging there turns the view, not the hero.
+                var zone = Object.FindAnyObjectByType<CameraDragZone>();
+                var rig = Camera.main.GetComponent<FollowCamera>();
+                Vector2 beside = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMax + 90f, rect.rect.center.y, 0f)));
                 start = player.transform.position;
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = elsewhere });
+                Vector3 before = rig.transform.forward;
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = beside });
                 yield return null;
-                Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "fixed joystick base jumped to a far touch");
-                Assert.IsFalse(player.joystick.Held, "fixed joystick grabbed a touch away from its base");
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = elsewhere });
-                yield return null;
-
-                // Settings toggle switches to free mode.
-                var flow = GameFlowController.Instance;
-                Assert.IsNotNull(flow.ui.settings, "HUD has no settings panel");
-                Assert.IsNotNull(flow.ui.settings.joystickButton, "settings has no joystick toggle");
-                flow.ui.settings.ToggleJoystick();
-                Assert.IsTrue(ControlSettings.FreeJoystick, "toggle did not switch to free");
-                Assert.AreEqual("Joystick: Free", flow.ui.settings.joystickLabel.text);
-
-                start = player.transform.position;
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 3, phase = UnityEngine.InputSystem.TouchPhase.Began, position = elsewhere });
-                yield return null;
-                Vector2 jumped = RectTransformUtility.WorldToScreenPoint(cam, baseRect.position);
-                Assert.Less(Vector2.Distance(jumped, elsewhere), 20f, "free joystick base did not follow the touch");
+                Assert.IsFalse(player.joystick.Held, "the joystick grabbed a touch beside its pad");
+                Assert.IsTrue(zone.Dragging, "a touch beside the pad should reach the camera");
                 Capture("06_hud_touch");
-                yield return Drag(touch, 3, elsewhere, new Vector2(0f, -60f), 0.8f, began: false);
-                moved = player.transform.position - start;
-                Debug.Log("PLAYTEST free joystick moved " + moved.ToString("F2"));
-                Assert.Greater(moved.magnitude, 1f, "dragging from a free touch point did not move the hero");
-                Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "free joystick base did not return to rest");
-
-                flow.ui.settings.ToggleJoystick();
-                Assert.IsFalse(ControlSettings.FreeJoystick);
-                Assert.AreEqual("Joystick: Fixed", flow.ui.settings.joystickLabel.text);
+                yield return Drag(touch, 2, beside, new Vector2(0f, 90f), 0.1f, began: false);
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 3, phase = UnityEngine.InputSystem.TouchPhase.Began, position = beside });
+                yield return null;
+                yield return Drag(touch, 3, beside, new Vector2(120f, 0f), 0.4f, began: false);
+                Assert.Greater(Vector3.Angle(before, rig.transform.forward), 3f, "dragging beside the pad did not turn the camera");
+                Assert.Less(Vector3.Distance(player.transform.position, start), 0.3f, "turning the camera moved the hero");
             }
             finally
             {
-                ControlSettings.FreeJoystick = false;
                 InputSystem.RemoveDevice(touch);
             }
         }
@@ -528,7 +509,6 @@ namespace SlimeBreaker.Tests
         [UnityTest]
         public IEnumerator HudUsesGlassStyle()
         {
-            ControlSettings.FreeJoystick = false;
             var flow = GameFlowController.Instance;
             var ui = flow.ui;
             yield return null;
@@ -555,7 +535,6 @@ namespace SlimeBreaker.Tests
             var buttons = new[] { settings.lowButton, settings.mediumButton, settings.highButton };
             for (int i = 0; i < buttons.Length; i++)
                 Assert.AreEqual(i == level ? settings.selectedSprite : settings.normalSprite, buttons[i].GetComponent<Image>().sprite, buttons[i].name + " highlight is wrong");
-            Assert.AreEqual(settings.normalSprite, settings.joystickButton.GetComponent<Image>().sprite, "Fixed joystick should show the normal face");
             Capture("24_settings");
             settings.Hide();
             flow.TogglePause();
@@ -1311,7 +1290,6 @@ namespace SlimeBreaker.Tests
 
             var controller = boss.GetComponent<BossController>();
             Assert.IsNotNull(controller);
-            Assert.AreEqual(1, controller.EnrageSkillCount);
             Assert.IsFalse(controller.Enraged);
             Assert.IsNotNull(controller.minionPrefab, "boss has no minion prefab");
             int beforeAdds = NonBossCount();
@@ -1373,6 +1351,93 @@ namespace SlimeBreaker.Tests
             }
             Assert.Greater(controller.EnrageFlourishes, 0, "enraged skills should fire the flashy flourish");
             Capture("20_boss_enrage_skill");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryBossHasItsOwnSkillsThatHitTheHero()
+        {
+            var flow = GameFlowController.Instance;
+            Object.FindAnyObjectByType<StageManager>().ForceFloor(10);
+            yield return new WaitForSecondsRealtime(4.5f);
+            Assert.AreEqual(GameState.Playing, flow.State);
+            var controller = Object.FindAnyObjectByType<BossController>();
+            var hero = PlayerHealth.Instance;
+            // Only the skills act: no chase, slam or charge, and the hero stands still without shooting.
+            controller.enabled = false;
+            var skills = controller.Skills;
+            skills.enabled = true;
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+            {
+                if (!enemy.IsBoss)
+                    enemy.Vanish();
+            }
+            var names = new HashSet<string>();
+            foreach (BossKind kind in System.Enum.GetValues(typeof(BossKind)))
+            {
+                if (kind == BossKind.None)
+                    continue;
+                Assert.IsTrue(System.Array.Exists(AudioService.Instance.entries, e => e.id == BossSkills.SoundOf(kind) && e.clip != null), kind + " has no skill sound");
+                skills.Configure(kind);
+                foreach (bool ultimate in new[] { false, true })
+                {
+                    controller.transform.position = Vector3.zero;
+                    hero.GetComponent<CharacterController>().enabled = false;
+                    hero.transform.position = new Vector3(0f, 0f, -4f);
+                    hero.GetComponent<CharacterController>().enabled = true;
+                    hero.SetMaxHealth(1000000, 1000000);
+                    int before = hero.Current;
+                    float seconds = skills.Cast(ultimate);
+                    Assert.Greater(seconds, 0f);
+                    Assert.IsTrue(names.Add(skills.LastSkill), skills.LastSkill + " is not unique");
+                    yield return Hold(ultimate ? 1.25f : 0.95f);
+                    Capture("70_boss_" + kind.ToString().ToLowerInvariant() + (ultimate ? "_ultimate" : "_skill"));
+                    yield return Hold(3f);
+                    Debug.Log("PLAYTEST boss skill " + skills.LastSkill + " damage " + (before - hero.Current));
+                    if (!ultimate)
+                        Assert.Less(hero.Current, before, skills.LastSkill + " never hit a hero who stands still");
+                }
+            }
+            Assert.AreEqual(20, names.Count);
+            skills.EnterRage();
+            Assert.IsTrue(skills.Raging);
+            yield return Hold(0.4f);
+            Capture("71_boss_rage_aura");
+        }
+
+        [UnityTest]
+        public IEnumerator LanternsLightTheNight()
+        {
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            QuietArena();
+            var day = generator.Current;
+            day.time = TimeOfDay.Day;
+            generator.Generate(day);
+            Assert.IsNull(generator.Root.GetComponent<NightLamps>(), "lanterns only stand at night");
+            var night = generator.Current;
+            night.time = TimeOfDay.Night;
+            night.weather = Weather.Clear;
+            NightLamps lamps = null;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                night.seed = seed;
+                generator.Generate(night);
+                lamps = generator.Root.GetComponent<NightLamps>();
+                Debug.Log("PLAYTEST lanterns " + lamps.spots.Count);
+                Assert.GreaterOrEqual(lamps.spots.Count, 9, "too few lanterns with seed " + seed);
+                yield return null;
+            }
+            yield return Hold(1f);
+            Capture("72_night_lanterns");
+            var hero = PlayerHealth.Instance;
+            Vector3 beside = lamps.spots[0] + (Vector3.zero - lamps.spots[0]).normalized * 2f;
+            hero.GetComponent<CharacterController>().enabled = false;
+            hero.transform.position = beside;
+            hero.GetComponent<CharacterController>().enabled = true;
+            yield return Hold(1.5f);
+            Assert.Less(Vector3.Distance(lamps.Lamp.transform.position, lamps.spots[0]), 2.5f, "the light should sit in the nearest lantern");
+            Assert.Greater(lamps.Lamp.intensity, 1f);
+            Capture("73_night_lantern_close");
         }
 
         [UnityTest]
@@ -1446,9 +1511,8 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator TapsAndFlicksDashWithOneThumb()
+        public IEnumerator SwipingTheJoystickDashes()
         {
-            ControlSettings.FreeJoystick = true;
             Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
             EnemyHealth.VanishAll();
             var touch = InputSystem.AddDevice<Touchscreen>();
@@ -1458,8 +1522,8 @@ namespace SlimeBreaker.Tests
                 var player = Object.FindAnyObjectByType<PlayerController>();
                 var dash = player.GetComponent<DashController>();
                 var ui = GameFlowController.Instance.ui;
-                var zone = (RectTransform)player.joystick.transform;
-                Vector2 spot = RectTransformUtility.WorldToScreenPoint(null, zone.TransformPoint(zone.rect.center));
+                Vector2 pad = RectTransformUtility.WorldToScreenPoint(null, player.joystick.background.position);
+                Vector2 spot = pad;
 
                 IEnumerator Touch(int id, Vector2 travel, float seconds)
                 {
@@ -1478,16 +1542,16 @@ namespace SlimeBreaker.Tests
                 Assert.Less(dash.Direction.x, -0.9f, "the dash follows the flick");
                 Assert.Less(ui.dashFill.fillAmount, 1f, "the ring empties after a dash");
                 yield return new WaitForSeconds(1.5f);
-                // Tap: dash the way she faces.
-                Vector3 facing = player.transform.forward;
+                // A tap on the pad does nothing, and neither does a swipe outside it (that is the camera).
                 yield return Touch(2, Vector2.zero, 0.02f);
-                Assert.AreEqual(2, dash.Count, "a tap should dash");
-                Assert.Greater(Vector3.Dot(facing, dash.Direction), 0.95f, "a tap dashes forward");
-                yield return new WaitForSeconds(1.5f);
+                spot = new Vector2(pad.x, Screen.height * 0.5f);
+                yield return Touch(4, new Vector2(-90f, 0f), 0.02f);
+                spot = pad;
+                Assert.AreEqual(1, dash.Count, "only a swipe on the pad dashes");
                 // Holding and dragging only walks.
                 var start = player.transform.position;
                 yield return Touch(3, new Vector2(80f, 0f), 0.6f);
-                Assert.AreEqual(2, dash.Count, "walking must not dash");
+                Assert.AreEqual(1, dash.Count, "walking must not dash");
                 Assert.Greater(player.transform.position.x - start.x, 1f, "dragging should walk");
             }
             finally
@@ -2628,7 +2692,7 @@ namespace SlimeBreaker.Tests
         static IEnumerator EmptyHealthBar(PlayerHealth hero)
         {
             float t = 0f;
-            while (hero.IsInvulnerable && !hero.IsDead && t < 6f)
+            while (hero.IsInvulnerable && t < 8f)
             {
                 yield return null;
                 t += Time.unscaledDeltaTime;
@@ -2640,7 +2704,7 @@ namespace SlimeBreaker.Tests
 
         static IEnumerator SpendAllLives(PlayerHealth hero)
         {
-            while (hero.Lives > 0 && !hero.IsDead)
+            while (hero.Lives > 0)
                 yield return EmptyHealthBar(hero);
         }
 
@@ -2660,14 +2724,25 @@ namespace SlimeBreaker.Tests
 
             yield return EmptyHealthBar(hero);
             Assert.AreEqual(2, hero.Lives, "emptying the HP bar should spend one life");
-            Assert.IsFalse(hero.IsDead);
+            Assert.IsTrue(hero.IsDead, "the hero falls first");
+            Assert.AreEqual(hero.Max, flow.CaptureRun().hp, "quitting while down keeps a playable save");
+            yield return new WaitForSeconds(RunRules.DownSeconds - 0.2f);
+            Assert.Greater(hero.GetComponentInChildren<Animator>().GetCurrentAnimatorStateInfo(0).normalizedTime, 0.95f, "she is still falling when she has to get up");
+            Capture("30_life_lost");
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(hero.IsDead, "she gets back up by herself");
             Assert.AreEqual(hero.Max, hero.Current, "the hero gets back up with full HP");
+            Assert.IsTrue(hero.shield.enabled, "the immunity is visible");
             Assert.AreEqual(GameState.Playing, flow.State);
             Assert.IsTrue(hero.IsInvulnerable, "a lost life gives a moment of invulnerability");
             Assert.AreEqual(2, flow.CaptureRun().lives, "lives are saved with the run");
             Assert.Less(ui.lifeIcons[2].color.r, 0.5f, "spent life heart should turn grey");
             Assert.Greater(ui.lifeIcons[1].color.r, 0.9f, "remaining life heart should stay red");
-            Capture("30_life_lost");
+            yield return Hold(0.25f);
+            Capture("30_respawn_shield");
+            yield return new WaitForSeconds(RunRules.ReviveInvulnerability);
+            Assert.IsFalse(hero.shield.enabled, "the shield ends with the immunity");
+            Assert.IsFalse(hero.IsInvulnerable);
 
             yield return SpendAllLives(hero);
             Assert.AreEqual(0, hero.Lives);
@@ -2738,6 +2813,7 @@ namespace SlimeBreaker.Tests
             public bool IsInterstitialReady => interstitialReady;
             public bool InterstitialSkippable { get; set; }
             public int retries;
+            public string InterstitialStatus => "Memuat iklan...";
             public void RetryInterstitial() => retries++;
             public int interstitials;
             public void ShowInterstitial(System.Action closed) { interstitials++; closed?.Invoke(); }
@@ -2828,6 +2904,7 @@ namespace SlimeBreaker.Tests
                 Assert.IsTrue(ads.BlockedVisible, "the blocked screen should tell the player to turn off the ad blocker");
                 yield return new WaitForSecondsRealtime(0.4f);
                 Capture("ad_blocked");
+                Assert.AreEqual("Memuat iklan...", ads.blockedStatus.text, "the player sees that a retry is running");
                 Assert.IsFalse(ads.IsShowing, "a blocked interstitial must not fall back to the house ad");
                 ads.retryButton.onClick.Invoke();
                 Assert.AreEqual(1, fake.retries);

@@ -286,6 +286,7 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.38.0 (versionCode 51): slime dan boss diberi garis tepi seperti hero (shader `SlimeBreaker/Outline`). Lisensi Unity Personal harus aktif (`unity license status`), bukan hanya login.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 32/32; PlayMode 56/56; 0.39.0 (versionCode 56): potret, minimap, enam slime dengan serangan berbeda, efek baru, klip Mixamo, tanpa kesulitan dan attack range.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 32/32; PlayMode 60/60; 0.39.1 (versionCode 57): kontrol satu jempol, EXP dari seluruh arena, sinar rarity, hujan dan suara pintu baru.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 33/33; PlayMode 62/62; 0.40.0 (versionCode 58): skill unik tiap boss, animasi kehilangan nyawa, lampion malam, dash hanya di joystick, suara inventori, perbaikan iklan setelah ganti jaringan.
 
 ## Pasang di HP
 

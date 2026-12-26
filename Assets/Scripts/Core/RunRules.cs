@@ -34,7 +34,9 @@ namespace SlimeBreaker
         /// <summary>Seconds the "New Game / Continue" choice waits once every life is gone.</summary>
         public const float ContinueSeconds = 5f;
         /// <summary>Invulnerability after losing a life or continuing.</summary>
-        public const float ReviveInvulnerability = 2.5f;
+        public const float ReviveInvulnerability = 3f;
+        /// <summary>Time the hero lies on the ground after losing a life, before getting back up.</summary>
+        public const float DownSeconds = 1.8f;
 
         public static bool IsBossFloor(int floor)
         {

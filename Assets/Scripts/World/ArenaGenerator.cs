@@ -36,6 +36,7 @@ namespace SlimeBreaker
             public GameObject stormArch;
             public GameObject crystalSpire;
             public GameObject royalColumn;
+            public GameObject lantern;
         }
 
         public PropSet props = new PropSet();
@@ -124,6 +125,8 @@ namespace SlimeBreaker
             PlaceProps(theme, rng);
             if (placeObstacles)
                 PlaceObstacles(theme, rng);
+            if (theme.IsNight)
+                PlaceLanterns(theme);
             TintFoliage(theme);
             CombineScatter();
             SpawnWeather(theme);
@@ -698,7 +701,8 @@ namespace SlimeBreaker
             string n = name.ToLowerInvariant();
             return n.Contains("tree") || n.Contains("rock") || n.Contains("pillar") || n.Contains("boulder")
                 || n.Contains("boundary") || n.Contains("cactus") || n.Contains("icespike") || n.Contains("spire")
-                || n.Contains("obelisk") || n.Contains("arch") || n.Contains("column") || n.Contains("root");
+                || n.Contains("obelisk") || n.Contains("arch") || n.Contains("column") || n.Contains("root")
+                || n.Contains("lantern");
         }
 
         static Obstacle.Kind KindFromName(string name)
@@ -878,6 +882,34 @@ namespace SlimeBreaker
             root.gameObject.layer = layer;
             for (int i = 0; i < root.childCount; i++)
                 SetLayer(root.GetChild(i), layer);
+        }
+
+        /// <summary>Night lamps in two loose rings, so one is always in view. Own random stream: day layouts stay as they are.</summary>
+        void PlaceLanterns(ArenaTheme theme)
+        {
+            if (props.lantern == null)
+                return;
+            var rng = new System.Random(theme.seed + 77);
+            var lamps = new List<Vector3>();
+            foreach (var (count, radius) in new[] { (5, arenaRadius * 0.36f), (9, arenaRadius * 0.74f) })
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    for (int attempt = 0; attempt < 60; attempt++)
+                    {
+                        float angle = (i + 0.5f + ((float)rng.NextDouble() - 0.5f) * 0.9f) * Mathf.PI * 2f / count;
+                        float r = radius + ((float)rng.NextDouble() - 0.5f) * 5f;
+                        var spot = new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
+                        // A clearing first, so no tree hides the lamp; a dense forest gets it between the trees.
+                        if (!Fits(spot, attempt < 25 ? 0.8f : 0.2f))
+                            continue;
+                        Place(props.lantern, spot, (float)rng.NextDouble() * 360f, 1f, false);
+                        lamps.Add(spot);
+                        break;
+                    }
+                }
+            }
+            Root.gameObject.AddComponent<NightLamps>().spots = lamps;
         }
 
         /// <summary>Returns true when a disc at the position overlaps a generated obstacle; used by spawners.</summary>

@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.39.1";
+        const string AppVersion = "0.40.0";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -398,7 +398,10 @@ namespace SlimeBreaker.EditorTools
             env["RoyalColumn"] = StaticPrefab("Assets/Prefabs/Environment/ENV_Royal_Column.prefab", "Assets/Art/Environment/Biomes/ENV_Royal_Column.fbx", 2.1f, false);
             // The arena edge: a woven-bamboo steamer wall (the floor and props stay as they were).
             env["SteamerWall"] = StaticPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Wall.prefab", "Assets/Art/Environment/Dimsum/ENV_Dimsum_Wall.fbx", 3.5f, false);
+            env["Lantern"] = LanternPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Lantern.prefab");
             env["ArenaDoor"] = DoorPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Door.prefab");
+
+            WireBossSkills(boss, env);
 
             var obstacles = new[]
             {
@@ -880,6 +883,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             { "bambooband", new HdLook { color = new Color(0.74f, 0.54f, 0.28f), smoothness = 0.55f, metallic = 0f, vertexAO = 0.5f } },
             { "weave", new HdLook { texture = "TEX_Bamboo_Weave", vertexAO = 0.6f } },
             { "doorred", new HdLook { color = new Color(0.62f, 0.09f, 0.07f), smoothness = 0.62f, metallic = 0f, vertexAO = 0.5f } },
+            // Mild in sRGB terms, strong enough for bloom to put a halo round the lamp.
+            { "lanternpaper", new HdLook { color = new Color(1f, 0.6f, 0.26f), emission = new Color(1.7f, 0.62f, 0.13f), smoothness = 0.3f, metallic = 0f } },
             { "doorbrass", new HdLook { color = new Color(0.95f, 0.68f, 0.24f), smoothness = 0.75f, metallic = 0.85f } },
         };
 
@@ -1290,6 +1295,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             }
             OneShot("Hit", "Hit", 0.9f);
             var death = State("Death", "Death");
+            // The hero has to hit the ground well before she gets back up (RunRules.DownSeconds).
+            death.speed = combat ? 1.4f : 1f;
             Any(machine, death, "Death");
             if (combat)
             {
@@ -2050,7 +2057,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             fade.color = gradient;
             var renderer = root.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = material;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            // Lying flat: upright sheets this big cut the ground in hard lines, plain to see at night.
+            renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.sortingFudge = -10f;
             var rig = root.AddComponent<WeatherRig>();
@@ -2338,6 +2346,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 root.AddComponent<SkillController>();
                 root.AddComponent<HatFit>();
                 AddRarityAura(root.transform);
+                AddShield(root);
             }
             else
             {
@@ -2350,27 +2359,49 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             return SavePrefab(root, path);
         }
 
+        /// <summary>Pale light round the hero while she cannot be hurt after losing a life.</summary>
+        static void AddShield(GameObject hero)
+        {
+            var go = new GameObject("Shield", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(hero.transform, false);
+            go.transform.localScale = new Vector3(0.75f, 2.1f, 0.75f);
+            go.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/VFX/MESH_Fire_Wall.asset");
+            var renderer = go.GetComponent<Renderer>();
+            renderer.sharedMaterial = LightMaterial("Shield", new Color(0.6f, 0.95f, 1f));
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.enabled = false;
+            hero.GetComponent<PlayerHealth>().shield = renderer;
+        }
+
+        /// <summary>Material of the light curtain shader (SlimeBreaker/Aura).</summary>
+        static Material LightMaterial(string name, Color color)
+        {
+            string path = "Assets/Art/VFX/Materials/MAT_" + name + ".mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("SlimeBreaker/Aura"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetTexture("_NoiseMap", TextureNamed("TEX_Noise_Macro"));
+            material.SetColor("_BaseColor", color);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         /// <summary>Light of worn Legend / Ultra gear; <see cref="RarityAura"/> sets the colour and switches it on.</summary>
         static void AddRarityAura(Transform hero)
         {
             var go = new GameObject("RarityAura");
             go.transform.SetParent(hero, false);
             var aura = go.AddComponent<RarityAura>();
-            const string materialPath = "Assets/Art/VFX/Materials/MAT_Rarity_Rays.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-            if (material == null)
-            {
-                material = new Material(Shader.Find("SlimeBreaker/Aura"));
-                AssetDatabase.CreateAsset(material, materialPath);
-            }
-            material.SetTexture("_NoiseMap", TextureNamed("TEX_Noise_Macro"));
-            EditorUtility.SetDirty(material);
             var rays = new GameObject("Rays", typeof(MeshFilter), typeof(MeshRenderer));
             rays.transform.SetParent(go.transform, false);
             // The fire ring's cylinder: a unit circle with U round it and V from the ground up.
             rays.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/VFX/MESH_Fire_Wall.asset");
             aura.rays = rays.GetComponent<Renderer>();
-            aura.rays.sharedMaterial = material;
+            aura.rays.sharedMaterial = LightMaterial("Rarity_Rays", new Color(1f, 0.55f, 0.12f));
             var sigil = GameObject.CreatePrimitive(PrimitiveType.Quad);
             sigil.name = "Sigil";
             UnityEngine.Object.DestroyImmediate(sigil.GetComponent<Collider>());
@@ -2499,7 +2530,21 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var boss = root.AddComponent<BossController>();
             boss.ring = ring.transform;
             boss.arenaRadius = RunRules.ArenaRadius;
+            root.AddComponent<BossSkills>();
             return SavePrefab(root, path);
+        }
+
+        /// <summary>The skills throw arena props around, so this waits until the environment prefabs exist.</summary>
+        static void WireBossSkills(GameObject boss, Dictionary<string, GameObject> env)
+        {
+            var skills = boss.GetComponent<BossSkills>();
+            skills.boulderPrefab = env["Rock_A"];
+            skills.spikePrefab = env["IceSpike"];
+            skills.crystalPrefab = env["CrystalSpire"];
+            skills.wallMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/VFX/MESH_Fire_Wall.asset");
+            skills.lightMaterial = LightMaterial("Boss_Light", Color.white);
+            skills.fireMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/VFX/Materials/MAT_Fire_Wall.mat");
+            PrefabUtility.SavePrefabAsset(boss);
         }
 
         static GameObject StaticPrefab(string path, string modelPath, float expectedHeight, bool ground)
@@ -2542,6 +2587,30 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             box.center = new Vector3(0f, -0.5f, 0f);
             box.size = new Vector3(100f, 1f, 100f);
             return SavePrefab(root, path);
+        }
+
+        /// <summary>Lamp plus its pool of light on the ground: a real light for each would cost too much on a phone.</summary>
+        static GameObject LanternPrefab(string path)
+        {
+            StaticPrefab(path, "Assets/Art/Environment/Dimsum/ENV_Dimsum_Lantern.fbx", 2f, false);
+            var root = PrefabUtility.LoadPrefabContents(path);
+            var pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            pool.name = "Pool";
+            UnityEngine.Object.DestroyImmediate(pool.GetComponent<Collider>());
+            pool.transform.SetParent(root.transform, true);
+            pool.transform.position = new Vector3(0f, 0.04f, 0f);
+            pool.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            pool.transform.localScale = Vector3.one * (8f / root.transform.lossyScale.x);
+            var renderer = pool.GetComponent<Renderer>();
+            var material = SpriteMaterial("Glow", true);
+            material.SetColor("_BaseColor", new Color(1f, 0.55f, 0.2f, 0.55f));
+            EditorUtility.SetDirty(material);
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            PrefabUtility.UnloadPrefabContents(root);
+            return prefab;
         }
 
         static void FitHeight(GameObject visual, float expectedHeight)
@@ -2836,7 +2905,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 volcanoPillar = env["VolcanoPillar"],
                 stormArch = env["StormArch"],
                 crystalSpire = env["CrystalSpire"],
-                royalColumn = env["RoyalColumn"]
+                royalColumn = env["RoyalColumn"],
+                lantern = env["Lantern"]
             };
             generator.obstaclePrefabs = obstaclePrefabs;
             generator.groundRenderer = groundRenderer;
@@ -3023,6 +3093,23 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 Sfx("portal", "SFX_Portal", 0.6f, 0.2f, 0f),
                 Sfx("door", "SFX_DoorOpen", 0.6f, 0.3f, 0.03f),
                 Sfx("doorclose", "SFX_DoorClose", 0.55f, 0.3f, 0.03f),
+                Sfx("itemselect", "SFX_ItemSelect", 0.5f, 0.03f, 0.01f),
+                Sfx("equip", "SFX_Equip", 0.7f, 0.05f, 0.03f),
+                Sfx("sell", "SFX_Sell", 0.6f, 0.1f, 0.03f),
+                Sfx("discard", "SFX_Discard", 0.6f, 0.05f, 0.03f),
+                Sfx("lifelost", "SFX_LifeLost", 0.8f, 0.3f, 0f),
+                Sfx("revive", "SFX_Revive", 0.7f, 0.3f, 0f),
+                Sfx("rage", "SFX_Boss_Rage", 1f, 0.5f, 0.02f),
+                Sfx("boss_rock", "SFX_Boss_Rock", 0.85f, 0.15f),
+                Sfx("boss_flame", "SFX_Boss_Flame", 0.85f, 0.15f, 0.06f, 0.2f),
+                Sfx("boss_frost", "SFX_Boss_Frost", 0.8f, 0.15f, 0.02f),
+                Sfx("boss_volt", "SFX_Boss_Volt", 0.8f, 0.15f),
+                Sfx("boss_toxic", "SFX_Boss_Toxic", 0.85f, 0.15f),
+                Sfx("boss_shadow", "SFX_Boss_Shadow", 0.85f, 0.15f),
+                Sfx("boss_magma", "SFX_Boss_Magma", 0.85f, 0.15f),
+                Sfx("boss_storm", "SFX_Boss_Storm", 0.85f, 0.15f),
+                Sfx("boss_crystal", "SFX_Boss_Crystal", 0.8f, 0.15f, 0.02f),
+                Sfx("boss_royal", "SFX_Boss_Royal", 0.85f, 0.15f, 0.02f),
                 Sfx("rangedhit", "SFX_RangedHit", 0.6f, 0.1f, 0.06f),
                 Sfx("splash", "SFX_Splash", 0.45f, 0.08f, 0.08f, 0.3f),
                 Sfx("explode", "SFX_Explode", 0.7f, 0.1f, 0.06f, 0.3f),
@@ -3233,14 +3320,11 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var high = Button(dim.transform, "High", "High", font, Color.white, ghostSprite);
             Place(high.gameObject, dim.transform, new Vector2(0.795f, 0.652f), new Vector2(300f, 96f));
             Caption(dim.transform, "ControlLabel", "KONTROL & FPS", font, new Vector2(0.5f, 0.59f), new Vector2(900f, 34f));
-            // Joystick mode toggle: Fixed (default) / Free.
-            var joystickToggle = Button(dim.transform, "JoystickMode", "Joystick: Fixed", font, Color.white, ghostSprite);
-            Place(joystickToggle.gameObject, dim.transform, new Vector2(0.205f, 0.534f), new Vector2(300f, 96f));
             var cameraToggle = Button(dim.transform, "CameraMode", "Kamera: Normal", font, Color.white, ghostSprite);
-            Place(cameraToggle.gameObject, dim.transform, new Vector2(0.5f, 0.534f), new Vector2(300f, 96f));
+            Place(cameraToggle.gameObject, dim.transform, new Vector2(0.279f, 0.534f), new Vector2(460f, 96f));
             var fpsToggle = Button(dim.transform, "FpsMode", "FPS: 30", font, Color.white, ghostSprite);
-            Place(fpsToggle.gameObject, dim.transform, new Vector2(0.795f, 0.534f), new Vector2(300f, 96f));
-            foreach (var toggle in new[] { low, medium, high, joystickToggle, cameraToggle, fpsToggle })
+            Place(fpsToggle.gameObject, dim.transform, new Vector2(0.721f, 0.534f), new Vector2(460f, 96f));
+            foreach (var toggle in new[] { low, medium, high, cameraToggle, fpsToggle })
                 toggle.GetComponentInChildren<Text>().fontSize = 28;
             // Sound: BGM and game-sound volume sliders.
             Caption(dim.transform, "SoundLabel", "SUARA", font, new Vector2(0.5f, 0.47f), new Vector2(900f, 34f));
@@ -3258,8 +3342,6 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             panel.mediumButton = medium;
             panel.highButton = high;
             panel.closeButton = close;
-            panel.joystickButton = joystickToggle;
-            panel.joystickLabel = joystickToggle.GetComponentInChildren<Text>();
             panel.cameraButton = cameraToggle;
             panel.cameraLabel = cameraToggle.GetComponentInChildren<Text>();
             panel.fpsButton = fpsToggle;
@@ -3551,12 +3633,12 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             Place(breaker.gameObject, safe, new Vector2(0.5f, 1f), new Vector2(520f, 40f)).anchoredPosition = new Vector2(-50f, -424f);
             breaker.gameObject.SetActive(false);
 
-            // Upper half of the screen: drag sideways to orbit the camera. Bottom sibling so every HUD button stays on top.
+            // The whole screen: drag to orbit the camera. Bottom sibling so every HUD button stays on top.
             var dragZone = new GameObject("CameraDragZone", typeof(RectTransform), typeof(Image), typeof(CameraDragZone));
             dragZone.transform.SetParent(safe, false);
             dragZone.transform.SetAsFirstSibling();
             var dragRect = dragZone.GetComponent<RectTransform>();
-            dragRect.anchorMin = new Vector2(0f, 0.5f);
+            dragRect.anchorMin = Vector2.zero;
             dragRect.anchorMax = Vector2.one;
             dragRect.offsetMin = Vector2.zero;
             dragRect.offsetMax = Vector2.zero;
@@ -3564,21 +3646,16 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             ApplyImage(dragZone.GetComponent<Image>(), whiteSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0f));
             dragZone.GetComponent<Image>().raycastTarget = true;
 
-            // Lower half: one thumb does everything. Drag to walk, tap or flick to dash (see VirtualJoystick).
+            // The direction pad: drag to walk, swipe to dash. Its rect is the grab area, a little wider than the drawn base.
             var stick = new GameObject("Joystick", typeof(RectTransform), typeof(Image), typeof(VirtualJoystick));
             stick.transform.SetParent(safe, false);
-            var zoneRect = stick.GetComponent<RectTransform>();
-            zoneRect.anchorMin = Vector2.zero;
-            zoneRect.anchorMax = new Vector2(1f, 0.5f);
-            zoneRect.offsetMin = Vector2.zero;
-            zoneRect.offsetMax = Vector2.zero;
-            zoneRect.localScale = Vector3.one;
+            Place(stick, safe, new Vector2(0.5f, 0.16f), new Vector2(420f, 420f));
             ApplyImage(stick.GetComponent<Image>(), whiteSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0f));
             stick.GetComponent<Image>().raycastTarget = true;
             var stickBase = new GameObject("Base", typeof(RectTransform), typeof(Image));
             ApplyImage(stickBase.GetComponent<Image>(), joystickBaseSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0.92f));
             stickBase.GetComponent<Image>().raycastTarget = false;
-            var baseRect = Place(stickBase, stick.transform, new Vector2(0.5f, 0.32f), new Vector2(300f, 300f));
+            var baseRect = Place(stickBase, stick.transform, new Vector2(0.5f, 0.5f), new Vector2(300f, 300f));
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             handle.transform.SetParent(stickBase.transform, false);
             ApplyImage(handle.GetComponent<Image>(), joystickKnobSprite, Image.Type.Simple, Color.white);
@@ -3605,7 +3682,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var dashHint = Graphic(safe, "DashHint", cardSprite, Color.white);
             dashHint.raycastTarget = false;
             Place(dashHint.gameObject, safe, new Vector2(0.5f, 0.045f), new Vector2(620f, 66f));
-            var dashHintText = Text(dashHint.transform, "Text", "Geser = jalan   ·   Ketuk / usap cepat = DASH", 28, TextAnchor.MiddleCenter, font);
+            var dashHintText = Text(dashHint.transform, "Text", "Tahan & geser = jalan   ·   Usap cepat = DASH", 28, TextAnchor.MiddleCenter, font);
             dashHintText.fontStyle = FontStyle.Bold;
             dashHintText.raycastTarget = false;
             Stretch(dashHintText.rectTransform);
@@ -3964,6 +4041,10 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             blockedBody.color = Cream;
             blockedBody.raycastTarget = false;
             Place(blockedBody.gameObject, blocked.transform, new Vector2(0.5f, 0.535f), new Vector2(880f, 240f));
+            var blockedStatus = Text(blocked.transform, "Status", "", 26, TextAnchor.MiddleCenter, font);
+            blockedStatus.raycastTarget = false;
+            Place(blockedStatus.gameObject, blocked.transform, new Vector2(0.5f, 0.462f), new Vector2(880f, 40f));
+            ads.blockedStatus = blockedStatus;
             var retry = Button(blocked.transform, "Retry", "Coba Lagi", font, Color.white, greenSprite);
             Place(retry.gameObject, blocked.transform, new Vector2(0.5f, 0.4f), new Vector2(440f, 126f));
             ButtonIcon(retry, Icon("ICON_Retry"), 60f);
@@ -4042,7 +4123,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 57;
+            PlayerSettings.Android.bundleVersionCode = 58;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;

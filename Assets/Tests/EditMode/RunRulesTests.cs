@@ -7,6 +7,22 @@ namespace SlimeBreaker.Tests
     public class RunRulesTests
     {
         [Test]
+        public void HangingAdRequestDoesNotBlockLaterTries()
+        {
+            var gate = new AdRequestGate();
+            int swallowed = gate.Begin(0f);
+            Assert.IsTrue(gate.Busy(1f), "one request at a time");
+            Assert.IsFalse(gate.Busy(AdRequestGate.TimeoutSeconds + 0.1f), "a request without an answer expires");
+            gate.Abandon();
+            Assert.IsFalse(gate.Busy(1f), "a new network or a tap on retry does not wait for the timeout");
+            int retry = gate.Begin(2f);
+            Assert.IsFalse(gate.End(swallowed), "the late answer of the old request is ignored");
+            Assert.IsTrue(gate.Busy(3f));
+            Assert.IsTrue(gate.End(retry));
+            Assert.IsFalse(gate.Busy(3f));
+        }
+
+        [Test]
         public void HeroCapIs999AndRunHas100Floors()
         {
             Assert.AreEqual(999, RunRules.MaxHeroLevel);
@@ -34,7 +50,6 @@ namespace SlimeBreaker.Tests
         {
             Assert.AreEqual(BossKind.Rock, BossCatalog.KindAtFloor(10));
             Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
-            Assert.AreEqual(1, BossCatalog.EnrageSkillCount(10));
         }
 
         [Test]
@@ -42,7 +57,6 @@ namespace SlimeBreaker.Tests
         {
             Assert.AreEqual(BossKind.Flame, BossCatalog.KindAtFloor(20));
             Assert.AreEqual(15000, BossCatalog.HealthForFloor(20));
-            Assert.AreEqual(2, BossCatalog.EnrageSkillCount(20));
         }
 
         [Test]
@@ -50,7 +64,6 @@ namespace SlimeBreaker.Tests
         {
             Assert.AreEqual(BossKind.Royal, BossCatalog.KindAtFloor(100));
             Assert.AreEqual(75000, BossCatalog.HealthForFloor(100));
-            Assert.AreEqual(10, BossCatalog.EnrageSkillCount(100));
             Assert.IsTrue(BossCatalog.IsFinal(BossKind.Royal));
         }
 

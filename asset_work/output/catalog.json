@@ -454,5 +454,13 @@
     "triangles": 11548,
     "vertices": 5804,
     "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "ENV_Dimsum_Lantern",
+    "file": "Environment/Dimsum/ENV_Dimsum_Lantern.fbx",
+    "kind": "static",
+    "triangles": 2424,
+    "vertices": 1224,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
   }
 ]

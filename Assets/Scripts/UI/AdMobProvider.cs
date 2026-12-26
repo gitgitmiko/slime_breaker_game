@@ -28,8 +28,13 @@ namespace SlimeBreaker
 
         RewardedAd rewarded;
         InterstitialAd interstitial;
-        bool loading;
-        bool loadingInterstitial;
+        readonly AdRequestGate rewardedGate = new AdRequestGate();
+        readonly AdRequestGate interstitialGate = new AdRequestGate();
+        readonly AdRequestGate consentGate = new AdRequestGate();
+        bool consentFormOpen;
+        float consentRetryAt;
+        NetworkReachability network;
+        int interstitialError;
         bool initialized;
         bool consentRefused;
         bool interstitialNoFill;
@@ -49,21 +54,47 @@ namespace SlimeBreaker
         void Start()
         {
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
+            network = Application.internetReachability;
+            RequestConsent();
+            // Consent from an earlier session lets ads load while the update is still running.
+            if (ConsentInformation.CanRequestAds())
+                Initialize();
+        }
+
+        void RequestConsent()
+        {
+            int ticket = consentGate.Begin(Time.realtimeSinceStartup);
             ConsentInformation.Update(new ConsentRequestParameters(), updateError =>
             {
+                if (!consentGate.End(ticket) || initialized)
+                    return;
                 if (updateError != null)
+                {
+                    // Offline or blocked is not a refusal: Refresh asks again.
                     Debug.LogWarning("AdMob consent update: " + updateError.Message);
+                    ConsentFailed();
+                    return;
+                }
+                consentFormOpen = true;
                 ConsentForm.LoadAndShowConsentFormIfRequired(formError =>
                 {
-                    if (formError != null)
-                        Debug.LogWarning("AdMob consent form: " + formError.Message);
+                    consentFormOpen = false;
                     if (ConsentInformation.CanRequestAds())
                         Initialize();
+                    else if (formError != null)
+                    {
+                        Debug.LogWarning("AdMob consent form: " + formError.Message);
+                        ConsentFailed();
+                    }
                     else
                         consentRefused = true;
                 });
             });
-            // Consent from an earlier session lets ads load while the update is still running.
+        }
+
+        void ConsentFailed()
+        {
+            consentRetryAt = Time.realtimeSinceStartup + RetrySeconds;
             if (ConsentInformation.CanRequestAds())
                 Initialize();
         }
@@ -73,27 +104,45 @@ namespace SlimeBreaker
             if (initialized)
                 return;
             initialized = true;
-            MobileAds.Initialize(_ =>
+            // Not waiting for the answer: it may never come behind an ad blocker, and a load starts the SDK by itself.
+            MobileAds.Initialize(_ => { });
+            Load();
+            LoadInterstitial();
+        }
+
+        /// <summary>Runs on every poll: a new network (Wi-Fi with a blocker to cellular) drops hanging requests and tries again at once.</summary>
+        void Refresh()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (Application.internetReachability != network)
             {
-                Load();
-                LoadInterstitial();
-            });
+                network = Application.internetReachability;
+                rewardedGate.Abandon();
+                interstitialGate.Abandon();
+                consentGate.Abandon();
+                retryAt = interstitialRetryAt = consentRetryAt = 0f;
+            }
+            if (!initialized && !consentRefused && !consentFormOpen && !consentGate.Busy(now) && now >= consentRetryAt)
+                RequestConsent();
         }
 
         void Load()
         {
-            if (loading || (rewarded != null && rewarded.CanShowAd()))
+            if (rewardedGate.Busy(Time.realtimeSinceStartup) || (rewarded != null && rewarded.CanShowAd()))
                 return;
-            loading = true;
+            int ticket = rewardedGate.Begin(Time.realtimeSinceStartup);
             RewardedAd.Load(RewardedUnitId, new AdRequest(), (ad, error) =>
             {
-                loading = false;
+                bool current = rewardedGate.End(ticket);
                 if (error != null || ad == null)
                 {
+                    if (!current)
+                        return;
                     Debug.LogWarning("AdMob rewarded load failed: " + (error != null ? error.GetMessage() : "no ad"));
                     retryAt = Time.realtimeSinceStartup + RetrySeconds;
                     return;
                 }
+                rewarded?.Destroy();
                 rewarded = ad;
             });
         }
@@ -104,7 +153,8 @@ namespace SlimeBreaker
             {
                 if (rewarded != null && rewarded.CanShowAd())
                     return true;
-                if (initialized && !loading && Time.realtimeSinceStartup >= retryAt)
+                Refresh();
+                if (initialized && Time.realtimeSinceStartup >= retryAt)
                     Load();
                 return false;
             }
@@ -112,22 +162,26 @@ namespace SlimeBreaker
 
         void LoadInterstitial()
         {
-            if (string.IsNullOrEmpty(InterstitialUnitId) || loadingInterstitial || (interstitial != null && interstitial.CanShowAd()))
+            if (string.IsNullOrEmpty(InterstitialUnitId) || interstitialGate.Busy(Time.realtimeSinceStartup) || (interstitial != null && interstitial.CanShowAd()))
                 return;
-            loadingInterstitial = true;
+            int ticket = interstitialGate.Begin(Time.realtimeSinceStartup);
             InterstitialAd.Load(InterstitialUnitId, new AdRequest(), (ad, error) =>
             {
-                loadingInterstitial = false;
+                bool current = interstitialGate.End(ticket);
                 if (error != null || ad == null)
                 {
+                    if (!current)
+                        return;
                     int code = error != null ? error.GetCode() : -1;
                     Debug.LogWarning("AdMob interstitial load failed (" + code + "): " + (error != null ? error.GetMessage() : "no ad"));
+                    interstitialError = code;
                     // 3 = no fill, 9 = mediation no fill. Anything else (network, internal) is what an ad blocker or no connection looks like.
                     interstitialNoFill = code == 3 || code == 9;
                     interstitialRetryAt = Time.realtimeSinceStartup + (interstitialNoFill ? NoFillRetrySeconds : RetrySeconds);
                     return;
                 }
                 interstitialNoFill = false;
+                interstitial?.Destroy();
                 interstitial = ad;
             });
         }
@@ -138,6 +192,7 @@ namespace SlimeBreaker
             {
                 if (interstitial != null && interstitial.CanShowAd())
                     return true;
+                Refresh();
                 if (initialized && Time.realtimeSinceStartup >= interstitialRetryAt)
                     LoadInterstitial();
                 return false;
@@ -148,9 +203,25 @@ namespace SlimeBreaker
 
         public void RetryInterstitial()
         {
-            interstitialRetryAt = 0f;
+            interstitialRetryAt = consentRetryAt = 0f;
+            interstitialGate.Abandon();
+            consentGate.Abandon();
+            Refresh();
             if (initialized)
                 LoadInterstitial();
+        }
+
+        public string InterstitialStatus
+        {
+            get
+            {
+                if (network == NetworkReachability.NotReachable)
+                    return "Tidak ada koneksi internet.";
+                float now = Time.realtimeSinceStartup;
+                if (interstitialGate.Busy(now) || consentGate.Busy(now) || interstitialError == 0 && !initialized)
+                    return "Memuat iklan...";
+                return "Iklan belum bisa dimuat (kode " + interstitialError + "). Mencoba lagi otomatis.";
+            }
         }
 
         public void ShowInterstitial(Action closed)

@@ -62,6 +62,26 @@ SFX = {
     # The arena doors: a latch, then heavy wood swinging open; the close is one round thud.
     "SFX_DoorOpen": (1.45, 2800, 0.006, [("cc0/wooded_box_open", -5, 0, 0.5), ("cc0/door_open_2", -4, 0.06, 0.9)]),
     "SFX_DoorClose": (0.80, 2200, 0.004, [("cc0/door_close_4", -4, 0, 0.9), ("cc0/slam_03", -5, 0.03, 0.4)]),
+    # Inventory: a wooden tick for picking (pitched up by rarity), cloth and a buckle for wearing, coins, leather dropped.
+    "SFX_ItemSelect": (0.30, 3000, 0.003, [(KALIMBA, 7, 0, 0.7), (POP, 4, 0, 0.4)]),
+    "SFX_Equip": (0.55, 3000, 0.006, [("cc0/OGG_cloth1", 0, 0, 0.8), ("cc0/OGG_dropLeather", 2, 0.10, 0.6), ("cc0/metal_03", -5, 0.16, 0.12)]),
+    "SFX_Sell": (0.60, 3600, 0.004, [("cc0/item_coins_02", -2, 0, 0.8), (KALIMBA, 12, 0.05, 0.3)]),
+    "SFX_Discard": (0.45, 1800, 0.006, [("cc0/OGG_dropLeather", -4, 0, 0.9), (SWISH, -4, 0, 0.4)]),
+    # Losing a life falls, getting back up rises.
+    "SFX_LifeLost": (1.40, 2200, 0.004, [("earshot/punch_body", -4, 0, 0.7), (KALIMBA, 7, 0.10, 0.6), (KALIMBA, 3, 0.32, 0.6), (KALIMBA, -2, 0.56, 0.7)]),
+    "SFX_Revive": (1.50, 3000, 0.020, [("cc0/magical_1_0", 2, 0, 1.0), (KALIMBA, 0, 0, 0.5), (KALIMBA, 4, 0.12, 0.5), (KALIMBA, 7, 0.24, 0.5), (KALIMBA, 12, 0.36, 0.6)]),
+    # One voice per boss, and the roar when it rages.
+    "SFX_Boss_Rock": (1.10, 1800, 0.006, [("cc0/stones_02", -6, 0, 0.9), ("cc0/slam_03", -6, 0, 0.5), ("cc0/creature_roar_01", -2, 0.05, 0.25)]),
+    "SFX_Boss_Flame": (1.30, 2600, 0.020, [("cc0/spell_fire_07", -4, 0, 3.0), ("cc0/creature_roar_03", 0, 0, 0.25), ("earshot/explosion_near", -2, 0.12, 0.3)]),
+    "SFX_Boss_Frost": (1.20, 3200, 0.010, [("cc0/glass_02", -9, 0, 0.4), ("earshot/ice_cubes", -9, 0.05, 0.5), (KALIMBA, 12, 0, 0.5), (KALIMBA, 15, 0.12, 0.4), (KALIMBA, 22, 0.24, 0.3)]),
+    "SFX_Boss_Volt": (1.40, 3200, 0.006, [("earshot/thunder_crack", 4, 0, 0.9), ("cc0/magical_2", 5, 0, 1.2)]),
+    "SFX_Boss_Toxic": (1.30, 2400, 0.010, [("cc0/loop_bubbles_1", -4, 0, 1.6), ("cc0/slime_09", -7, 0, 0.7), ("cc0/bubble_01", -5, 0.25, 0.6)]),
+    "SFX_Boss_Shadow": (1.40, 1700, 0.030, [("cc0/magical_3", -9, 0, 0.9), ("cc0/creature_monster_03", -4, 0.05, 1.4)]),
+    "SFX_Boss_Magma": (1.40, 2000, 0.006, [("earshot/explosion_near", -6, 0, 0.8), ("cc0/spell_fire_07", -8, 0.10, 2.4), ("cc0/creature_roar_01", -4, 0.05, 0.3)]),
+    "SFX_Boss_Storm": (1.80, 2600, 0.060, [("earshot/wind_mountain", 5, 0, 1.4), ("cc0/sfx100v2_thunder_01", 2, 0.05, 0.6), ("earshot/swipe_hand", -7, 0, 0.6)]),
+    "SFX_Boss_Crystal": (1.30, 3600, 0.006, [("cc0/glass_04", -10, 0, 0.3), (KALIMBA, 12, 0, 0.5), (KALIMBA, 16, 0.09, 0.5), (KALIMBA, 19, 0.18, 0.5), (KALIMBA, 24, 0.27, 0.5)]),
+    "SFX_Boss_Royal": (1.70, 2800, 0.006, [("cc0/gong_02", -2, 0, 0.9), ("cc0/magical_1_0", 0, 0.05, 0.7), (KALIMBA, 7, 0.10, 0.4), (KALIMBA, 12, 0.22, 0.4)]),
+    "SFX_Boss_Rage": (2.00, 1800, 0.010, [("cc0/creature_roar_03", -5, 0, 0.7), ("cc0/creature_roar_02", -7, 0.15, 0.8), ("cc0/gong_02", -8, 0, 0.6), ("earshot/explosion_near", -6, 0.10, 0.4)]),
     "SFX_UI": (0.16, 3000, 0.003, [("earshot/fit_pop_lip_pop", 0, 0, 0.8)]),
 }
 

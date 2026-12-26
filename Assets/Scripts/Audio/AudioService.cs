@@ -260,7 +260,7 @@ namespace SlimeBreaker
             Play(id, 1f);
         }
 
-        public void Play(string id, float volumeScale)
+        public void Play(string id, float volumeScale, float pitch = 1f)
         {
             if (lookup == null || id == null)
                 return;
@@ -278,7 +278,7 @@ namespace SlimeBreaker
 
             var source = pool[nextVoice];
             nextVoice = (nextVoice + 1) % pool.Length;
-            source.pitch = 1f + Random.Range(-entry.pitchJitter, entry.pitchJitter);
+            source.pitch = pitch + Random.Range(-entry.pitchJitter, entry.pitchJitter);
             int take = entry.variations != null ? Random.Range(0, entry.variations.Length + 1) : 0;
             source.PlayOneShot(take == 0 ? entry.clip : entry.variations[take - 1], Mathf.Clamp01(entry.volume * volumeScale * SfxLevel));
         }

@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 namespace SlimeBreaker
 {
-    /// <summary>Invisible touch zone over the right half of the screen: dragging sideways orbits the camera around the hero.</summary>
+    /// <summary>Invisible touch zone behind the whole HUD: dragging anywhere but on the joystick or a button orbits the camera around the hero.</summary>
     public class CameraDragZone : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         public FollowCamera cameraRig;

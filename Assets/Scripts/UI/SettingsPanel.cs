@@ -12,8 +12,6 @@ namespace SlimeBreaker
         public Button mediumButton;
         public Button highButton;
         public Button closeButton;
-        public Button joystickButton;
-        public Text joystickLabel;
         public Button cameraButton;
         public Text cameraLabel;
         public Button fpsButton;
@@ -38,8 +36,6 @@ namespace SlimeBreaker
                 highButton.onClick.AddListener(() => Choose(GraphicsService.High));
             if (closeButton != null)
                 closeButton.onClick.AddListener(Hide);
-            if (joystickButton != null)
-                joystickButton.onClick.AddListener(ToggleJoystick);
             if (cameraButton != null)
                 cameraButton.onClick.AddListener(ToggleCamera);
             if (fpsButton != null)
@@ -89,13 +85,6 @@ namespace SlimeBreaker
             Refresh();
         }
 
-        public void ToggleJoystick()
-        {
-            AudioService.Instance?.Play("ui");
-            ControlSettings.FreeJoystick = !ControlSettings.FreeJoystick;
-            Refresh();
-        }
-
         public void ToggleCamera()
         {
             AudioService.Instance?.Play("ui");
@@ -121,10 +110,6 @@ namespace SlimeBreaker
             if (cameraLabel != null)
                 cameraLabel.text = "Kamera: " + (inverted ? "Inverted" : "Normal");
             Mark(cameraButton, inverted);
-            bool free = ControlSettings.FreeJoystick;
-            if (joystickLabel != null)
-                joystickLabel.text = "Joystick: " + (free ? "Free" : "Fixed");
-            Mark(joystickButton, free);
             int current = GraphicsService.Instance != null ? GraphicsService.Instance.Level : GraphicsService.High;
             if (title != null)
                 title.text = "Grafis: " + GraphicsService.Label(current);

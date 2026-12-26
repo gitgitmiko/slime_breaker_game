@@ -80,6 +80,22 @@ namespace SlimeBreaker
             }
         }
 
+        /// <summary>Recolours the glow, trail and tail for bosses that share one bolt prefab.</summary>
+        public void Tint(Color color)
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", color);
+            block.SetColor("_EmissionColor", color * 1.2f);
+            foreach (var renderer in GetComponentsInChildren<MeshRenderer>())
+                renderer.SetPropertyBlock(block);
+            var trail = GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.startColor = Color.Lerp(color, Color.white, 0.4f);
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
+            }
+        }
+
         void Burst(Vector3 point)
         {
             VfxPlayer.Instance?.Play(hitVfx, point);

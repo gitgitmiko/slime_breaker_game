@@ -21,7 +21,10 @@ namespace SlimeBreaker
             bool IsInterstitialReady { get; }
             /// <summary>True when the interstitial is missing for a reason that is not the player's (AdMob no fill, consent refused).</summary>
             bool InterstitialSkippable { get; }
+            /// <summary>Asks again at once, giving up on a request that is still hanging.</summary>
             void RetryInterstitial();
+            /// <summary>What the blocked screen tells the player: loading, or why the last try failed.</summary>
+            string InterstitialStatus { get; }
             void ShowInterstitial(Action closed);
         }
 
@@ -37,6 +40,7 @@ namespace SlimeBreaker
         public float adSeconds = 5f;
         public CanvasGroup blockedGroup;
         public Button retryButton;
+        public Text blockedStatus;
         /// <summary>Waiting this long (unscaled) for an interstitial brings up the blocked screen; a quick load shows nothing.</summary>
         public float blockedDelay = 1f;
 
@@ -154,6 +158,8 @@ namespace SlimeBreaker
             waitedFor += Time.unscaledDeltaTime;
             if (waitedFor >= blockedDelay && !BlockedVisible)
                 SetBlockedVisible(true);
+            if (blockedStatus != null)
+                blockedStatus.text = provider.InterstitialStatus;
         }
 
         void Update()

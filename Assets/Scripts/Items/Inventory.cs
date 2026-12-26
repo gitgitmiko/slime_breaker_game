@@ -156,7 +156,7 @@ namespace SlimeBreaker
             save.gold += gold;
             SaveService.Save(save);
             Recompute();
-            AudioService.Instance?.Play("ui");
+            AudioService.Instance?.Play("sell");
             GameFlowController.Instance?.PersistRun();
             return gold;
         }

@@ -31,11 +31,6 @@ namespace SlimeBreaker
             return tier * RunRules.BossHealthPerTier;
         }
 
-        public static int EnrageSkillCount(int floor)
-        {
-            return Mathf.Clamp(RunRules.BossTier(floor), 1, 10);
-        }
-
         public static int ContactDamageForFloor(int floor)
         {
             return RunRules.BossContactDamage(floor);

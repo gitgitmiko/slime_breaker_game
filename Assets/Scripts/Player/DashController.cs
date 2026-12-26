@@ -45,12 +45,12 @@ namespace SlimeBreaker
                 motor.joystick.Flicked -= Flick;
         }
 
-        /// <summary>Tap (zero): dash the way the hero walks or faces. Flick: dash that way on the screen.</summary>
+        /// <summary>Swipe on the joystick: dash that way on the screen.</summary>
         void Flick(Vector2 screen)
         {
             if (!CanDash)
                 return;
-            wanted = screen.sqrMagnitude > 0.01f ? motor.OnGround(screen).normalized : Vector3.zero;
+            wanted = motor.OnGround(screen).normalized;
             TryQueue();
         }
 

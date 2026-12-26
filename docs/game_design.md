@@ -26,7 +26,7 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 ## Kontrol
 
-- Separuh bawah: joystick satu jempol; ketuk atau usap cepat = dash (lihat "Kontrol satu jempol").
+- Joystick di bawah tengah: tahan dan geser = jalan, usap cepat = dash ke arah usapan. Di luar joystick, geser = putar kamera.
 - Di editor, dash = spasi.
 - Dash punya cooldown dan jendela kebal singkat. Dash baru diabaikan selama cooldown — tekan beruntun tidak mengantri dash berikutnya. Terkena damage juga memberi kebal 0,35 s.
 - Jeda: tombol II atau Escape. Dari jeda atau menu, ⚙ / Pengaturan memilih grafis Low / Medium / High (default High: bayangan 4096, soft, 2 cascade).
@@ -45,11 +45,11 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 Saat lantai mencapai kelipatan 10, arena masuk mode boss: minion lenyap, spawner berhenti, banner **BOSS LANTAI N** muncul, kamera zoom ke bos selama ~2,5 detik, lalu pertarungan dimulai. Boss memanggil **10 slime kecil setiap 20 detik** (maks ~14 hidup) supaya hero tetap bisa naik level dan mengambil power-up tiap 20 level. Setelah boss kalah, pintu muncul; masuk pintu baru ke lantai berikutnya.
 
-HP boss = lantai × 1000 (lantai 10 = 10.000, lantai 20 = 20.000, … lantai 100 = 100.000). Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan memakai N skill elemental (N = lantai / 10). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, petir merah menyambar di sekitar boss, ledakan di target, dan guncangan kamera. Warna jatuhan/hujan skill condong ke merah.
+HP boss = 7.500 per tingkat (lantai 10 = 7.500, lantai 20 = 15.000, … lantai 100 = 75.000). Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan bergantian memakai skill khas dan pamungkasnya (lihat tabel boss). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, ledakan di target, dan guncangan kamera.
 
 **HP boss** tampil di atas layar di bawah bar lantai selama boss hidup: pil **BOSS** (berubah **ENRAGE** berdenyut saat enrage), nama boss, bar merah (oranye saat enrage) dengan jejak damage kuning redup yang menyusul, dan angka `7.250 / 10.000` (pemisah ribuan titik). Bar lantai di stage boss hanya berlabel BOSS.
 
-**Boss kebal power-up.** Hanya serangan dasar (bolt) yang melukai boss. Skill power-up (Cincin Es, Petir Berantai, Nova Api, Misil Arkana) tidak membidik boss dan sentuhan ke boss memunculkan **IMMUNE** abu-abu; skill tetap melukai minion. Setiap gelombang minion punya peluang **35%** berisi satu **slime emas pembawa** (berkilau emas). Bunuh slime itu untuk menjatuhkan kristal emas **Boss Breaker** (ditunjuk panah power-up). Mengambilnya membuat semua power-up yang dimiliki bisa melukai boss selama **60 detik**. Selama aktif hero memakai aura emas-merah (cincin cahaya di kaki, api naik, percikan, bara tiap 0,45 s) dan HUD menampilkan hitung mundur **BOSS BREAKER Ns**. Hanya satu Boss Breaker beredar sekaligus (pembawa/kristal/efek aktif), dan pembawa hanya muncul jika hero sudah punya minimal satu skill. Skill memakai telegraf sesuai elemen: batu/es/racun/magma jatuh dari langit dengan **bayangan lunak** yang membesar dan menggelap saat batu mendekat tanah, api menembak bolt api, petir menyambar. Model boss memakai palet per-bagian: tubuh sesuai elemen, **jubah merah**, **mahkota emas**, permata mengikuti elemen.
+**Boss kebal power-up.** Hanya serangan dasar (bolt) yang melukai boss. Skill power-up (Cincin Es, Petir Berantai, Nova Api, Misil Arkana) tidak membidik boss dan sentuhan ke boss memunculkan **IMMUNE** abu-abu; skill tetap melukai minion. Setiap gelombang minion punya peluang **35%** berisi satu **slime emas pembawa** (berkilau emas). Bunuh slime itu untuk menjatuhkan kristal emas **Boss Breaker** (ditunjuk panah power-up). Mengambilnya membuat semua power-up yang dimiliki bisa melukai boss selama **60 detik**. Selama aktif hero memakai aura emas-merah (cincin cahaya di kaki, api naik, percikan, bara tiap 0,45 s) dan HUD menampilkan hitung mundur **BOSS BREAKER Ns**. Hanya satu Boss Breaker beredar sekaligus (pembawa/kristal/efek aktif), dan pembawa hanya muncul jika hero sudah punya minimal satu skill.
 
 ## Map dan cuaca
 
@@ -68,18 +68,20 @@ Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lan
 | 81–90 | Gua Kristal | spire kristal |
 | 91–100 | Taman Kerajaan | kolom marmer emas |
 
-| Lantai | Nama | HP | Skill enrage | Keunikan |
+| Lantai | Nama | HP | Skill khas | Pamungkas (setelah rage) |
 |---|---|---|---|---|
-| 10 | Rock Dumpling | 10.000 | 1 | Kulit batu, lempar batu ke atas lalu jatuh ke bayangan di tanah, slam lebih lebar |
-| 20 | Flame Dumpling | 20.000 | 2 | Tembakan api (`HostileProjectile`) + genangan bakar |
-| 30 | Frost Dumpling | 30.000 | 3 | Hujan es + aura dingin yang memperlambat hero |
-| 40 | Volt Dumpling | 40.000 | 4 | Sambaran petir + jatuhan kilat |
-| 50 | Toxic Dumpling | 50.000 | 5 | Hujan racun dan genangan |
-| 60 | Shadow Dumpling | 60.000 | 6 | Blink, hujan bayangan, selubung gelap |
-| 70 | Magma Dumpling | 70.000 | 7 | Hujan magma + jejak lava saat charge |
-| 80 | Storm Dumpling | 80.000 | 8 | Dorongan angin + jatuhan petir |
-| 90 | Crystal Dumpling | 90.000 | 9 | Cincin duri + perisai yang menahan bolt |
-| 100 | Royal Dumpling | 100.000 | 10 | Campuran tembakan api, hujan, dan zap. Kalahkan untuk **Tamat!** |
+| 10 | Rock Dumpling | 7.500 | Guling Batu: tiga batu menggelinding | Gempa Bumi: tiga gelombang tanah |
+| 20 | Flame Dumpling | 15.000 | Napas Naga: semburan api menyapu | Cincin Neraka: gelombang api dan bola api |
+| 30 | Frost Dumpling | 22.500 | Paku Es: tiga barisan paku es | Badai Beku: hujan es + hero melambat |
+| 40 | Volt Dumpling | 30.000 | Petir Pemburu: enam sambaran mengejar hero | Pagar Listrik: enam garis petir, dua kali |
+| 50 | Toxic Dumpling | 37.500 | Lumpur Racun: gumpalan racun + genangan | Gelembung Racun: spiral gelembung |
+| 60 | Shadow Dumpling | 45.000 | Sergapan Bayangan: tenggelam, menyerang tiga kali dari tanah | Tebasan Gelap: lima tebasan silang |
+| 70 | Magma Dumpling | 52.500 | Geyser Magma: semburan di bawah hero + lava | Lautan Lava: tiga cincin ledakan |
+| 80 | Storm Dumpling | 60.000 | Tornado: dua tornado pemburu | Mata Badai: menarik hero, lalu meledak |
+| 90 | Crystal Dumpling | 67.500 | Prisma: delapan kristal ditembakkan bergantian | Hujan Prisma: empat cincin peluru |
+| 100 | Royal Dumpling | 75.000 | Titah Raja: spiral bintang pelangi | Pesta Kerajaan: dua jurus pamungkas boss lain |
+
+Skill ada di `BossSkills`: tiap boss punya suara sendiri (`boss_rock` … `boss_royal`), gerak badan sendiri, dan tanda di tanah sebelum melukai. Saat rage boss mengaum (`rage`), membesar 15%, berdiri dalam pilar cahaya merah, dan bergantian memakai pamungkas. Crystal tetap punya perisai, Frost aura dingin, Magma jejak lava. Mengalahkan Royal = **Tamat!**
 
 Pengaturan memuat dua slider volume (disimpan di save meta, `musicLevel`/`sfxLevel`): **Musik (BGM)** mengatur musik, **Suara game** mengatur efek suara dan ambience (hujan, angin, bed biome). Peluru musuh (slime ranged dan boss) tidak punya suara saat mengenai hero; yang terdengar hanya bunyi hit milik hero (`playerhit`).
 
@@ -91,9 +93,15 @@ Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak
 
 ## Kontrol satu jempol, EXP, dan sinar item (0.39.1)
 
-- Separuh bawah layar adalah satu bidang kontrol (`VirtualJoystick`): tahan dan geser = jalan; ketuk singkat (< 0,2 detik) = dash ke arah hadap; usap cepat = dash ke arah usapan; jari kedua saat berjalan = dash. Tombol dash dihapus, cooldown-nya menjadi cincin di sekeliling joystick. Bawaan mengambang di bawah jempol; Pengaturan bisa menguncinya. Geser di separuh atas memutar kamera.
+- Dash hanya ada di joystick (`VirtualJoystick`): usap cepat (< 0,25 detik) = dash ke arah usapan; cooldown-nya cincin di sekeliling joystick. Joystick selalu diam di tempat; seluruh layar di luarnya memutar kamera (`CameraDragZone`). Sejak 0.40.0 mode mengambang, ketuk = dash, dan dash jari kedua dihapus.
 - Butir EXP terbang ke hero dari mana pun di arena (`XPOrb`).
 - Perlengkapan Legend (ungu) atau Ultra (oranye) yang dipakai membuat hero bersinar sesuai rarity tertinggi (`RarityAura`); makin banyak, makin tinggi sinarnya.
+
+## Kehilangan nyawa dan lampu malam (0.40.0)
+
+- HP habis: hero menghadap kamera, jatuh terduduk 1,8 detik (`RunRules.DownSeconds`, musuh berhenti), lalu bangkit dengan HP penuh dan kebal 3 detik; selama kebal ia berkedip di dalam pilar cahaya biru.
+- Lantai malam mendapat sampai 14 lampion (`ArenaGenerator.PlaceLanterns`). Cahaya di tanah adalah sprite; satu lampu asli berpindah ke lampion terdekat (`NightLamps`).
+- Iklan yang diblokir: permintaan yang menggantung dianggap gagal setelah 8 detik (`AdRequestGate`), dan ganti jaringan atau tombol Coba Lagi langsung meminta iklan baru.
 
 ## Slime dan cara menyerangnya
 
@@ -173,4 +181,4 @@ Latar menu utama memakai generator arena yang sama dengan game: biome, cuaca, da
 
 ## Kamera
 
-Geser jari di separuh atas layar (di luar tombol) memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.
+Geser jari di mana pun di luar joystick dan tombol memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.

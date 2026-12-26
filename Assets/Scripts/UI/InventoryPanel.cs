@@ -162,13 +162,24 @@ namespace SlimeBreaker
         {
             var item = Inventory.Instance != null ? Inventory.Instance.Equipped((ItemSlot)slot) : null;
             selectedId = item != null ? item.id : -1;
+            PlaySelect(item);
             Refresh();
+        }
+
+        /// <summary>A soft tick that rises with the rarity; empty slots only click.</summary>
+        static void PlaySelect(ItemData item)
+        {
+            if (item == null)
+                AudioService.Instance?.Play("ui");
+            else
+                AudioService.Instance?.Play("itemselect", 1f, 1f + 0.12f * item.rarity);
         }
 
         public void SelectCell(int cell)
         {
             var item = cell < ordered.Count ? ordered[cell] : null;
             message = null;
+            PlaySelect(item);
             if (sellMode && item != null)
             {
                 // Selling mode: tapping a cell marks / unmarks it (worn items cannot be sold).
@@ -244,10 +255,15 @@ namespace SlimeBreaker
             if (item == null)
                 return;
             if (inventory.IsEquipped(item))
+            {
                 inventory.Unequip(item.Slot);
+                AudioService.Instance?.Play("equip", 0.8f, 0.82f);
+            }
             else
+            {
                 inventory.Equip(item.id);
-            AudioService.Instance?.Play("ui");
+                AudioService.Instance?.Play("equip");
+            }
         }
 
         public void DiscardSelected()
@@ -258,7 +274,7 @@ namespace SlimeBreaker
             marked.Remove(selectedId);
             inventory.Discard(selectedId);
             selectedId = -1;
-            AudioService.Instance?.Play("ui");
+            AudioService.Instance?.Play("discard");
             Refresh();
         }
 

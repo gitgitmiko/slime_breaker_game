@@ -46,8 +46,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.XPOrb
   amount: 3
-  magnetRadius: 4.5
-  speed: 9
+  restSeconds: 0.4
+  speed: 6
+  acceleration: 34
   hoverHeight: 0.45
 --- !u!1001 &3963026187044272333
 PrefabInstance:

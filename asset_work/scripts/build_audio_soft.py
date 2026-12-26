@@ -59,6 +59,9 @@ SFX = {
     "SFX_Fire": (0.80, 2800, 0.020, [("cc0/spell_fire_07", 0, 0, 3.0), ("earshot/pro_impact_short", 3, 0.05, 0.4)]),
     "SFX_Arcane": (0.80, 2600, 0.020, [("cc0/magical_3", 0, 0, 1.0), (BLOOP, -3, 0.02, 0.3)]),
     "SFX_Portal": (1.60, 3000, 0.040, [("cc0/magical_1_0", 0, 0, 1.0), ("earshot/bubble_rise", -4, 0.10, 0.2)]),
+    # The arena doors: a latch, then heavy wood swinging open; the close is one round thud.
+    "SFX_DoorOpen": (1.45, 2800, 0.006, [("cc0/wooded_box_open", -5, 0, 0.5), ("cc0/door_open_2", -4, 0.06, 0.9)]),
+    "SFX_DoorClose": (0.80, 2200, 0.004, [("cc0/door_close_4", -4, 0, 0.9), ("cc0/slam_03", -5, 0.03, 0.4)]),
     "SFX_UI": (0.16, 3000, 0.003, [("earshot/fit_pop_lip_pop", 0, 0, 0.8)]),
 }
 

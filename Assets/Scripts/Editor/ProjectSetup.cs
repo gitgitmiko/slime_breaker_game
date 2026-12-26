@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.39.0";
+        const string AppVersion = "0.39.1";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -68,7 +68,6 @@ namespace SlimeBreaker.EditorTools
         static Sprite washSprite;
         static Sprite circleGoldSprite;
         static Sprite circleRedSprite;
-        static Sprite dashSprite;
         static Sprite ribbonSprite;
         static Sprite ribbonVioletSprite;
         static Sprite burstSprite;
@@ -418,20 +417,20 @@ namespace SlimeBreaker.EditorTools
                 BiomeObstacle("Assets/Prefabs/Environment/OBS_RoyalColumn.prefab", Obstacle.Kind.Ruin, 0.75f, env["RoyalColumn"], Biome.Royal)
             };
             // Weather sprites (build_pbr_textures.fx_textures): streaks for rain, flakes for snow, soft glows, mist puffs.
-            var rainMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Rain.mat", "TEX_FX_Rain", true);
+            var rainMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Rain.mat", "TEX_FX_Rain", false);
             var snowMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Snow.mat", "TEX_FX_Snow", false);
             var glowMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Glow.mat", "TEX_FX_Glow", true);
             var softMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Soft.mat", "TEX_FX_Glow", false);
             var ringMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Ring.mat", "TEX_FX_Ring", false);
             var mistMat = ParticleMaterial("Assets/Art/VFX/Materials/MAT_FX_Mist.mat", "TEX_FX_Mist", false);
-            var rain = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", new Color(0.7f, 0.78f, 0.92f, 0.55f), 650, 16f, 0.06f, 2.6f, ParticleSystemShapeType.Box, 22f, "rain", true, rainMat, false, ringMat);
-            var snowWx = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Snow.prefab", new Color(0.95f, 0.97f, 1f, 0.9f), 320, 1.2f, 0.11f, 0.22f, ParticleSystemShapeType.Box, 22f, "wind", false, snowMat, true);
+var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, ringMat);
+            var snowWx = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Snow.prefab", new Color(0.95f, 0.97f, 1f, 0.9f), 320, 1.2f, 0.11f, 0.22f, ParticleSystemShapeType.Box, 22f, "wind", snowMat, true);
             // Ground-level drifters (fireflies, dust, spores, sparks) live in a low slab around the hero, well below the camera.
-            var fireflies = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Fireflies.prefab", new Color(1f, 0.92f, 0.45f, 0.8f), 44, 0.35f, 0.07f, -0.02f, ParticleSystemShapeType.Box, 22f, null, false, glowMat, true, null, 1.3f);
-            var dust = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Dust.prefab", new Color(1f, 0.85f, 0.6f, 0.35f), 90, 0.5f, 0.14f, -0.02f, ParticleSystemShapeType.Box, 20f, "wind", false, softMat, true, null, 1.2f);
-            var ash = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Ash.prefab", new Color(0.45f, 0.4f, 0.38f, 0.75f), 130, 0.6f, 0.08f, 0.1f, ParticleSystemShapeType.Box, 20f, "wind", false, snowMat, true);
-            var spores = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Spores.prefab", new Color(0.6f, 0.9f, 0.35f, 0.7f), 70, 0.25f, 0.1f, -0.02f, ParticleSystemShapeType.Box, 18f, null, false, glowMat, true, null, 1.5f);
-            var sparks = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Sparks.prefab", new Color(1f, 0.85f, 0.4f), 50, 1.0f, 0.06f, -0.03f, ParticleSystemShapeType.Box, 18f, null, false, glowMat, true, null, 1.5f);
+            var fireflies = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Fireflies.prefab", new Color(1f, 0.92f, 0.45f, 0.8f), 44, 0.35f, 0.07f, -0.02f, ParticleSystemShapeType.Box, 22f, null, glowMat, true, 1.3f);
+            var dust = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Dust.prefab", new Color(1f, 0.85f, 0.6f, 0.35f), 90, 0.5f, 0.14f, -0.02f, ParticleSystemShapeType.Box, 20f, "wind", softMat, true, 1.2f);
+            var ash = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Ash.prefab", new Color(0.45f, 0.4f, 0.38f, 0.75f), 130, 0.6f, 0.08f, 0.1f, ParticleSystemShapeType.Box, 20f, "wind", snowMat, true);
+            var spores = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Spores.prefab", new Color(0.6f, 0.9f, 0.35f, 0.7f), 70, 0.25f, 0.1f, -0.02f, ParticleSystemShapeType.Box, 18f, null, glowMat, true, 1.5f);
+            var sparks = WeatherPrefab("Assets/Prefabs/VFX/VFX_Weather_Sparks.prefab", new Color(1f, 0.85f, 0.4f), 50, 1.0f, 0.06f, -0.03f, ParticleSystemShapeType.Box, 18f, null, glowMat, true, 1.5f);
             var mist = MistPrefab("Assets/Prefabs/VFX/VFX_Weather_Mist.prefab", mistMat);
             var portal = PortalPrefab("Assets/Prefabs/Environment/ENV_Exit_Portal.prefab");
 
@@ -1887,15 +1886,15 @@ namespace SlimeBreaker.EditorTools
                 SetLayerRecursive(root.GetChild(i), layer);
         }
 
-        static GameObject WeatherPrefab(string path, Color color, int count, float speed, float size, float gravity, ParticleSystemShapeType shapeType, float shapeSize, string ambience, bool streaks,
-            Material material = null, bool turbulence = false, Material splashMaterial = null, float height = 10f)
+        static GameObject WeatherPrefab(string path, Color color, int count, float speed, float size, float gravity, ParticleSystemShapeType shapeType, float shapeSize, string ambience,
+            Material material = null, bool turbulence = false, float height = 10f)
         {
             var root = new GameObject(Path.GetFileNameWithoutExtension(path));
             var particles = root.AddComponent<ParticleSystem>();
             var main = particles.main;
             main.loop = true;
             main.playOnAwake = true;
-            main.startLifetime = streaks ? 0.7f : 2.4f;
+            main.startLifetime = 2.4f;
             main.startSpeed = speed;
             main.startSize = new ParticleSystem.MinMaxCurve(size * 0.6f, size * 1.4f);
             main.startColor = color;
@@ -1925,18 +1924,62 @@ namespace SlimeBreaker.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             // Never let a flake or firefly that drifts past the lens fill the screen (it read as a white flash + bloom).
             renderer.maxParticleSize = 0.02f;
-            renderer.renderMode = streaks ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
-            if (streaks)
-            {
-                renderer.lengthScale = 3.2f;
-                renderer.velocityScale = 0.06f;
-            }
-            if (splashMaterial != null)
-                AddRainSplashes(root.transform, splashMaterial, count);
             var rig = root.AddComponent<WeatherRig>();
             rig.height = height;
             rig.ambienceId = ambience;
             return SavePrefab(root, path);
+        }
+
+        /// <summary>
+        /// Rain in three depths, all falling along the same light wind: a fine distant veil, the main curtain, and a few
+        /// long soft streaks close to the lens. Thin and see-through, so it reads as water and never hides the fight.
+        /// </summary>
+        static GameObject RainPrefab(string path, Material streak, Material splash)
+        {
+            var root = new GameObject(Path.GetFileNameWithoutExtension(path));
+            RainLayer(root.transform, "Veil", streak, 2000f, 24f, 0.034f, 20f, 0.42f);
+            RainLayer(root.transform, "Curtain", streak, 1100f, 28f, 0.052f, 20f, 0.62f);
+            RainLayer(root.transform, "Close", streak, 60f, 32f, 0.08f, 22f, 0.30f);
+            AddRainSplashes(root.transform, splash, 650);
+            var rig = root.AddComponent<WeatherRig>();
+            rig.height = 10f;
+            rig.ambienceId = "rain";
+            return SavePrefab(root, path);
+        }
+
+        static void RainLayer(Transform rig, string name, Material material, float rate, float speed, float width, float stretch, float alpha)
+        {
+            const float top = 14f;
+            var go = new GameObject(name);
+            go.transform.SetParent(rig, false);
+            // The rig floats at 10 m; the portrait camera sees far ahead of the hero, hence the box in front.
+            go.transform.localPosition = new Vector3(0f, top - 10f, 5f);
+            // Emit straight down, leaning a few degrees with the wind.
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f) * Quaternion.Euler(0f, 7f, 0f);
+            var particles = go.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.duration = 1f;
+            main.startLifetime = top / speed;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.9f, speed * 1.1f);
+            main.startSize = new ParticleSystem.MinMaxCurve(width * 0.7f, width * 1.3f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.72f, 0.80f, 0.92f, alpha * 0.6f), new Color(0.86f, 0.92f, 1f, alpha));
+            main.maxParticles = Mathf.CeilToInt(rate * top / speed * 1.4f) + 10;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = particles.emission;
+            emission.rateOverTime = rate;
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(26f, 34f, 0.5f);
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.lengthScale = stretch;
+            renderer.velocityScale = 0f;
+            renderer.maxParticleSize = 0.4f;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         /// <summary>Little expanding rings on the ground under the rain (child of the rain rig, which floats at 10 m).</summary>
@@ -1944,7 +1987,7 @@ namespace SlimeBreaker.EditorTools
         {
             var go = new GameObject("Splashes");
             go.transform.SetParent(rig, false);
-            go.transform.localPosition = new Vector3(0f, -9.97f, 0f);
+            go.transform.localPosition = new Vector3(0f, -9.97f, 4f);
             var particles = go.AddComponent<ParticleSystem>();
             var main = particles.main;
             main.loop = true;
@@ -1961,7 +2004,7 @@ namespace SlimeBreaker.EditorTools
             emission.rateOverTime = rainRate * 0.45f;
             var shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(18f, 0.01f, 18f);
+            shape.scale = new Vector3(22f, 0.01f, 30f);
             var size = particles.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.4f, 1f, 3.2f));
@@ -2294,6 +2337,7 @@ namespace SlimeBreaker.EditorTools
                 root.AddComponent<AutoAttackController>();
                 root.AddComponent<SkillController>();
                 root.AddComponent<HatFit>();
+                AddRarityAura(root.transform);
             }
             else
             {
@@ -2304,6 +2348,59 @@ namespace SlimeBreaker.EditorTools
                 chase.arenaRadius = RunRules.ArenaRadius;
             }
             return SavePrefab(root, path);
+        }
+
+        /// <summary>Light of worn Legend / Ultra gear; <see cref="RarityAura"/> sets the colour and switches it on.</summary>
+        static void AddRarityAura(Transform hero)
+        {
+            var go = new GameObject("RarityAura");
+            go.transform.SetParent(hero, false);
+            var aura = go.AddComponent<RarityAura>();
+            const string materialPath = "Assets/Art/VFX/Materials/MAT_Rarity_Rays.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("SlimeBreaker/Aura"));
+                AssetDatabase.CreateAsset(material, materialPath);
+            }
+            material.SetTexture("_NoiseMap", TextureNamed("TEX_Noise_Macro"));
+            EditorUtility.SetDirty(material);
+            var rays = new GameObject("Rays", typeof(MeshFilter), typeof(MeshRenderer));
+            rays.transform.SetParent(go.transform, false);
+            // The fire ring's cylinder: a unit circle with U round it and V from the ground up.
+            rays.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/VFX/MESH_Fire_Wall.asset");
+            aura.rays = rays.GetComponent<Renderer>();
+            aura.rays.sharedMaterial = material;
+            var sigil = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sigil.name = "Sigil";
+            UnityEngine.Object.DestroyImmediate(sigil.GetComponent<Collider>());
+            sigil.transform.SetParent(go.transform, false);
+            sigil.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            sigil.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            sigil.transform.localScale = Vector3.one * 2.9f;
+            aura.sigil = sigil.GetComponent<Renderer>();
+            aura.sigil.sharedMaterial = SpriteMaterial("Sigil", false);
+            foreach (var renderer in new[] { aura.rays, aura.sigil })
+            {
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.enabled = false;
+            }
+            aura.glints = Tail(go.transform, new FxLayer { sprite = "Twinkle", size = 0.34f, life = 1.1f, rise = 1.2f, spin = 90f }, 9f, true);
+            var glintMain = aura.glints.main;
+            glintMain.playOnAwake = false;
+            var glintShape = aura.glints.shape;
+            glintShape.shapeType = ParticleSystemShapeType.Circle;
+            glintShape.radius = 0.75f;
+            glintShape.rotation = new Vector3(-90f, 0f, 0f);
+            var glow = new GameObject("Glow").AddComponent<Light>();
+            glow.transform.SetParent(go.transform, false);
+            glow.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+            glow.type = LightType.Point;
+            glow.range = 5.5f;
+            glow.shadows = LightShadows.None;
+            glow.enabled = false;
+            aura.glow = glow;
         }
 
         /// <summary>Looping gold-red aura the hero wears while Boss Breaker is active: ground halo, rising flames, sparks.</summary>
@@ -2924,7 +3021,8 @@ namespace SlimeBreaker.EditorTools
                 Sfx("victory", "SFX_Victory", 0.65f, 0.5f, 0f),
                 Sfx("defeat", "SFX_Defeat", 0.55f, 0.5f, 0f),
                 Sfx("portal", "SFX_Portal", 0.6f, 0.2f, 0f),
-                Sfx("door", "SFX_DoorOpen", 0.8f, 0.3f, 0.03f),
+                Sfx("door", "SFX_DoorOpen", 0.6f, 0.3f, 0.03f),
+                Sfx("doorclose", "SFX_DoorClose", 0.55f, 0.3f, 0.03f),
                 Sfx("rangedhit", "SFX_RangedHit", 0.6f, 0.1f, 0.06f),
                 Sfx("splash", "SFX_Splash", 0.45f, 0.08f, 0.08f, 0.3f),
                 Sfx("explode", "SFX_Explode", 0.7f, 0.1f, 0.06f, 0.3f),
@@ -3453,12 +3551,12 @@ namespace SlimeBreaker.EditorTools
             Place(breaker.gameObject, safe, new Vector2(0.5f, 1f), new Vector2(520f, 40f)).anchoredPosition = new Vector2(-50f, -424f);
             breaker.gameObject.SetActive(false);
 
-            // Right half of the screen: drag sideways to orbit the camera. Bottom sibling so every HUD button stays on top.
+            // Upper half of the screen: drag sideways to orbit the camera. Bottom sibling so every HUD button stays on top.
             var dragZone = new GameObject("CameraDragZone", typeof(RectTransform), typeof(Image), typeof(CameraDragZone));
             dragZone.transform.SetParent(safe, false);
             dragZone.transform.SetAsFirstSibling();
             var dragRect = dragZone.GetComponent<RectTransform>();
-            dragRect.anchorMin = new Vector2(0.5f, 0f);
+            dragRect.anchorMin = new Vector2(0f, 0.5f);
             dragRect.anchorMax = Vector2.one;
             dragRect.offsetMin = Vector2.zero;
             dragRect.offsetMax = Vector2.zero;
@@ -3466,13 +3564,12 @@ namespace SlimeBreaker.EditorTools
             ApplyImage(dragZone.GetComponent<Image>(), whiteSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0f));
             dragZone.GetComponent<Image>().raycastTarget = true;
 
-            // Bottom-left: joystick. Fixed by default (only the base steers); Settings can switch it to
-            // free, where the whole lower-left zone takes input and the base jumps to the thumb.
+            // Lower half: one thumb does everything. Drag to walk, tap or flick to dash (see VirtualJoystick).
             var stick = new GameObject("Joystick", typeof(RectTransform), typeof(Image), typeof(VirtualJoystick));
             stick.transform.SetParent(safe, false);
             var zoneRect = stick.GetComponent<RectTransform>();
             zoneRect.anchorMin = Vector2.zero;
-            zoneRect.anchorMax = new Vector2(0.5f, 0.7f);
+            zoneRect.anchorMax = new Vector2(1f, 0.5f);
             zoneRect.offsetMin = Vector2.zero;
             zoneRect.offsetMax = Vector2.zero;
             zoneRect.localScale = Vector3.one;
@@ -3481,7 +3578,7 @@ namespace SlimeBreaker.EditorTools
             var stickBase = new GameObject("Base", typeof(RectTransform), typeof(Image));
             ApplyImage(stickBase.GetComponent<Image>(), joystickBaseSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0.92f));
             stickBase.GetComponent<Image>().raycastTarget = false;
-            var baseRect = Place(stickBase, stick.transform, new Vector2(0.42f, 0.15f / 0.7f), new Vector2(280f, 280f));
+            var baseRect = Place(stickBase, stick.transform, new Vector2(0.5f, 0.32f), new Vector2(300f, 300f));
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             handle.transform.SetParent(stickBase.transform, false);
             ApplyImage(handle.GetComponent<Image>(), joystickKnobSprite, Image.Type.Simple, Color.white);
@@ -3494,30 +3591,24 @@ namespace SlimeBreaker.EditorTools
             joystick.handle = handleRect;
             joystick.radius = 88f;
 
-            // Bottom-right: big blue dash button; a ring sweeps round as the cooldown refills.
-            var dashButton = Button(safe, "Dash", "", font, Color.white, dashSprite);
-            Place(dashButton.gameObject, safe, new Vector2(0.80f, 0.15f), new Vector2(230f, 230f));
-            var dashTrack = Graphic(dashButton.transform, "DashTrack", ringSprite, new Color(0.08f, 0.1f, 0.35f, 0.35f));
-            Stretch(dashTrack.rectTransform);
-            dashTrack.rectTransform.offsetMin = new Vector2(17f, 25f);
-            dashTrack.rectTransform.offsetMax = new Vector2(-17f, -9f);
-            var dashFillObject = new GameObject("DashFill", typeof(RectTransform), typeof(Image));
-            dashFillObject.transform.SetParent(dashButton.transform, false);
-            var dashFill = dashFillObject.GetComponent<Image>();
-            ApplyImage(dashFill, ringSprite, Image.Type.Filled, new Color(1f, 0.97f, 0.7f, 0.98f));
+            // Dash cooldown: a ring hugging the joystick base, so the eye finds it where the thumb already is.
+            var dashTrack = Graphic(stickBase.transform, "DashTrack", ringSprite, new Color(0.08f, 0.1f, 0.35f, 0.45f));
+            Place(dashTrack.gameObject, stickBase.transform, new Vector2(0.5f, 0.5f), new Vector2(352f, 352f));
+            var dashFill = Graphic(stickBase.transform, "DashFill", ringSprite, Color.white);
+            ApplyImage(dashFill, ringSprite, Image.Type.Filled, Color.white);
             dashFill.fillMethod = Image.FillMethod.Radial360;
             dashFill.fillOrigin = (int)Image.Origin360.Top;
             dashFill.fillClockwise = true;
-            dashFill.fillAmount = 1f;
-            dashFill.raycastTarget = false;
-            Stretch(dashFill.rectTransform);
-            dashFill.rectTransform.offsetMin = new Vector2(17f, 25f);
-            dashFill.rectTransform.offsetMax = new Vector2(-17f, -9f);
-            IconAt(dashButton.transform, "Icon", Icon("ICON_Upgrade_Dash"), new Vector2(0.5f, 0.6f), 112f);
-            var dashLabel = Text(dashButton.transform, "Label2", "DASH", 30, TextAnchor.MiddleCenter, font);
-            dashLabel.fontStyle = FontStyle.Bold;
-            dashLabel.raycastTarget = false;
-            Place(dashLabel.gameObject, dashButton.transform, new Vector2(0.5f, 0.27f), new Vector2(180f, 40f));
+            Place(dashFill.gameObject, stickBase.transform, new Vector2(0.5f, 0.5f), new Vector2(352f, 352f));
+            dashTrack.raycastTarget = dashFill.raycastTarget = false;
+            dashTrack.transform.SetAsFirstSibling();
+            var dashHint = Graphic(safe, "DashHint", cardSprite, Color.white);
+            dashHint.raycastTarget = false;
+            Place(dashHint.gameObject, safe, new Vector2(0.5f, 0.045f), new Vector2(620f, 66f));
+            var dashHintText = Text(dashHint.transform, "Text", "Geser = jalan   ·   Ketuk / usap cepat = DASH", 28, TextAnchor.MiddleCenter, font);
+            dashHintText.fontStyle = FontStyle.Bold;
+            dashHintText.raycastTarget = false;
+            Stretch(dashHintText.rectTransform);
 
             // Toast for power-ups and skill grants.
             var toast = new GameObject("Toast", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
@@ -3704,6 +3795,7 @@ namespace SlimeBreaker.EditorTools
             ui.statValues = statusValues;
             ui.timerText = timer;
             ui.dashFill = dashFill;
+            ui.dashHint = dashHint.gameObject;
             ui.levelUpPanel = levelPanel;
             ui.choiceButtons = choices;
             ui.choiceLabels = labels;
@@ -3766,7 +3858,6 @@ namespace SlimeBreaker.EditorTools
             UnityEventTools.AddPersistentListener(exit.onClick, flow.QuitToMenu);
             UnityEventTools.AddPersistentListener(newGame.onClick, flow.NewGame);
             UnityEventTools.AddPersistentListener(continueButton.onClick, flow.ContinueWithAd);
-            UnityEventTools.AddPersistentListener(dashButton.onClick, dash.QueueDash);
             StyleTexts(canvas.transform);
             canvas.sortingOrder = 0;
             return ui;
@@ -3951,7 +4042,7 @@ namespace SlimeBreaker.EditorTools
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 56;
+            PlayerSettings.Android.bundleVersionCode = 57;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
@@ -4443,7 +4534,6 @@ namespace SlimeBreaker.EditorTools
             circleGlassSprite = UiSprite("UI_Circle_Glass", circleSprite);
             circleGoldSprite = UiSprite("UI_Circle_Gold", circleGlassSprite);
             circleRedSprite = UiSprite("UI_Circle_Red", circleGlassSprite);
-            dashSprite = UiSprite("UI_Dash", circleGlassSprite);
             ringSprite = UiSprite("UI_Ring", circleSprite);
             ribbonSprite = UiSprite("UI_Ribbon", pillSprite);
             ribbonVioletSprite = UiSprite("UI_Ribbon_Violet", ribbonSprite);

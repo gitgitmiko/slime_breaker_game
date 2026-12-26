@@ -20,7 +20,12 @@ namespace SlimeBreaker
         /// <summary>Value cells of the status card, in <see cref="StatKeys"/> order.</summary>
         public Text[] statValues;
         public Text timerText;
+        /// <summary>Ring around the joystick that refills as the dash gets ready.</summary>
         public Image dashFill;
+        /// <summary>"Tap or flick = dash" under the joystick, shown until the player has done it a few times.</summary>
+        public GameObject dashHint;
+        const int DashesToLearn = 5;
+        int dashesSeen = -1;
         public GameObject levelUpPanel;
         public Button[] choiceButtons;
         public Text[] choiceLabels;
@@ -231,9 +236,8 @@ namespace SlimeBreaker
             if (dashFill != null && dash != null)
             {
                 dashFill.fillAmount = dash.Cooldown01;
-                var dashButton = dashFill.GetComponentInParent<Button>();
-                if (dashButton != null)
-                    dashButton.interactable = dash.CanDash;
+                dashFill.color = dash.CanDash ? DashReady : DashCharging;
+                RefreshDashHint();
             }
 
             RefreshBreaker();
@@ -640,6 +644,23 @@ namespace SlimeBreaker
                 else
                     floorProgress.value = quota <= 0 ? 0f : Mathf.Clamp01((float)kills / quota);
             }
+        }
+
+        static readonly Color DashReady = new Color(0.45f, 0.9f, 1f, 0.95f);
+        static readonly Color DashCharging = new Color(1f, 1f, 1f, 0.5f);
+
+        void RefreshDashHint()
+        {
+            if (dashesSeen == dash.Count)
+                return;
+            dashesSeen = dash.Count;
+            var save = SaveService.Load();
+            if (dash.Count > 0 && save.dashHints < DashesToLearn)
+            {
+                save.dashHints++;
+                SaveService.Save(save);
+            }
+            dashHint.SetActive(save.dashHints < DashesToLearn);
         }
 
         /// <summary>Stat cells of the status card, left-to-right, top-to-bottom.</summary>

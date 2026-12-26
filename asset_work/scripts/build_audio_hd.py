@@ -707,25 +707,6 @@ def build_ambience(only):
 # ---------------------------------------------------------------- sound effects
 
 
-def impact(rng, length=0.25, low=90, body=0.8, click=0.5):
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    thump = np.sin(2 * math.pi * np.cumsum(low * 2.2 * np.exp(-t * 25) + low) / SR) * np.exp(-t * 14) * body
-    snap = Pedalboard([HighpassFilter(cutoff_frequency_hz=900), LowpassFilter(cutoff_frequency_hz=4500)])(noise(rng, n, "white")[None, :], SR)[0] * np.exp(-t * 70) * click * 0.6
-    return (thump + snap).astype(np.float32)
-
-
-def door_creak(rng, length=0.95):
-    """Slow wooden hinge groan: a wobbling low saw through a resonant band."""
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    pitch = 150 + 70 * t / length + 18 * np.sin(2 * math.pi * 7 * t) + 8 * np.sin(2 * math.pi * 19 * t)
-    saw = 2.0 * (np.cumsum(pitch) / SR % 1.0) - 1.0
-    env = np.minimum(1.0, t / 0.08) * np.minimum(1.0, (length - t) / 0.2)
-    body = Pedalboard([HighpassFilter(cutoff_frequency_hz=300), LowpassFilter(cutoff_frequency_hz=1900)])(saw.astype(np.float32)[None, :], SR)[0]
-    return (body * env * 0.8).astype(np.float32)
-
-
 def boom(rng, length=1.4):
     n = int(length * SR)
     t = np.arange(n) / SR
@@ -779,7 +760,6 @@ def sfx_specs():
         return lambda rng: fn(rng)
 
     return {
-        "SFX_DoorOpen": mono(lambda r: layer(1.25, (door_creak(r, 0.95), 0.0, 0.9), (impact(r, 0.28, 95, 0.9, 0.5), 0.0, 0.8), (impact(r, 0.3, 70, 1.0, 0.25), 0.92, 0.9))),
         "SFX_Pickup": mono(lambda r: layer(0.22, (soft_pop(r, 0.2, 520, 780), 0.0, 0.6), (soft_pop(r, 0.16, 1040, 1170), 0.0, 0.08))),
         "SFX_BossSlam": mono(lambda r: boom(r, 1.4)),
         "SFX_BossWarn": mono(lambda r: layer(2.3, (rumble(r, 2.2, 160) * env_adsr(int(2.2 * SR), 0.3, 0.5, 0.8, 1.0), 0.0, 1.2),

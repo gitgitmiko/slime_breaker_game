@@ -2,11 +2,15 @@ using UnityEngine;
 
 namespace SlimeBreaker
 {
+    /// <summary>EXP dropped by a beaten enemy: hops out, then flies to the hero from anywhere in the arena.</summary>
     public class XPOrb : MonoBehaviour
     {
         public int amount = 3;
-        public float magnetRadius = 4.5f;
-        public float speed = 9f;
+        /// <summary>Seconds the orb hops and hovers before it sets off.</summary>
+        public float restSeconds = 0.4f;
+        public float speed = 6f;
+        /// <summary>It keeps speeding up, so it always catches a running (or dashing) hero.</summary>
+        public float acceleration = 34f;
         public float hoverHeight = 0.45f;
 
         float age;
@@ -55,10 +59,10 @@ namespace SlimeBreaker
                     Destroy(gameObject);
                     return;
                 }
-                if (distance < magnetRadius)
+                if (age > restSeconds)
                 {
-                    float pull = speed * Mathf.Lerp(1.6f, 0.8f, distance / magnetRadius);
-                    transform.position = position + to.normalized * pull * dt;
+                    float step = (speed + acceleration * (age - restSeconds)) * dt;
+                    transform.position = position + to.normalized * Mathf.Min(step, distance);
                     return;
                 }
             }

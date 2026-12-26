@@ -272,7 +272,7 @@ namespace SlimeBreaker.Tests
         [UnityTest]
         public IEnumerator TouchJoystickMovesHero()
         {
-            Assert.IsFalse(new SaveData().freeJoystick, "joystick must default to fixed");
+            Assert.IsFalse(new SaveData().fixedJoystick, "joystick must default to floating");
             ControlSettings.FreeJoystick = false;
             var touch = InputSystem.AddDevice<Touchscreen>();
             try
@@ -289,7 +289,7 @@ namespace SlimeBreaker.Tests
                 Vector3 restBase = baseRect.position;
                 Debug.Log("PLAYTEST joystick centre " + centre + " screen " + Screen.width + "x" + Screen.height);
 
-                // Fixed (default): dragging from the base steers.
+                // Fixed: dragging from the base steers.
                 var start = player.transform.position;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = centre });
                 yield return null;
@@ -302,8 +302,8 @@ namespace SlimeBreaker.Tests
                 Assert.AreEqual(Vector2.zero, player.joystick.Direction, "joystick did not reset on release");
                 Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "fixed joystick base moved");
 
-                // Fixed: a touch elsewhere in the left half is ignored.
-                Vector2 elsewhere = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMin + rect.rect.width * 0.8f, rect.rect.yMin + rect.rect.height * 0.75f, 0f)));
+                // Fixed: holding a touch elsewhere does not steer.
+                Vector2 elsewhere = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMin + rect.rect.width * 0.85f, rect.rect.yMin + rect.rect.height * 0.8f, 0f)));
                 start = player.transform.position;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = elsewhere });
                 yield return null;
@@ -538,7 +538,7 @@ namespace SlimeBreaker.Tests
                 Assert.AreEqual("UI_Bar_Fill", bar.fillRect.GetComponent<Image>().sprite.name, bar.name + " fill is not the boss-bar style");
             }
             Assert.AreEqual("UI_Ring", ui.dashFill.sprite.name, "dash cooldown should be a ring");
-            Assert.AreEqual("UI_Dash", ui.dashFill.GetComponentInParent<Button>().GetComponent<Image>().sprite.name);
+            Assert.IsTrue(ui.dashFill.transform.IsChildOf(Object.FindAnyObjectByType<VirtualJoystick>().transform), "the dash ring belongs to the joystick");
             Assert.AreEqual("UI_Circle_Glass", ui.pauseButton.GetComponent<Image>().sprite.name);
             Assert.IsNotNull(ui.pauseButton.transform.Find("Icon"), "pause button has no icon");
             StringAssert.Contains("Lv", ui.levelText.text);
@@ -660,7 +660,7 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(60, Application.targetFrameRate, "target frame rate is not 60");
             var audio = AudioService.Instance;
             Assert.IsNotNull(audio, "GameArena has no AudioService");
-            foreach (var id in new[] { "hit", "cast", "enemycast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "rangedhit" })
+            foreach (var id in new[] { "hit", "cast", "enemycast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "doorclose", "rangedhit", "splash", "explode" })
                 Assert.IsTrue(audio.Has(id), "AudioService has no clip for '" + id + "'");
             foreach (var id in new[] { "hit", "cast", "bolthit" })
             {
@@ -1443,6 +1443,128 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(-19.5f, hero.transform.position.z, 0.4f);
             Assert.IsFalse(stage.entryDoor.IsOpen, "the south door shuts behind the hero");
             Assert.IsFalse(spawner.Paused, "slimes start once the hero is in");
+        }
+
+        [UnityTest]
+        public IEnumerator TapsAndFlicksDashWithOneThumb()
+        {
+            ControlSettings.FreeJoystick = true;
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            var touch = InputSystem.AddDevice<Touchscreen>();
+            try
+            {
+                yield return null;
+                var player = Object.FindAnyObjectByType<PlayerController>();
+                var dash = player.GetComponent<DashController>();
+                var ui = GameFlowController.Instance.ui;
+                var zone = (RectTransform)player.joystick.transform;
+                Vector2 spot = RectTransformUtility.WorldToScreenPoint(null, zone.TransformPoint(zone.rect.center));
+
+                IEnumerator Touch(int id, Vector2 travel, float seconds)
+                {
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Began, position = spot });
+                    yield return null;
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Moved, position = spot + travel });
+                    yield return new WaitForSecondsRealtime(seconds);
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = spot + travel });
+                    yield return null;
+                    yield return null;
+                }
+
+                // Flick to the left: dash to the left of the screen.
+                yield return Touch(1, new Vector2(-90f, 0f), 0.02f);
+                Assert.AreEqual(1, dash.Count, "a flick should dash");
+                Assert.Less(dash.Direction.x, -0.9f, "the dash follows the flick");
+                Assert.Less(ui.dashFill.fillAmount, 1f, "the ring empties after a dash");
+                yield return new WaitForSeconds(1.5f);
+                // Tap: dash the way she faces.
+                Vector3 facing = player.transform.forward;
+                yield return Touch(2, Vector2.zero, 0.02f);
+                Assert.AreEqual(2, dash.Count, "a tap should dash");
+                Assert.Greater(Vector3.Dot(facing, dash.Direction), 0.95f, "a tap dashes forward");
+                yield return new WaitForSeconds(1.5f);
+                // Holding and dragging only walks.
+                var start = player.transform.position;
+                yield return Touch(3, new Vector2(80f, 0f), 0.6f);
+                Assert.AreEqual(2, dash.Count, "walking must not dash");
+                Assert.Greater(player.transform.position.x - start.x, 1f, "dragging should walk");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(touch);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ExperienceFliesInFromAnywhere()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            spawner.Paused = true;
+            EnemyHealth.VanishAll();
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
+            var hero = PlayerHealth.Instance.transform;
+            hero.position = new Vector3(-14f, 0f, -14f);
+            var far = Object.Instantiate(spawner.normalPrefab, new Vector3(14f, 0f, 14f), Quaternion.identity).GetComponent<EnemyHealth>();
+            int before = XPManager.Instance.Xp;
+            far.TakeDamage(9999);
+            yield return Hold(0.9f);
+            Assert.IsNotNull(Object.FindAnyObjectByType<XPOrb>(), "the orb should be on its way");
+            yield return Hold(2f);
+            Assert.IsNull(Object.FindAnyObjectByType<XPOrb>(), "EXP from the far side of the arena never arrived");
+            Assert.Greater(XPManager.Instance.Xp, before);
+        }
+
+        [UnityTest]
+        public IEnumerator LegendAndUltraGearLightUpTheHero()
+        {
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            var inventory = Inventory.Instance;
+            var aura = PlayerHealth.Instance.GetComponentInChildren<RarityAura>();
+            Assert.IsNotNull(aura, "hero has no rarity aura");
+            foreach (ItemSlot slot in System.Enum.GetValues(typeof(ItemSlot)))
+                inventory.Unequip(slot);
+            inventory.Items.Clear();
+            inventory.Add(ItemCatalog.Create(ItemSlot.Hat, UpgradeRarity.Rare, 1));
+            yield return null;
+            Assert.AreEqual(0, aura.Pieces, "Rare gear does not shine");
+            Assert.IsFalse(aura.glow.enabled);
+            inventory.Add(ItemCatalog.Create(ItemSlot.Staff, UpgradeRarity.Legend, 1));
+            Assert.AreEqual(UpgradeRarity.Legend, aura.Shown);
+            yield return Hold(1.2f);
+            Capture("62_aura_legend");
+            inventory.Add(ItemCatalog.Create(ItemSlot.Armor, UpgradeRarity.Ultra, 1));
+            Assert.AreEqual(UpgradeRarity.Ultra, aura.Shown, "the best rarity gives the colour");
+            Assert.AreEqual(2, aura.Pieces);
+            Assert.Greater(aura.glow.color.r, aura.glow.color.b, "Ultra is orange");
+            yield return Hold(1.2f);
+            Capture("62_aura_ultra");
+            inventory.Unequip(ItemSlot.Staff);
+            inventory.Unequip(ItemSlot.Armor);
+            Assert.IsFalse(aura.glow.enabled, "taking the gear off ends the light");
+        }
+
+        [UnityTest]
+        public IEnumerator RainFallsToTheGround()
+        {
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            var rain = Object.Instantiate(generator.rainRig);
+            yield return Hold(1.2f);
+            Capture("63_rain");
+            var curtain = rain.transform.Find("Curtain").GetComponent<ParticleSystem>();
+            var drops = new ParticleSystem.Particle[curtain.main.maxParticles];
+            int count = curtain.GetParticles(drops);
+            Assert.Greater(count, 50, "no rain in the air");
+            float lowest = 99f;
+            for (int i = 0; i < count; i++)
+            {
+                Assert.Less(drops[i].velocity.normalized.y, -0.95f, "rain must fall, not fly sideways");
+                lowest = Mathf.Min(lowest, drops[i].position.y);
+            }
+            Assert.Less(lowest, 1.5f, "rain vanishes before it reaches the ground");
+            Object.Destroy(rain);
         }
 
         [UnityTest]

@@ -923,8 +923,8 @@ def fx_textures(out):
     u = (x + 0.5) / n * 2 - 1
     v = (y + 0.5) / n * 2 - 1
     r = np.sqrt(u * u + v * v)
-    # Rain: thin bright core fading at both ends (stretched along velocity by the renderer).
-    streak = np.exp(-(u / 0.12) ** 2) * np.clip(1 - np.abs(v), 0, 1) ** 0.7
+    # Rain: a soft thread that thins out long before both ends (stretched along velocity by the renderer).
+    streak = np.exp(-(u / (0.10 + 0.35 * np.clip(1 - v * v, 0, 1))) ** 2) * np.clip(1 - v * v, 0, 1) ** 1.6
     save("TEX_FX_Rain", streak, (64, 256))
     # Snowflake: soft disc with a faint six-armed crystal.
     ang = np.arctan2(v, u)

@@ -6,7 +6,7 @@ Satu run berlangsung di arena radius 22 m selama **100 lantai**. Level hero terp
 
 ## Loop
 
-Menu → arena lantai 1 (hutan siang cerah) → gerak dan dash → penyihir otomatis menembakkan bolt sihir pelacak **hanya saat diam** ke musuh terdekat yang terlihat (jangkauan 4,4 m; batu/pohon memblokir tembakan) → orb EXP → setiap naik **level hero**, serangan dasar **+10**, lalu permainan jeda dan menawarkan 3 upgrade (hero max Lv 999) → setiap kelipatan 5 **level hero** satu kristal power-up muncul di map yang sama → lantai N butuh **N×10** slime (lantai 1 = 10, lantai 2 = 20, …) sebelum **pintu** muncul; hero masuk dulu baru naik lantai → setiap kelipatan 10 **lantai** slime biasa lenyap, peringatan **BOSS LANTAI N**, kamera zoom ke bos, lalu pertarungan (boss memanggil 10 slime kecil tiap 20 detik) → Royal Slime di lantai 100 = tamat → emas disimpan → upgrade permanen di menu.
+Menu → arena lantai 1 (hutan siang cerah) → gerak dan dash → penyihir otomatis menembakkan bolt sihir pelacak **hanya saat diam** ke musuh terdekat yang terlihat (seluruh arena; batu/pohon memblokir tembakan) → orb EXP → setiap naik **level hero**, serangan dasar **+10**, lalu permainan jeda dan menawarkan 3 upgrade (hero max Lv 999) → setiap kelipatan 5 **level hero** satu kristal power-up muncul di map yang sama → lantai N butuh **N×10** slime (lantai 1 = 10, lantai 2 = 20, …) sebelum **pintu** muncul; hero masuk dulu baru naik lantai → setiap kelipatan 10 **lantai** slime biasa lenyap, peringatan **BOSS LANTAI N**, kamera zoom ke bos, lalu pertarungan (boss memanggil 10 slime kecil tiap 20 detik) → Royal Slime di lantai 100 = tamat → emas disimpan → upgrade permanen di menu.
 
 ### Nyawa dan lanjutkan
 
@@ -26,9 +26,9 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 ## Kontrol
 
-- Kiri bawah: joystick. Default **Fixed**: hanya sentuhan di dasar joystick yang menggerakkan, dasar diam di tempat. Pengaturan → **Joystick: Fixed / Free** (tersimpan di meta-save). Mode **Free**: sentuh di mana saja pada setengah kiri layar; dasar pindah ke titik sentuh, ikut terseret jika jempol melewati tepi, kembali ke posisi asal saat dilepas. Di editor, WASD atau tombol panah juga berjalan.
-- Kanan bawah: dash. Di editor, spasi.
-- Dash punya cooldown dan jendela kebal singkat. Tombol dash dan spasi diabaikan selama cooldown — tekan beruntun tidak mengantri dash berikutnya. Terkena damage juga memberi kebal 0,35 s.
+- Separuh bawah: joystick satu jempol; ketuk atau usap cepat = dash (lihat "Kontrol satu jempol").
+- Di editor, dash = spasi.
+- Dash punya cooldown dan jendela kebal singkat. Dash baru diabaikan selama cooldown — tekan beruntun tidak mengantri dash berikutnya. Terkena damage juga memberi kebal 0,35 s.
 - Jeda: tombol II atau Escape. Dari jeda atau menu, ⚙ / Pengaturan memilih grafis Low / Medium / High (default High: bayangan 4096, soft, 2 cascade).
 
 ## Musuh
@@ -89,6 +89,12 @@ Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `
 
 Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 nyawa, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
 
+## Kontrol satu jempol, EXP, dan sinar item (0.39.1)
+
+- Separuh bawah layar adalah satu bidang kontrol (`VirtualJoystick`): tahan dan geser = jalan; ketuk singkat (< 0,2 detik) = dash ke arah hadap; usap cepat = dash ke arah usapan; jari kedua saat berjalan = dash. Tombol dash dihapus, cooldown-nya menjadi cincin di sekeliling joystick. Bawaan mengambang di bawah jempol; Pengaturan bisa menguncinya. Geser di separuh atas memutar kamera.
+- Butir EXP terbang ke hero dari mana pun di arena (`XPOrb`).
+- Perlengkapan Legend (ungu) atau Ultra (oranye) yang dipakai membuat hero bersinar sesuai rarity tertinggi (`RarityAura`); makin banyak, makin tinggi sinarnya.
+
 ## Slime dan cara menyerangnya
 
 | Slime | Ciri | Serangan (`AttackStyle`) |
@@ -132,7 +138,7 @@ Setiap kartu level-up mendapat **rarity** acak (berlaku untuk semua jenis upgrad
 Kenaikan berlaku sebagai persen stat: DMG, HP, MOVE dikali (1 + p); cooldown serangan/dash dikali (1 − p); EXP, DEF, LS, CRIT RATE, CRIT ditambah p poin persen. DMG dan HP menyimpan pecahan (`damageCarry`/`healthCarry`) agar kartu kecil tetap terakumulasi. Status HUD menampilkan persen dengan 0,1% presisi.
 
 
-Setiap naik level, serangan dasar otomatis **+10**, lalu pilihan 3 upgrade (nama berbahasa Inggris): **Power** (+20% damage), **Swiftness** (+12% gerak), **Vitality** (+25 HP), **Attack Speed**, **Dash**, **Reach** (+20% jangkauan), **EXP**, **Defender** (-8% damage masuk, cap 60%), **Lifesteal**, **Crit Rate** (+8% peluang, cap 70%), dan **Critical** (+30% pengali crit, cap 3,5×). Hero mulai hanya dengan damage dasar — **tidak ada critical** sampai mengambil Crit Rate atau Critical. Crit Rate membuka peluang 8% dengan pengali 1,5×; Critical sendiri membuka crit (peluang 8%) dan menaikkan pengali. Serangan yang crit menampilkan angka **CRIT** emas.
+Setiap naik level, serangan dasar otomatis **+10**, lalu pilihan 3 upgrade (nama berbahasa Inggris): **Power** (+20% damage), **Swiftness** (+12% gerak), **Vitality** (+25 HP), **Attack Speed**, **Dash**, **EXP**, **Defender** (-8% damage masuk, cap 60%), **Lifesteal**, **Crit Rate** (+8% peluang, cap 70%), dan **Critical** (+30% pengali crit, cap 3,5×). Hero mulai hanya dengan damage dasar — **tidak ada critical** sampai mengambil Crit Rate atau Critical. Crit Rate membuka peluang 8% dengan pengali 1,5×; Critical sendiri membuka crit (peluang 8%) dan menaikkan pengali. Serangan yang crit menampilkan angka **CRIT** emas.
 
 ## Skill power-up (tiap 20 level hero)
 
@@ -167,4 +173,4 @@ Latar menu utama memakai generator arena yang sama dengan game: biome, cuaca, da
 
 ## Kamera
 
-Geser jari di separuh kanan layar (di luar tombol) memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.
+Geser jari di separuh atas layar (di luar tombol) memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.

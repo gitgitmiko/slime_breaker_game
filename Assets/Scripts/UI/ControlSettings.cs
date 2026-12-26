@@ -1,6 +1,6 @@
 namespace SlimeBreaker
 {
-    /// <summary>Touch control preferences kept in the meta save. The joystick is fixed unless the player turns on free mode.</summary>
+    /// <summary>Touch control preferences kept in the meta save. The joystick floats under the thumb unless the player fixes it in place.</summary>
     public static class ControlSettings
     {
         static bool loaded;
@@ -36,7 +36,7 @@ namespace SlimeBreaker
             {
                 if (!loaded)
                 {
-                    freeJoystick = SaveService.Load().freeJoystick;
+                    freeJoystick = !SaveService.Load().fixedJoystick;
                     loaded = true;
                 }
                 return freeJoystick;
@@ -46,7 +46,7 @@ namespace SlimeBreaker
                 freeJoystick = value;
                 loaded = true;
                 var save = SaveService.Load();
-                save.freeJoystick = value;
+                save.fixedJoystick = !value;
                 SaveService.Save(save);
             }
         }

@@ -82,7 +82,7 @@ namespace SlimeBreaker
         {
             after = null;
             if (!npc.IsLeader)
-                return npc.Person.Chat();
+                return QuestDirector.Instance != null ? QuestDirector.Instance.SceneFor(npc, out after) : npc.Person.Chat();
             int floor = StageManager.Instance.Floor;
             int town = Story.TownIndex(floor);
             bool unheard = TownUnheard(floor);

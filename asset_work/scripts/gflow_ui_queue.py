@@ -84,6 +84,21 @@ JOBS = {
         "They fight inside a huge round woven-bamboo dim sum steamer arena with a grassy floor, warm steam and glittery bokeh in the background. "
         "Polished 2D cartoon illustration in the style of modern top mobile games, thick outlines, glossy cel shading, vibrant purple, gold and "
         "mint palette, dynamic composition, the witch on the left third, empty space in the upper centre. No text, no logo, no UI.")),
+    # Side quests: things people have lost, and the five one-of-a-kind Ultra items of the secret quests.
+    "quest_things": dict(aspect="16:9", n=2, model="nano2", prompt=STYLE + GRID.format(cols=3, rows=2) + (
+        "Six small treasure icons: 1) one big glossy glass marble with a blue and orange swirl inside; "
+        "2) a pair of cosy red and white striped wool socks; "
+        "3) a cute round firefly with a glowing yellow belly and two little wings; "
+        "4) a glowing orange ember coal with a small flame on top; "
+        "5) a diamond-shaped red and yellow paper kite with a ribbon tail; "
+        "6) a cluster of three pink and violet crystals.")),
+    "quest_relics": dict(aspect="16:9", n=2, model="nano2", prompt=STYLE + GRID.format(cols=3, rows=2) + (
+        "Six legendary equipment icons of a little witch: 1) a pair of round mint-green jelly slime boots with tiny smiling faces on the toes; "
+        "2) a dark red robe with bell sleeves whose hem burns with orange flames and gold trim; "
+        "3) a midnight-blue floppy witch hat with a silver crescent moon and tiny stars; "
+        "4) a magic staff topped with one big singing violet crystal with a tiny smiling face and gold music notes, drawn diagonally; "
+        "5) a pair of short royal red pants with a gold crown belt buckle and a gold star patch; "
+        "6) a small wrapped gift parcel in brown paper with a purple ribbon and a wax seal.")),
     # Store icon / feature graphic companions for the witch bust.
     "mascots": dict(aspect="16:9", n=2, prompt=STYLE + GRID.format(cols=2, rows=1) + (
         "Two cute mascot characters: 1) a big glossy translucent pink jelly steamed dumpling (bao) with pleats and a twisted top knot, "

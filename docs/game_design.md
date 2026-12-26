@@ -91,6 +91,43 @@ Nila, penyihir istana, membuat Bao dari adonan bintang sebagai teman Raja Pangsi
 - Tujuan main quest tampil di bawah minimap.
 - Ilustrasi: `asset_work/scripts/gflow_story_queue.py`, hasil di `asset_work/output/UI/Story`.
 
+## Side quest (0.44.0)
+
+Data dan naskah di `SideQuest.cs`, jalannya di `QuestDirector.cs`, efek item unik di `RelicPowers.cs`. Semua milik satu run dan tersimpan di `RunSave.quests`.
+
+**Titipan warga** (satu per kota, penanda seru biru, selesai sebelum kota berikutnya). Tantangan tambahan selesai = Legend, gagal = Rare. Item 1 level di atas lantai kotanya (maks. Lv 10).
+
+| Kota | Pemberi | Misi | Syarat Legend | Hadiah |
+|---|---|---|---|---|
+| 5 | Tole | 5 kelereng dari slime | nyawa utuh | Sepatu |
+| 15 | Safa | 30 slime biru | 6 menit | Topi |
+| 25 | Teh Hangat Sari | 6 kaus kaki dari slime | maks. 15 luka | Celana |
+| 35 | Watt | 60 slime cyan | 5 menit | Baju |
+| 45 | Mpok Genjer | 7 kunang-kunang di arena | 8 menit | Staff |
+| 55 | Remang | 40 slime batu | nyawa utuh | Topi |
+| 65 | Percik | 8 bara dari slime | maks. 15 luka | Baju |
+| 75 | Layang | 6 potong layangan di arena | 8 menit | Sepatu |
+| 85 | Kilau | 8 kristal dari slime | nyawa utuh | Celana |
+| 95 | Putri Bakpao | 300 slime | nyawa utuh | Staff |
+
+**Quest rahasia** (tanpa penanda, hadiah Ultra unik yang tidak dijatuhkan boss):
+
+| Quest | Pemicu | Misi | Hadiah |
+|---|---|---|---|
+| Slime yang Lolos | Penjaga Jati 2x, lalu temukan Moci di belakang rumah | sentuh 3x dengan dash; kena bolt = ulang di lantai berikutnya | Sepatu Moci: dash meninggalkan jejak yang memperlambat |
+| Bara Terakhir | diam 10 detik dekat api besar (kota 25) | 3 api, tiap luka memadamkan satu, 60 slime menyalakan satu; sampai lantai 29 | Jubah Bara: membakar slime di dekat hero |
+| Sumpah Senyap | Penjaga Senyap 3x (kota 55) | 100 slime berturut-turut tanpa terluka | Topi Senyap: menahan 1 serangan tiap 12 detik |
+| Lagu untuk Budi | Ceu Permata, Mang Pahat, Kilau (kota 85) | hafalkan 6 nada, sentuh 4 kristal berurutan dalam 60 detik | Tongkat Budi: 40% damage bolt ke sekitar |
+| Kursi Kosong | 3 rahasia selesai, lalu Nenek Sutra (kota 95) | boss acak yang mengamuk sejak awal di lantai 96 | Celana Kursi Kosong: 1x per lantai jatuh tanpa kehilangan nyawa |
+
+- Hadiah datang sebagai surat lalu paket bersinar di depan hero, karena kota lama tidak bisa dikunjungi lagi.
+
+## Minimap, jatuhan, dan kematian boss (0.44.0)
+
+- Minimap memotret arena dari atas sekali per lantai (`Minimap.Photograph`), dengan cahaya siang yang rata di semua cuaca.
+- Kristal power-up, item Ultra, paket, dan barang quest bersinar (`Radiance`) dan punya ikon di minimap. Panah penunjuk mengarah ke item Ultra kalau tidak ada kristal.
+- Kematian boss (`BossController.Fall`, 4,9 detik): dunia meredup, kamera ke wajah boss, klip `Death` 3 detik, cahaya memancar, lalu pecah dan menjatuhkan item. Sesudahnya langsung ke kenangan. Bao tidak pecah, ia mengecil.
+
 ## Map dan cuaca
 
 Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lantai. Biome berganti setiap 10 lantai:

@@ -288,7 +288,7 @@ namespace SlimeBreaker
             {
                 var item = inventory.Equipped((ItemSlot)slot);
                 slotFrames[slot].color = item != null ? Rarity(item) : EmptyFrame;
-                slotIcons[slot].sprite = inventory.IconFor((ItemSlot)slot);
+                slotIcons[slot].sprite = item != null ? inventory.IconFor(item) : inventory.IconFor((ItemSlot)slot);
                 slotIcons[slot].color = item != null ? Color.white : new Color(1f, 1f, 1f, 0.25f);
                 slotTexts[slot].text = item != null
                     ? item.Name + " <size=20>Lv " + item.band + "</size>\n<size=20>" + item.Stats + "</size>"
@@ -312,7 +312,7 @@ namespace SlimeBreaker
                 cellFrames[i].color = filled ? Rarity(item) : EmptyFrame;
                 cellIcons[i].enabled = filled;
                 if (filled)
-                    cellIcons[i].sprite = inventory.IconFor(item.Slot);
+                    cellIcons[i].sprite = inventory.IconFor(item);
                 bool isMarked = filled && marked.Contains(item.id);
                 cellMarks[i].text = filled ? (inventory.IsEquipped(item) ? "E " : string.Empty) + "L" + item.band + (isMarked ? "\n<color=#8dffa0>JUAL</color>" : string.Empty) : string.Empty;
                 cellButtons[i].interactable = filled;
@@ -352,7 +352,8 @@ namespace SlimeBreaker
             detailTitle.color = Color.Lerp(Rarity(selected), Color.white, 0.35f);
             var current = inventory.Equipped(selected.Slot);
             string compare = worn ? "Sedang dipakai" : current == null ? "Slot " + ItemCatalog.SlotLabels[selected.slot] + " kosong" : "Dipakai: " + current.Name + " (" + current.Stats + ")";
-            detailBody.text = selected.Stats + "\n<size=22><color=#ffffffb0>" + compare + "</color></size>";
+            string effect = selected.relic > 0 ? "\n<size=22><color=#ffd060>" + SideQuest.RelicEffect((Relic)selected.relic) + "</color></size>" : string.Empty;
+            detailBody.text = selected.Stats + effect + "\n<size=22><color=#ffffffb0>" + compare + "</color></size>";
             equipLabel.text = worn ? "Lepas" : "Pakai";
         }
 

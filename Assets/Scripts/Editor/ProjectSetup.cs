@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.43.0";
+        const string AppVersion = "0.44.0";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -2681,17 +2681,17 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             return SavePrefab(root, path);
         }
 
-        /// <summary>Golden exclamation mark: a drop over a ball.</summary>
-        static GameObject QuestMark(Transform parent)
+        /// <summary>Exclamation mark: a drop over a ball.</summary>
+        static GameObject QuestMark(Transform parent, string name, Color color)
         {
-            const string path = "Assets/Art/VFX/Materials/MAT_Quest_Mark.mat";
+            string path = "Assets/Art/VFX/Materials/MAT_" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
                 material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
                 AssetDatabase.CreateAsset(material, path);
             }
-            material.SetColor("_BaseColor", new Color(1f, 0.74f, 0.12f));
+            material.SetColor("_BaseColor", color);
             EditorUtility.SetDirty(material);
             var mark = new GameObject("QuestMark");
             mark.transform.SetParent(parent, false);
@@ -2778,8 +2778,9 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var npc = root.AddComponent<Npc>();
             npc.animator = animator;
             npc.face = visual.AddComponent<HeroFace>();
-            if (name.Contains("_Lead_"))
-                npc.questMark = QuestMark(root.transform);
+            npc.questMark = name.Contains("_Lead_")
+                ? QuestMark(root.transform, "Quest_Mark", new Color(1f, 0.74f, 0.12f))
+                : QuestMark(root.transform, "Errand_Mark", new Color(0.25f, 0.72f, 1f));
             return SavePrefab(root, "Assets/Prefabs/Npc/" + name + ".prefab");
         }
 
@@ -3266,6 +3267,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var inventory = systems.AddComponent<Inventory>();
             inventory.pickupPrefab = itemPickupPrefab != null ? itemPickupPrefab.GetComponent<ItemPickup>() : null;
             inventory.slotIcons = ItemIcons();
+            inventory.relicIcons = Array.ConvertAll(new[] { "Boots", "Robe", "Hat", "Staff", "Pants" }, name => Icon("ICON_Relic_" + name));
             flow.balance = balance;
             flow.run = run;
             flow.upgrades = upgradeManager;
@@ -4129,6 +4131,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
 
             BuildDialogue(uiObject, safe, font, dash.GetComponent<PlayerController>().followCamera);
             BuildTracker(uiObject, safe, font);
+            BuildQuests(uiObject, safe, font);
 
             var player = dash.GetComponent<PlayerController>();
             player.joystick = joystick;
@@ -4403,7 +4406,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 62;
+            PlayerSettings.Android.bundleVersionCode = 63;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
@@ -5014,6 +5017,41 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             director.cameraRig = director.box.cameraRig;
             director.tracker = card.gameObject;
             director.trackerText = label;
+        }
+
+        /// <summary>Two smaller cards under the main quest: the errand of the last town and a secret quest.</summary>
+        static void BuildQuests(GameObject host, Transform safe, Font font)
+        {
+            QuestDirector.Card QuestCard(string name, float y, Color color)
+            {
+                var card = Graphic(safe, name, cardSprite, color);
+                AnchorBox(card.rectTransform, new Vector2(0f, 1f), new Vector2(16f, y), new Vector2(660f, 58f));
+                var icon = Graphic(card.transform, "Icon", null, Color.white);
+                icon.preserveAspect = true;
+                Place(icon.gameObject, card.transform, new Vector2(0.05f, 0.5f), new Vector2(46f, 46f));
+                var label = Text(card.transform, "Text", "", 25, TextAnchor.MiddleLeft, font);
+                label.color = Cream;
+                label.raycastTarget = icon.raycastTarget = card.raycastTarget = false;
+                Stretch(label.rectTransform);
+                label.rectTransform.offsetMin = new Vector2(66f, 0f);
+                card.transform.SetAsFirstSibling();
+                card.gameObject.SetActive(false);
+                return new QuestDirector.Card { root = card.gameObject, icon = icon, text = label };
+            }
+            var director = host.AddComponent<QuestDirector>();
+            host.AddComponent<RelicPowers>();
+            director.box = host.GetComponent<DialogueBox>();
+            director.errandCard = QuestCard("Errand", -372f, new Color(1f, 1f, 1f, 0.88f));
+            director.secretCard = QuestCard("SecretQuest", -434f, new Color(0.86f, 0.72f, 1f, 0.92f));
+            director.things = Array.ConvertAll(Enum.GetNames(typeof(QuestThingKind)), name => Icon("ICON_Quest_" + name));
+
+            var root = new GameObject("PCK_Quest_Thing");
+            var sprite = new GameObject("Icon").AddComponent<SpriteRenderer>();
+            sprite.transform.SetParent(root.transform, false);
+            sprite.sortingOrder = 5;
+            AddRadiance(root.transform);
+            root.AddComponent<QuestThing>().icon = sprite;
+            director.thingPrefab = SavePrefab(root, "Assets/Prefabs/Pickups/PCK_Quest_Thing.prefab");
         }
 
         /// <summary>"Bicara" button above the joystick and the speech box over the bottom of the screen.</summary>

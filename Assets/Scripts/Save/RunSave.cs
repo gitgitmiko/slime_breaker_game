@@ -25,6 +25,8 @@ namespace SlimeBreaker
         public int crystalsOwed;
         /// <summary>Bit per town whose leader has given this run's blessing.</summary>
         public int blessedTowns;
+        /// <summary>By place in <see cref="SideQuest.All"/>.</summary>
+        public QuestState[] quests = Array.Empty<QuestState>();
         public int biome;
         public int weather;
         public int time;

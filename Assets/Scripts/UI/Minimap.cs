@@ -23,6 +23,8 @@ namespace SlimeBreaker
 
         static readonly Color LeaderColor = new Color(1f, 0.8f, 0.2f);
 
+        static readonly Color ErrandColor = new Color(0.3f, 0.8f, 1f);
+
         static Minimap instance;
 
         public RectTransform field;
@@ -224,9 +226,10 @@ namespace SlimeBreaker
                     dots.Add(NewDot());
                 var dot = dots[used++];
                 dot.enabled = true;
-                dot.color = npc.IsLeader ? LeaderColor : Color.white;
+                bool asks = QuestDirector.Instance != null && QuestDirector.Instance.Offers(npc);
+                dot.color = npc.IsLeader ? LeaderColor : asks ? ErrandColor : Color.white;
                 dot.rectTransform.anchoredPosition = OnMap(npc.transform.position);
-                dot.rectTransform.localScale = Vector3.one * (npc.IsLeader ? 1.05f : 0.6f);
+                dot.rectTransform.localScale = Vector3.one * (npc.IsLeader ? 1.05f : asks ? 0.95f : 0.6f);
             }
             for (int i = used; i < dots.Count; i++)
                 dots[i].enabled = false;
@@ -236,9 +239,11 @@ namespace SlimeBreaker
                 MarkLoot(crystal.transform.position, crystal.TintColor, crystal.bossBreaker || crystal.skill == null ? breakerIcon : crystal.skill.icon);
             foreach (var item in ItemPickup.Active)
             {
-                if (item.Item != null && item.Item.Rarity == UpgradeRarity.Ultra)
-                    MarkLoot(item.transform.position, UpgradeRarities.Color(UpgradeRarity.Ultra), item.icon.sprite);
+                if (item.Item != null && item.Glows)
+                    MarkLoot(item.transform.position, UpgradeRarities.Color(item.Item.Rarity), item.icon.sprite);
             }
+            foreach (var thing in QuestThing.Active)
+                MarkLoot(thing.transform.position, thing.Tint, thing.Sprite);
             for (int i = VisibleLoot; i < loot.Count; i++)
                 loot[i].gameObject.SetActive(false);
 

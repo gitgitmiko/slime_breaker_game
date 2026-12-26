@@ -50,6 +50,40 @@ namespace SlimeBreaker.Tests
         }
 
         [Test]
+        public void SideQuestsCoverEveryTownAndPayAboveTheFloor()
+        {
+            for (int id = 0; id < SideQuest.All.Length; id++)
+            {
+                var quest = SideQuest.All[id];
+                foreach (var scene in new[] { quest.offer, quest.done })
+                {
+                    foreach (var (who, text) in scene.lines)
+                    {
+                        Assert.IsTrue("PLVN".Contains(who) || who.Length > 3, "unknown speaker " + who);
+                        Assert.Less(text.Length, 125, "too long for the box: " + text);
+                    }
+                }
+                if (id < SideQuest.Moci)
+                {
+                    Assert.AreEqual(id, quest.town, "one errand per town, in order");
+                    Assert.AreEqual(UpgradeRarity.Legend, quest.Reward(false).Rarity);
+                    Assert.AreEqual(UpgradeRarity.Rare, quest.Reward(true).Rarity);
+                    Assert.IsNotEmpty(quest.BonusText);
+                }
+                else
+                {
+                    var relic = quest.Reward(false);
+                    Assert.AreEqual(UpgradeRarity.Ultra, relic.Rarity);
+                    Assert.AreEqual(quest.slot, ItemCatalog.SlotOf(quest.relic));
+                    Assert.AreEqual(relic.Name, JsonUtility.FromJson<ItemData>(JsonUtility.ToJson(relic)).Name, "a relic survives the save");
+                    Assert.IsNotEmpty(SideQuest.RelicEffect(quest.relic));
+                }
+            }
+            Assert.AreEqual(2, SideQuest.All[0].Reward(false).band, "floor 5 pays level 2");
+            Assert.AreEqual(10, SideQuest.All[9].Reward(false).band);
+        }
+
+        [Test]
         public void HangingAdRequestDoesNotBlockLaterTries()
         {
             var gate = new AdRequestGate();

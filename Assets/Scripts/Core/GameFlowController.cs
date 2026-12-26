@@ -409,6 +409,8 @@ namespace SlimeBreaker
                 data.time = (int)stage.Theme.time;
                 data.themeSeed = stage.Theme.seed;
             }
+            if (QuestDirector.Instance != null)
+                data.quests = QuestDirector.Instance.States;
             Inventory.Instance?.Capture(data);
             var skills = SkillController.Instance;
             if (skills != null && skills.Count > 0)

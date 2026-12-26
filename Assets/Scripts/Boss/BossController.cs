@@ -21,7 +21,9 @@ namespace SlimeBreaker
         public BossKind kind = BossKind.Rock;
 
         public bool Shielded { get; private set; }
-        public bool Enraged => health != null && health.Max > 0 && (float)health.Current / health.Max <= RunRules.BossEnrageHealth;
+        /// <summary>Rages from the first blow (the rival of the secret quest).</summary>
+        [System.NonSerialized] public bool furious;
+        public bool Enraged => furious || health != null && health.Max > 0 && (float)health.Current / health.Max <= RunRules.BossEnrageHealth;
         /// <summary>True while the enrage close-up cutscene is running.</summary>
         public bool EnrageCutscenePlaying { get; private set; }
         /// <summary>How many flashy enrage casts have gone off (for tests and tuning).</summary>

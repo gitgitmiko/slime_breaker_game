@@ -108,7 +108,10 @@ namespace SlimeBreaker
                 if (fromSkill)
                     target.TakeSkillDamage(damage, crit);
                 else
+                {
                     target.TakeDamage(damage, true, true, crit);
+                    RelicPowers.Instance?.Echo(target, damage);
+                }
                 VfxPlayer.Instance?.Play(hitVfx, transform.position);
                 AudioService.Instance?.Play(hitSfx);
                 Destroy(gameObject);

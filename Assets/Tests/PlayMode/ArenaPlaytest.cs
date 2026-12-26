@@ -1708,6 +1708,298 @@ namespace SlimeBreaker.Tests
             Assert.IsTrue(SaveService.Load().storyEnding);
         }
 
+        static Npc Person(string name) => Npc.Active.Find(npc => npc.Person.name == name);
+
+        static IEnumerator Chat(DialogueBox box, string name)
+        {
+            box.Begin(Person(name));
+            Assert.IsTrue(box.Open, name + " does not talk");
+            yield return null;
+            box.End();
+            yield return null;
+        }
+
+        /// <summary>The letter, then the parcel, then what was in it.</summary>
+        IEnumerator TakeParcel(DialogueBox box, int id, string shot)
+        {
+            yield return WaitForScene(box, SideQuest.All[id].done, "the letter of " + SideQuest.All[id].title);
+            yield return Hold(0.8f);
+            Capture(shot + "_letter");
+            box.End();
+            yield return Hold(0.5f);
+            Capture(shot + "_parcel");
+            Assert.AreEqual(2, QuestDirector.Instance.States[id].stage);
+            var parcel = ItemPickup.Active.Find(p => p.Glows && p.Item.slot == (int)SideQuest.All[id].slot && p.Item.relic == (int)SideQuest.All[id].relic);
+            Assert.IsNotNull(parcel, "no parcel");
+            Assert.IsTrue(parcel.Collect());
+        }
+
+        static void SlayOne()
+        {
+            var stage = StageManager.Instance;
+            var slime = Object.Instantiate(stage.spawner.normalPrefab, PlayerHealth.Instance.transform.position + new Vector3(3f, 0f, 3f), Quaternion.identity).GetComponent<EnemyHealth>();
+            slime.TakeDamage(999999);
+        }
+
+        [UnityTest]
+        public IEnumerator AnErrandFromOfferToParcel()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var quests = QuestDirector.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var map = Object.FindAnyObjectByType<Minimap>();
+            stage.spawner.enabled = false;
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(5);
+            yield return Hold(0.6f);
+            var tole = Person("Tole");
+            Assert.IsTrue(quests.Offers(tole));
+            Assert.IsTrue(tole.questMark.activeSelf, "a mark over whoever has an errand");
+            PutHero(tole.transform.position + new Vector3(0.4f, 0f, -1.8f));
+            yield return Hold(0.6f);
+            Capture("70_errand_mark");
+            box.Begin(tole);
+            Assert.AreSame(SideQuest.All[0].offer, box.Scene);
+            yield return Hold(1.6f);
+            Capture("71_errand_offer");
+            box.End();
+            yield return Hold(0.5f);
+            Assert.AreEqual(1, quests.States[0].stage);
+            Assert.IsFalse(quests.Offers(tole));
+            Assert.IsTrue(quests.errandCard.root.activeSelf);
+
+            stage.ForceFloor(6);
+            yield return Hold(0.4f);
+            for (int kills = 0; kills < 400 && QuestThing.Active.Count == 0; kills++)
+                SlayOne();
+            Assert.AreEqual(1, QuestThing.Active.Count, "slimes drop the marbles");
+            yield return Hold(0.6f);
+            Assert.AreEqual(1, map.VisibleLoot, "and the minimap shows them");
+            Capture("72_errand_marble");
+            for (int kills = 0; kills < 900 && quests.States[0].progress < 5; kills++)
+            {
+                SlayOne();
+                foreach (var thing in QuestThing.Active.ToArray())
+                    thing.Touch();
+            }
+            Assert.AreEqual(5, quests.States[0].progress);
+            Assert.AreEqual(1, flow.CaptureRun().quests[0].stage, "saved with the run");
+            yield return TakeParcel(box, 0, "73_errand");
+            var boots = Inventory.Instance.Items.Find(item => item.slot == (int)ItemSlot.Boots && item.band == 2);
+            Assert.AreEqual(UpgradeRarity.Legend, boots.Rarity);
+
+            // Not done before the next town: over.
+            stage.ForceFloor(15);
+            yield return Hold(0.4f);
+            yield return Chat(box, "Safa");
+            Assert.AreEqual(1, quests.States[1].stage);
+            stage.ForceFloor(25);
+            yield return Hold(0.4f);
+            Assert.AreEqual(3, quests.States[1].stage);
+        }
+
+        [UnityTest]
+        public IEnumerator SecretQuestsHideAndPayRelics()
+        {
+            var stage = StageManager.Instance;
+            var quests = QuestDirector.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var hero = PlayerHealth.Instance;
+            var dash = hero.GetComponent<DashController>();
+            // Standing still she would shoot it; that is the difficulty of the real thing.
+            hero.GetComponent<AutoAttackController>().enabled = false;
+            stage.spawner.enabled = false;
+            hero.GiveInvulnerability(9999f);
+
+            // The slime that got away.
+            stage.ForceFloor(5);
+            yield return Hold(0.4f);
+            yield return Chat(box, "Penjaga Jati");
+            Assert.IsNull(quests.Runaway);
+            yield return Chat(box, "Penjaga Jati");
+            Assert.IsNotNull(quests.Runaway, "it hides behind a house now");
+            Vector3 hiding = quests.Runaway.transform.position;
+            PutHero(hiding + (hiding.normalized * 2.6f));
+            yield return Hold(0.5f);
+            Capture("74_moci_hides");
+            PutHero(hiding + hiding.normalized * 1.2f);
+            yield return WaitForScene(box, SideQuest.All[SideQuest.Moci].offer, "found");
+            box.End();
+            Assert.AreEqual(1, quests.States[SideQuest.Moci].stage);
+            stage.ForceFloor(6);
+            yield return Hold(0.6f);
+            var moci = quests.Runaway;
+            Capture("75_moci_tag");
+            moci.GetComponent<EnemyHealth>().TakeSkillDamage(50, false);
+            Assert.IsTrue(moci != null && quests.States[SideQuest.Moci].progress == 0, "skills do not touch it");
+            for (int i = 0; i < 40 && quests.States[SideQuest.Moci].progress < 3; i++)
+            {
+                if (moci != null)
+                    PutHero(moci.transform.position + new Vector3(0.5f, 0f, 0f));
+                dash.QueueDash();
+                yield return Hold(0.35f);
+            }
+            yield return TakeParcel(box, SideQuest.Moci, "76_moci");
+            Assert.IsTrue(RelicPowers.Worn(Relic.Boots) || Inventory.Instance.Items.Exists(item => item.relic == (int)Relic.Boots));
+
+            // The last ember: ten quiet seconds beside the fire.
+            stage.ForceFloor(25);
+            yield return Hold(0.3f);
+            var fire = stage.generator.Town.spots.Find(spot => spot.piece == TownLayout.Piece.Landmark).position;
+            PutHero(Obstacles.Resolve(fire + new Vector3(0f, 0f, -4f), 0.6f));
+            Time.timeScale = 4f;
+            yield return WaitForScene(box, SideQuest.All[SideQuest.Ember].offer, "the ember jumps over");
+            Time.timeScale = 1f;
+            box.End();
+            stage.ForceFloor(29);
+            yield return Hold(0.6f);
+            Capture("77_ember_carried");
+            Assert.AreEqual(1, quests.States[SideQuest.Ember].stage);
+            stage.ForceFloor(31);
+            yield return TakeParcel(box, SideQuest.Ember, "78_ember");
+
+            // The silent oath: the third talk, then a hundred without a scratch.
+            stage.ForceFloor(55);
+            yield return Hold(0.3f);
+            for (int i = 0; i < 3; i++)
+                yield return Chat(box, "Penjaga Senyap");
+            Assert.AreEqual(1, quests.States[SideQuest.Silence].stage);
+            stage.ForceFloor(56);
+            yield return Hold(0.3f);
+            for (int i = 0; i < 100; i++)
+                SlayOne();
+            yield return Hold(2f);
+            yield return TakeCards();
+            yield return TakeParcel(box, SideQuest.Silence, "79_silence");
+            yield return Hold(1f);
+            yield return TakeCards();
+
+            // Budi's song, in the right order of people and of notes.
+            stage.ForceFloor(85);
+            yield return Hold(0.3f);
+            yield return Chat(box, "Ceu Permata");
+            yield return Chat(box, "Mang Pahat");
+            yield return Chat(box, "Kilau");
+            if (quests.States[8].stage == 1 && quests.States[SideQuest.Song].stage == 0)
+                yield return Chat(box, "Kilau");
+            Assert.AreEqual(1, quests.States[SideQuest.Song].stage);
+            stage.ForceFloor(86);
+            yield return Hold(1f);
+            Capture("80_song");
+            yield return Hold(6f);
+            var singers = QuestThing.Active.FindAll(thing => thing.icon.color != Color.white);
+            Assert.AreEqual(4, singers.Count);
+            var melody = (int[])quests.Melody.Clone();
+            singers[(melody[0] + 1) % 4].Touch();
+            Assert.AreEqual(0, quests.States[SideQuest.Song].progress, "a wrong note");
+            yield return Hold(6.3f);
+            foreach (int note in melody)
+                singers[note].Touch();
+            yield return TakeParcel(box, SideQuest.Song, "81_song");
+
+            // Four secrets: the empty chair.
+            Assert.AreEqual(4, quests.SecretsDone);
+            stage.ForceFloor(95);
+            yield return Hold(0.3f);
+            yield return Chat(box, "Nenek Sutra");
+            Assert.AreEqual(1, quests.States[SideQuest.Rival].stage);
+            stage.ForceFloor(96);
+            float wait = 0f;
+            while ((stage.ActiveBoss == BossKind.None || stage.Busy) && wait < 12f)
+            {
+                yield return null;
+                wait += Time.unscaledDeltaTime;
+            }
+            var rival = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
+            Assert.IsNotNull(rival, "the brother waits on floor 96");
+            Assert.IsTrue(rival.GetComponent<BossController>().Enraged, "in a rage from the start");
+            Assert.AreEqual(67500, rival.Max);
+            yield return Hold(3f);
+            Capture("82_rival");
+            rival.TakeDamage(9999999);
+            yield return TakeParcel(box, SideQuest.Rival, "83_rival");
+            Assert.IsNull(ExitPortal.Active, "the floor itself still has to be cleared");
+            Assert.IsFalse(stage.spawner.Paused);
+            Assert.AreEqual(5, Inventory.Instance.Items.FindAll(item => item.relic > 0).Count);
+            foreach (var item in Inventory.Instance.Items.ToArray())
+                if (item.relic > 0)
+                    Inventory.Instance.Equip(item.id);
+            var panel = Object.FindAnyObjectByType<InventoryPanel>(FindObjectsInactive.Include);
+            panel.Open();
+            panel.SelectSlot(0);
+            yield return null;
+            Capture("84_relics_worn");
+            panel.Close();
+        }
+
+        [UnityTest]
+        public IEnumerator RelicsKeepTheirPromises()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var hero = PlayerHealth.Instance;
+            stage.spawner.enabled = false;
+            stage.ForceFloor(2);
+            yield return Hold(0.3f);
+            foreach (Relic relic in System.Enum.GetValues(typeof(Relic)))
+            {
+                if (relic == Relic.None)
+                    continue;
+                var item = ItemCatalog.Create(ItemCatalog.SlotOf(relic), UpgradeRarity.Ultra, 1);
+                item.relic = (int)relic;
+                Assert.IsTrue(Inventory.Instance.Add(item));
+                Assert.IsTrue(RelicPowers.Worn(relic), relic + " is not worn");
+            }
+            EnemyHealth Slime(Vector3 offset)
+            {
+                var slime = Object.Instantiate(stage.spawner.normalPrefab, hero.transform.position + offset, Quaternion.identity).GetComponent<EnemyHealth>();
+                slime.GetComponent<EnemyChaseAI>().enabled = false;
+                slime.SetMaxHealth(1000000);
+                return slime;
+            }
+            // Hat: the first hit is swallowed, the next one lands.
+            int hp = hero.Current;
+            hero.TakeDamage(10);
+            Assert.AreEqual(hp, hero.Current, "the hat takes the first hit");
+            yield return Hold(0.8f);
+            hero.TakeDamage(10);
+            Assert.Less(hero.Current, hp, "and then needs a rest");
+            // Robe and staff.
+            var near = Slime(new Vector3(2f, 0f, 0f));
+            var beside = Slime(new Vector3(3.5f, 0f, 0f));
+            yield return Hold(1.2f);
+            Assert.IsTrue(near.IsBurning, "the robe burns whoever comes near");
+            int before = beside.Current;
+            RelicPowers.Instance.Echo(near, 1000);
+            Assert.AreEqual(before - 400, beside.Current, "the staff echoes");
+            // Boots.
+            hero.GetComponent<DashController>().QueueDash();
+            yield return Hold(0.2f);
+            var chaser = Slime(new Vector3(0.6f, 0f, 0f));
+            yield return Hold(0.2f);
+            Assert.IsTrue(chaser.IsSlowed, "the trail is sticky");
+            Capture("85_relic_trail");
+            // Trousers: the first fall on a floor is free.
+            yield return Hold(0.6f);
+            int lives = hero.Lives;
+            hero.TakeDamage(9999999);
+            Assert.AreEqual(lives, hero.Lives);
+            float wait = 0f;
+            while ((hero.IsDead || hero.IsInvulnerable) && wait < 9f)
+            {
+                yield return null;
+                wait += Time.unscaledDeltaTime;
+            }
+            hero.TakeDamage(9999999);
+            if (hero.Lives == lives && !hero.IsDead)
+            {
+                yield return Hold(1f);
+                hero.TakeDamage(9999999);
+            }
+            Assert.AreEqual(lives - 1, hero.Lives, "the second one is not");
+        }
+
         [UnityTest]
         public IEnumerator ABossDiesInFrontOfTheCamera()
         {

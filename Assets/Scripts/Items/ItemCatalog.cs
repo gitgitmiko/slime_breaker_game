@@ -27,10 +27,12 @@ namespace SlimeBreaker
         public int health;
         public float defense;
         public float speed;
+        /// <summary><see cref="SlimeBreaker.Relic"/> of a secret quest, 0 for everything else.</summary>
+        public int relic;
 
         public ItemSlot Slot => (ItemSlot)slot;
         public UpgradeRarity Rarity => (UpgradeRarity)rarity;
-        public string Name => ItemCatalog.Name(Slot, Rarity);
+        public string Name => relic > 0 ? SideQuest.RelicName((Relic)relic) : ItemCatalog.Name(Slot, Rarity);
         public string Stats => ItemCatalog.Describe(this);
         public int SellValue => ItemCatalog.SellPrice[Mathf.Clamp(rarity, 0, ItemCatalog.SellPrice.Length - 1)];
         /// <summary>Single number for "is this better than what I wear" (same slot only).</summary>
@@ -73,6 +75,15 @@ namespace SlimeBreaker
         };
 
         public static readonly string[] SlotLabels = { "Staff", "Topi", "Baju", "Celana", "Sepatu" };
+
+        public static ItemSlot SlotOf(Relic relic) => relic switch
+        {
+            Relic.Staff => ItemSlot.Staff,
+            Relic.Hat => ItemSlot.Hat,
+            Relic.Robe => ItemSlot.Armor,
+            Relic.Pants => ItemSlot.Pants,
+            _ => ItemSlot.Boots
+        };
 
         public static int Band(int floor) => Mathf.Clamp((Mathf.Max(1, floor) + 9) / 10, 1, 10);
 

@@ -40,7 +40,7 @@ namespace SlimeBreaker
         /// <summary>Damage from a power-up skill. Returns false (and flashes IMMUNE) when the target ignores skills.</summary>
         public bool TakeSkillDamage(int amount, bool crit)
         {
-            if (IsDead)
+            if (IsDead || Struck != null)
                 return false;
             if (ImmuneToSkills)
             {
@@ -58,6 +58,9 @@ namespace SlimeBreaker
             immuneShownAt = Time.time;
             DamagePopup.Show(transform.position + Vector3.up * (HitHeight + 0.6f), 1, DamagePopup.Kind.Immune);
         }
+
+        /// <summary>Set for a slime that is no enemy (Moci): a basic bolt reports here, nothing else touches it.</summary>
+        public Action Struck;
 
         Animator animator;
         Renderer[] renderers;
@@ -253,6 +256,12 @@ namespace SlimeBreaker
         {
             if (IsDead || amount <= 0)
                 return;
+            if (Struck != null)
+            {
+                if (playHitSound)
+                    Struck();
+                return;
+            }
             if (definition != null && definition.incomingDamageScale > 0f && definition.incomingDamageScale < 0.999f)
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * definition.incomingDamageScale));
             Current = Mathf.Max(0, Current - amount);

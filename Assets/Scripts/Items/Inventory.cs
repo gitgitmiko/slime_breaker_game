@@ -16,6 +16,8 @@ namespace SlimeBreaker
         public const int Capacity = 40;
 
         public ItemPickup pickupPrefab;
+        /// <summary>By <see cref="Relic"/>, without None.</summary>
+        public Sprite[] relicIcons;
         /// <summary>Indexed by <see cref="ItemSlot"/>.</summary>
         public Sprite[] slotIcons = new Sprite[ItemCatalog.SlotCount];
 
@@ -53,6 +55,8 @@ namespace SlimeBreaker
             int index = (int)slot;
             return slotIcons != null && index < slotIcons.Length ? slotIcons[index] : null;
         }
+
+        public Sprite IconFor(ItemData item) => item.relic > 0 ? relicIcons[item.relic - 1] : IconFor(item.Slot);
 
         public ItemData Find(int id) => Items.Find(item => item.id == id);
 
@@ -167,7 +171,7 @@ namespace SlimeBreaker
             var ids = new List<int>();
             foreach (var item in Items)
             {
-                if (item.Rarity == rarity && (level <= 0 || item.band == level) && !IsEquipped(item))
+                if (item.relic == 0 && item.Rarity == rarity && (level <= 0 || item.band == level) && !IsEquipped(item))
                     ids.Add(item.id);
             }
             return ids;
@@ -233,7 +237,8 @@ namespace SlimeBreaker
                 Spawn(ItemCatalog.Roll(() => UnityEngine.Random.value, floor), origin);
         }
 
-        public ItemPickup Spawn(ItemData item, Vector3 position)
+        /// <summary><paramref name="gift"/>: the parcel of a quest, which glows whatever its rarity.</summary>
+        public ItemPickup Spawn(ItemData item, Vector3 position, bool gift = false)
         {
             if (pickupPrefab == null || item == null)
                 return null;
@@ -242,7 +247,7 @@ namespace SlimeBreaker
             if (position.magnitude > limit)
                 position = position.normalized * limit;
             var pickup = Instantiate(pickupPrefab, position, Quaternion.identity);
-            pickup.Configure(item, IconFor(item.Slot));
+            pickup.Configure(item, IconFor(item), gift);
             return pickup;
         }
     }

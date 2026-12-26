@@ -52,6 +52,7 @@ namespace SlimeBreaker
         Coroutine entrance;
         Coroutine falling;
         GameObject fallen;
+        System.Action rivalBeaten;
 
         /// <summary>Where the hero stands, out of sight in the south door, before walking in.</summary>
         static readonly Vector3 DoorwayOutside = new Vector3(0f, 0f, -24.6f);
@@ -239,6 +240,36 @@ namespace SlimeBreaker
                 StoryDirector.Instance?.BeginDuel(boss.transform);
         }
 
+        /// <summary>
+        /// A boss in the middle of an ordinary floor (secret quest): the slimes make way until it has fallen, then the floor goes on.
+        /// </summary>
+        public void BeginRival(BossKind kind, System.Action beaten)
+        {
+            rivalBeaten = beaten;
+            StartCoroutine(MeetRival(kind));
+        }
+
+        IEnumerator MeetRival(BossKind kind)
+        {
+            introducing = true;
+            Intermission = true;
+            ActiveBoss = kind;
+            VanishMinions();
+            spawner.Paused = true;
+            var flow = GameFlowController.Instance;
+            flow.BeginBossIntro();
+            flow.ui?.ShowBossWarning(BossCatalog.DisplayName(kind), BossCatalog.Tint(kind), Floor);
+            AudioService.Instance?.Play("bosswarn");
+            AudioService.Instance?.SetBossMusic(true);
+            var boss = SpawnBoss(kind);
+            boss.GetComponent<EnemyHealth>().SetMaxHealth(BossCatalog.HealthForFloor(Floor / RunRules.BossEvery * RunRules.BossEvery));
+            boss.GetComponent<BossController>().furious = true;
+            cameraRig.Focus(boss.transform, 2.5f);
+            yield return new WaitForSecondsRealtime(2.6f);
+            flow.EndBossIntro();
+            introducing = false;
+        }
+
         GameObject SpawnBoss(BossKind kind)
         {
             if (bossPrefab == null)
@@ -324,13 +355,22 @@ namespace SlimeBreaker
             fallen = enemy.gameObject;
             bool final = BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor;
             var boss = enemy.GetComponent<BossController>();
-            yield return boss.Fall(final, () =>
+            // The rival falls asleep like Bao instead of bursting; its relic comes with the letter.
+            bool spared = final || rivalBeaten != null;
+            yield return boss.Fall(spared, () =>
             {
-                if (!final)
+                if (!spared)
                     Inventory.Instance?.DropLoot(enemy, -1f);
             });
             introducing = false;
             falling = null;
+            if (rivalBeaten != null)
+            {
+                spawner.Paused = false;
+                rivalBeaten();
+                rivalBeaten = null;
+                yield break;
+            }
             if (!final)
             {
                 OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
@@ -419,6 +459,7 @@ namespace SlimeBreaker
             Intermission = false;
             introducing = false;
             transitioning = false;
+            rivalBeaten = null;
             ActiveBoss = BossKind.None;
             AudioService.Instance?.SetBossMusic(false);
             ItemPickup.CollectAll();

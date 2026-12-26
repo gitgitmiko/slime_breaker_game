@@ -76,7 +76,7 @@ namespace SlimeBreaker
             {
                 new TownPerson(NpcModel.Leader, "Bu Embun", "Masuk, masuk! Hangatkan tanganmu di api besar kami.", "Kami menjaga api ini bergiliran, siang dan malam.",
                     "Frost Dumpling di lantai 30 membekukan langkahmu. Jangan berdiri diam di barisan paku esnya."),
-                new TownPerson(NpcModel.Grandma, "Nenek Salju", "Dulu aku juga berpetualang, tahu?", "Sampai lantai 31. Lalu lututku bilang cukup."),
+                new TownPerson(NpcModel.Grandma, "Nenek Salju", "Dulu aku juga berpetualang, tahu?", "Sampai lantai 31. Lalu lututku bilang cukup.", "Coba berdiri diam di dekat api besar. Kalau kau sabar, kadang baranya mau ikut."),
                 new TownPerson(NpcModel.Merchant, "Teh Hangat Sari", "Cokelat panas? Teh jahe? Kaus kaki kering?", "Yang paling laku kaus kaki. Selalu kaus kaki."),
                 new TownPerson(NpcModel.Boy, "Beku", "Aku membuat orang-orangan salju, tapi dia mirip slime.", "Jadi kuberi topi. Sekarang dia mirip kamu!"),
                 new TownPerson(NpcModel.Worker, "Pak Cemara", "Kayu bakar cukup untuk semusim lagi.", "Di sini musim cuma satu, jadi hitungannya mudah.")
@@ -142,7 +142,7 @@ namespace SlimeBreaker
                 new TownPerson(NpcModel.Guard, "Kapten Garda", "Garda kerajaan berjaga siang dan malam.", "Kami bukan takut naik ke lantai 100. Kami... menunggu saat yang tepat."),
                 new TownPerson(NpcModel.Merchant, "Nyonya Kukus", "Pangsit kerajaan! Resep asli, kulit setipis awan!", "Raja menghabiskan dua keranjang tiap pagi. Tolong jangan bilang siapa-siapa."),
                 new TownPerson(NpcModel.Girl, "Putri Bakpao", "Kalau Ayah dapat istananya kembali, kamu boleh main ke kamarku.", "Ada perosotannya!"),
-                new TownPerson(NpcModel.Grandma, "Nenek Sutra", "Aku menjahit jubah untuk tiga raja, Nak.", "Yang berikutnya kusiapkan untukmu. Pulanglah dengan selamat.")
+                new TownPerson(NpcModel.Grandma, "Nenek Sutra", "Aku menjahit jubah untuk tiga raja, Nak.", "Yang berikutnya kusiapkan untukmu.", "Di meja Raja ada kursi yang selalu kosong. Datanglah lagi kalau kau sudah menolong mereka yang dilupakan.")
             }
         };
     }

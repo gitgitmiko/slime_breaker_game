@@ -22,7 +22,7 @@ namespace SlimeBreaker
         public bool Talking { get; private set; }
         /// <summary>At the feast: keeps its place and direction.</summary>
         public bool Seated { get; set; }
-        /// <summary>Gold mark over a leader who has something to say.</summary>
+        /// <summary>Gold mark over a leader who has something to say, blue over somebody with an errand.</summary>
         public GameObject questMark;
 
         Quaternion home;
@@ -58,7 +58,9 @@ namespace SlimeBreaker
             float distance = to.magnitude;
             if (questMark != null)
             {
-                bool waits = !Seated && !Talking && StoryDirector.Instance != null && StageManager.Instance != null && StoryDirector.Instance.LeaderWaits(StageManager.Instance.Floor);
+                bool waits = !Seated && !Talking && Person != null && StageManager.Instance != null && (IsLeader
+                    ? StoryDirector.Instance != null && StoryDirector.Instance.LeaderWaits(StageManager.Instance.Floor)
+                    : QuestDirector.Instance != null && QuestDirector.Instance.Offers(this));
                 questMark.SetActive(waits);
                 questMark.transform.localPosition = new Vector3(0f, 2.05f + 0.08f * Mathf.Sin(Time.time * 4f), 0f);
                 questMark.transform.Rotate(0f, 90f * Time.deltaTime, 0f);

@@ -19,6 +19,9 @@ namespace SlimeBreaker
         /// <summary>Raised when HP hits zero but a life was left: the hero falls, then gets back up with full HP.</summary>
         public event Action LifeLost;
 
+        /// <summary>A hit got through.</summary>
+        public event Action Hurt;
+
         /// <summary>Lifesteal shown so far as green numbers over the hero.</summary>
         public int ShownLifesteal { get; private set; }
 
@@ -149,6 +152,12 @@ namespace SlimeBreaker
         {
             if (IsInvulnerable || amount <= 0)
                 return;
+            if (RelicPowers.Instance != null && RelicPowers.Instance.Block())
+            {
+                GiveInvulnerability(0.6f);
+                return;
+            }
+            Hurt?.Invoke();
             var stats = GameFlowController.Instance != null ? GameFlowController.Instance.Stats : null;
             if (stats != null && stats.TotalDamageReduction > 0f)
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f - stats.TotalDamageReduction)));
@@ -169,13 +178,16 @@ namespace SlimeBreaker
 
         void LoseLife()
         {
-            Lives = Mathf.Max(0, Lives - 1);
+            bool caught = RelicPowers.Instance != null && RelicPowers.Instance.Catch();
+            if (!caught)
+                Lives = Mathf.Max(0, Lives - 1);
             IsDead = true;
             Changed?.Invoke();
             Fall();
             if (Lives > 0)
             {
-                LifeLost?.Invoke();
+                if (!caught)
+                    LifeLost?.Invoke();
                 StartCoroutine(GetUp());
                 return;
             }

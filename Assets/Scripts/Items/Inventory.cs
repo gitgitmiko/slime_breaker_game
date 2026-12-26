@@ -87,10 +87,15 @@ namespace SlimeBreaker
             Recompute();
         }
 
-        /// <summary>The strongest item for a slot (<see cref="ItemData.Power"/>); what is worn stays when nothing beats it, null when there is none.</summary>
+        /// <summary>
+        /// The strongest item for a slot (<see cref="ItemData.Power"/>); what is worn stays when nothing beats it, null when there
+        /// is none. A worn relic always stays: its effect does not show in the numbers.
+        /// </summary>
         public ItemData Best(ItemSlot slot)
         {
             var best = Equipped(slot);
+            if (best != null && best.relic > 0)
+                return best;
             foreach (var item in Items)
             {
                 if (item.Slot == slot && (best == null || item.Power > best.Power))

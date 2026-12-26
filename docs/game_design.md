@@ -120,7 +120,7 @@ Data dan naskah di `SideQuest.cs`, jalannya di `QuestDirector.cs`, efek item uni
 | Lagu untuk Budi | Ceu Permata, Mang Pahat, Kilau (kota 85) | hafalkan 6 nada, sentuh 4 kristal berurutan dalam 60 detik | Tongkat Budi: 40% damage bolt ke sekitar |
 | Kursi Kosong | 3 rahasia selesai, lalu Nenek Sutra (kota 95) | boss acak yang mengamuk sejak awal di lantai 96 | Celana Kursi Kosong: 1x per lantai jatuh tanpa kehilangan nyawa |
 
-- Tombol **Pakai terbaik** di inventori (0.44.1) memakai item dengan angka tertinggi di tiap slot (`Inventory.EquipBest`, urutan `ItemData.Power`); efek item unik tidak ikut dihitung.
+- Tombol **Pakai terbaik** di inventori (0.44.1) memakai item dengan angka tertinggi di tiap slot (`Inventory.EquipBest`, urutan `ItemData.Power`); item unik yang sedang dipakai tidak pernah dilepas.
 - Hadiah datang sebagai surat lalu paket bersinar di depan hero, karena kota lama tidak bisa dikunjungi lagi.
 
 ## Minimap, jatuhan, dan kematian boss (0.44.0)

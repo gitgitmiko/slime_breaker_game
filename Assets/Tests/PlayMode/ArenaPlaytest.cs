@@ -2960,6 +2960,15 @@ namespace SlimeBreaker.Tests
             Capture("37_inventory_best");
             panel.bestButton.onClick.Invoke();
             Assert.AreEqual("Item terbaik sudah dipakai.", panel.detailTitle.text);
+            // A worn relic is never taken off for bigger numbers.
+            var relic = ItemCatalog.Create(ItemSlot.Boots, UpgradeRarity.Ultra, 1);
+            relic.relic = (int)Relic.Boots;
+            Assert.IsTrue(inventory.Add(relic));
+            inventory.Equip(relic.id);
+            var faster = Give(ItemSlot.Boots, UpgradeRarity.Ultra, 9);
+            Assert.Greater(faster.Power, relic.Power);
+            panel.bestButton.onClick.Invoke();
+            Assert.IsTrue(inventory.IsEquipped(relic), "the relic stays on");
             panel.Close();
         }
 

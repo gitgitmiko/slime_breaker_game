@@ -19,6 +19,22 @@ namespace SlimeBreaker
             this.lines = lines;
         }
 
+        /// <summary>Small talk: all lines.</summary>
+        public StoryScene Chat() => new StoryScene(null, null, System.Array.ConvertAll(lines, line => Story.Leader + "|" + line));
+
+        /// <summary>A leader's last line, the advice against the next boss.</summary>
+        public StoryScene Hint() => new StoryScene(null, null, Story.Leader + "|" + lines[lines.Length - 1]);
+
+        /// <summary>A scene that ends with the leader's advice.</summary>
+        public StoryScene WithHint(StoryScene scene)
+        {
+            var script = new List<string>();
+            foreach (var (who, text) in scene.lines)
+                script.Add(who + "|" + text);
+            script.Add(Story.Leader + "|" + lines[lines.Length - 1]);
+            return new StoryScene(scene.title, scene.picture, script.ToArray());
+        }
+
         public static TownPerson[] Of(Biome biome) => People[biome];
 
         /// <summary>Colour of the townsfolk's tinted cloth.</summary>
@@ -58,7 +74,7 @@ namespace SlimeBreaker
             },
             [Biome.Snow] = new[]
             {
-                new TownPerson(NpcModel.Leader, "Bu Embun", "Masuk, masuk! Hangatkan tanganmu di api besar kami.", "Api ini belum pernah padam sejak nenek buyutku menyalakannya. Kami bergiliran menjaganya.",
+                new TownPerson(NpcModel.Leader, "Bu Embun", "Masuk, masuk! Hangatkan tanganmu di api besar kami.", "Kami menjaga api ini bergiliran, siang dan malam.",
                     "Frost Dumpling di lantai 30 membekukan langkahmu. Jangan berdiri diam di barisan paku esnya."),
                 new TownPerson(NpcModel.Grandma, "Nenek Salju", "Dulu aku juga berpetualang, tahu?", "Sampai lantai 31. Lalu lututku bilang cukup."),
                 new TownPerson(NpcModel.Merchant, "Teh Hangat Sari", "Cokelat panas? Teh jahe? Kaus kaki kering?", "Yang paling laku kaus kaki. Selalu kaus kaki."),

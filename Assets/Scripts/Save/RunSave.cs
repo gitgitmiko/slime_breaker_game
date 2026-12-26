@@ -23,6 +23,8 @@ namespace SlimeBreaker
         public bool floorCleared;
         /// <summary>Crystals earned whose ad had not been closed yet; the ad and the crystals come after resuming.</summary>
         public int crystalsOwed;
+        /// <summary>Bit per town whose leader has given this run's blessing.</summary>
+        public int blessedTowns;
         public int biome;
         public int weather;
         public int time;

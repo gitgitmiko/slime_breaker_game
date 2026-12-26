@@ -846,5 +846,13 @@
     "triangles": 15856,
     "vertices": 8457,
     "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "TWN_Feast",
+    "file": "Environment/Town/TWN_Feast.fbx",
+    "kind": "static",
+    "triangles": 16490,
+    "vertices": 8573,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
   }
 ]

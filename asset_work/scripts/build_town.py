@@ -24,6 +24,8 @@ FOLDER = "Environment/Town"
 
 # Preview colours; the game's looks are in ProjectSetup.HdLooks under the same names.
 bp.SURFACES.update({
+    "bambooband": ((0.62, 0.44, 0.22, 1), None),
+    "lanternpaper": ((1.0, 0.62, 0.28, 1), None),
     "steamwood": ((0.90, 0.76, 0.52, 1), "TEX_Steamer_Wood"),
     "weave": ((0.86, 0.68, 0.38, 1), "TEX_Bamboo_Weave"),
     "doorred": ((0.66, 0.11, 0.09, 1), None),
@@ -559,6 +561,41 @@ def paver(key, seed):
     return p
 
 
+def feast():
+    """The long table of the last scene, head to the north: cloth, steamers full of buns, bowls and candles."""
+    rng = random.Random(100)
+    p = [box((1.9, 9.0, 0.10), (0, 0, 0.62), "steamwood"), box((1.55, 9.15, 0.03), (0, 0, 0.685), "cloth_white", bevel=0.01), box((0.62, 9.2, 0.035), (0, 0, 0.69), "cloth_red", bevel=0.01)]
+    p += [box((1.55, 0.03, 0.42), (0, s * 4.56, 0.48), "cloth_white", bevel=0.01) for s in (-1, 1)] + [box((0.14, 0.14, 0.6), (x, y, 0.3), "timber") for x in (-0.8, 0.8) for y in (-4.1, -1.4, 1.4, 4.1)]
+    for k in range(6):
+        y, x = -3.9 + k * 1.55, 0.0
+        tall = 1 + k % 2
+        for t in range(tall):
+            z = 0.70 + t * 0.20
+            p += [lathe([(0.36, z), (0.37, z + 0.19)], "steamwood", 20, center=(x, y)), ring(0.37, 0.018, z + 0.10, "bambooband", (x, y), 20)]
+        z = 0.70 + tall * 0.20
+        p.append(lathe([(0.33, z - 0.02), (0.33, z)], "weave", 20, center=(x, y)))
+        for a in range(5):
+            bx, by = x + math.cos(a * math.tau / 5) * 0.19, y + math.sin(a * math.tau / 5) * 0.19
+            p += [ball(0.105, (bx, by, z + 0.05), "cloth_white", scale=(1, 1, 0.8), seg=12, rings=8), ball(0.02, (bx, by, z + 0.135), "cloth_white", seg=6, rings=4)]
+    for k in range(6):
+        y = -4.2 + k * 1.65
+        for s in (-1, 1):
+            p += [lathe([(0.09, 0.70), (0.16, 0.76), (0.17, 0.80)], ("tile_blue", "cloth_red", "tile_teal")[k % 3], 14, center=(s * 0.62, y)), lathe([(0.15, 0.785), (0.14, 0.79)], ("cloth_yellow", "tile_green", "cloth_orange")[(k + 1) % 3], 14, center=(s * 0.62, y))]
+            p.append(ball(0.07, (s * (0.42 + rng.random() * 0.1), y + 0.5, 0.75), ("cloth_red", "cloth_orange", "tile_green")[k % 3], seg=10, rings=6))
+    for y in (-3.1, 0.0, 3.1):
+        for s in (-1, 1):
+            p += [lathe([(0.05, 0.70), (0.045, 0.95)], "cloth_white", 8, center=(s * 0.45, y)), lathe([(0.028, 0.96), (0.035, 1.0), (0.004, 1.09)], "window", 8, center=(s * 0.45, y))]
+    # The seat of honour, high enough for someone round and small.
+    p += [box((0.8, 0.7, 0.55), (0, 5.2, 0.27), "timber"), box((0.7, 0.6, 0.10), (0, 5.2, 0.52), "cloth_red", bevel=0.04), box((0.8, 0.10, 1.25), (0, 5.6, 0.62), "timber"), ball(0.10, (0, 5.6, 1.32), "gilt", seg=12, rings=8)]
+    # A lantern garland overhead.
+    p += [tube([(s * 2.75, y, 0), (s * 2.75, y, 4.1)], 0.06, "timber", 7) for s in (-1, 1) for y in (-4.4, 0.0, 4.4)]
+    for y in (-4.4, 0.0, 4.4):
+        rope = [(x, y, 4.1 - 0.4 * (1 - (x / 2.75) ** 2)) for x in [-2.75 + k * 0.55 for k in range(11)]]
+        p.append(tube(rope, 0.018, "timber", 5))
+        p += [ball(0.15, (x, y, z - 0.18), "lanternpaper", scale=(1, 1, 0.9), seg=12, rings=8) for x, _y, z in rope[1:-1:2]]
+    return p
+
+
 def crates():
     p = [box((0.7, 0.7, 0.7), (0, 0, 0.35), "steamwood"), box((0.55, 0.55, 0.55), (0.72, 0.1, 0.275), "steamwood", rot=(0, 0, 0.3)), box((0.5, 0.5, 0.5), (0.12, 0.02, 0.95), "steamwood", rot=(0, 0, 0.5))]
     p += [box((0.76, 0.06, 0.09), (0, -0.35, z), "timber", bevel=0) for z in (0.08, 0.62)]
@@ -598,6 +635,7 @@ def assets():
         yield f"TWN_{biome}_Stall", lambda m=main, s=second, g=goods: stall(m, s, g), 6.5, 3.0, 1.1
         yield f"TWN_{biome}_Paver", lambda k=pave, s=index: paver(k, 40 + s), 7.0, 5.0, 0.0
     yield "TWN_Storm_Blades", blades, 8.0, 0.5, 0.0
+    yield "TWN_Feast", feast, 14.0, 6.0, 0.8
     yield "TWN_Crates", crates, 4.0, 2.0, 0.5
     yield "TWN_Bench", bench, 4.0, 2.0, 0.5
     yield "TWN_Sign", sign, 4.6, 1.8, 1.0

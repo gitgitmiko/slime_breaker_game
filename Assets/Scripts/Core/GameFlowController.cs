@@ -196,7 +196,7 @@ namespace SlimeBreaker
 
         public bool BeginDialogue()
         {
-            if (State != GameState.Playing)
+            if (State != GameState.Playing && State != GameState.Dialogue)
                 return false;
             State = GameState.Dialogue;
             return true;
@@ -403,6 +403,7 @@ namespace SlimeBreaker
                 data.intermission = stage.Intermission;
                 data.floorCleared = stage.FloorCleared;
                 data.crystalsOwed = stage.CrystalsOwed;
+                data.blessedTowns = StoryDirector.Instance != null ? StoryDirector.Instance.Blessed : 0;
                 data.biome = (int)stage.Theme.biome;
                 data.weather = (int)stage.Theme.weather;
                 data.time = (int)stage.Theme.time;

@@ -22,6 +22,7 @@ namespace SlimeBreaker.Tests
         readonly List<MeshCollider> groundColliders = new List<MeshCollider>();
 
         int originalGraphics;
+        string originalStory;
         bool originalFps60;
 
         [UnitySetUp]
@@ -32,6 +33,10 @@ namespace SlimeBreaker.Tests
             saved.graphicsLevel = GraphicsService.High;
             originalFps60 = saved.fps60;
             saved.fps60 = true;
+            // The story has its own tests; everywhere else it has been seen and stays out of the way.
+            originalStory = JsonUtility.ToJson(saved);
+            saved.storyOpening = true;
+            saved.storyTowns = saved.storyMemories = ~0;
             SaveService.Save(saved);
             UiPop.Instant = true;
             SceneManager.LoadScene("GameArena");
@@ -60,6 +65,11 @@ namespace SlimeBreaker.Tests
             var restored = SaveService.Load();
             restored.graphicsLevel = originalGraphics;
             restored.fps60 = originalFps60;
+            var story = JsonUtility.FromJson<SaveData>(originalStory);
+            restored.storyOpening = story.storyOpening;
+            restored.storyTowns = story.storyTowns;
+            restored.storyMemories = story.storyMemories;
+            restored.storyEnding = story.storyEnding;
             SaveService.Save(restored);
             yield return null;
         }
@@ -1518,6 +1528,205 @@ namespace SlimeBreaker.Tests
             RunSaveService.Clear();
         }
 
+        /// <summary>Picks the first card until no level-up is left.</summary>
+        static IEnumerator TakeCards()
+        {
+            var flow = GameFlowController.Instance;
+            for (int i = 0; i < 10 && flow.State == GameState.LevelUp; i++)
+            {
+                flow.ChooseUpgrade(0);
+                yield return null;
+            }
+            // Every tenth level brings a power-up, and its ad first.
+            var ads = AdService.Instance;
+            ads.adSeconds = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                yield return null;
+                ads.Close();
+            }
+        }
+
+        static void ForgetStory()
+        {
+            var save = SaveService.Load();
+            save.storyOpening = save.storyEnding = false;
+            save.storyTowns = save.storyMemories = 0;
+            SaveService.Save(save);
+        }
+
+        static void PutHero(Vector3 position)
+        {
+            var body = PlayerHealth.Instance.GetComponent<CharacterController>();
+            body.enabled = false;
+            PlayerHealth.Instance.transform.position = position;
+            body.enabled = true;
+        }
+
+        static IEnumerator WaitForScene(DialogueBox box, StoryScene scene, string what)
+        {
+            float wait = 0f;
+            while (box.Scene != scene && wait < 12f)
+            {
+                yield return null;
+                if (GameFlowController.Instance.State == GameState.LevelUp)
+                    GameFlowController.Instance.ChooseUpgrade(0);
+                wait += Time.unscaledDeltaTime;
+            }
+            Assert.AreSame(scene, box.Scene, what);
+        }
+
+        [UnityTest]
+        public IEnumerator TheStoryUnfoldsOnTheWayUp()
+        {
+            ForgetStory();
+            RunSaveService.Clear();
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var director = StoryDirector.Instance;
+            Object.FindAnyObjectByType<EnemySpawner>().enabled = false;
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            Assert.AreEqual("Penyihir", StoryDirector.WitchName, "she does not know her name yet");
+
+            // Opening: once, over its picture, and it can be skipped.
+            yield return WaitForScene(box, Story.Opening, "a new game opens with the story");
+            yield return Hold(2.5f);
+            Assert.IsTrue(box.picture.gameObject.activeSelf);
+            Capture("90_story_opening");
+            box.skip.onClick.Invoke();
+            Assert.IsFalse(box.Open);
+            Assert.IsTrue(SaveService.Load().storyOpening);
+            yield return Hold(0.6f);
+            Assert.AreEqual("Naik ke Desa Jamur (lantai 5)", director.trackerText.text);
+            Capture("91_story_tracker");
+
+            // The town: the door stays shut until its leader has spoken.
+            stage.ForceFloor(5);
+            yield return Hold(0.6f);
+            Assert.IsNull(ExitPortal.Active, "the leader has to be heard first");
+            Assert.AreEqual("Temui Tetua Bolet", director.trackerText.text);
+            var lead = Npc.Active.Find(npc => npc.IsLeader);
+            Assert.IsTrue(lead.questMark.activeSelf, "a mark over the leader");
+            PutHero(lead.transform.position + new Vector3(0.4f, 0f, -1.8f));
+            yield return Hold(0.5f);
+            Capture("92_story_mark");
+            int level = flow.Stats.level;
+            box.talkButton.onClick.Invoke();
+            Assert.AreEqual(Story.Town(0).lines.Length + 1, box.Scene.lines.Length, "the scene ends with the advice");
+            box.Advance();
+            yield return null;
+            yield return null;
+            box.Advance();
+            yield return Hold(1f);
+            Assert.AreEqual("Penyihir", box.nameText.text);
+            Capture("93_story_town");
+            box.skip.onClick.Invoke();
+            yield return null;
+            Assert.IsNotNull(ExitPortal.Active, "now the way is open");
+            yield return TakeCards();
+            Assert.AreEqual(level + StoryDirector.BlessingLevels, flow.Stats.level, "the blessing of the town");
+            Assert.AreEqual(1, flow.CaptureRun().blessedTowns);
+            yield return Hold(0.6f);
+            Assert.AreEqual("Kalahkan Rock Dumpling (lantai 10)", director.trackerText.text);
+            Assert.IsFalse(lead.questMark.activeSelf);
+            box.Begin(lead);
+            Assert.AreEqual(1, box.Scene.lines.Length, "the second time only the advice");
+            box.End();
+            yield return null;
+            Assert.AreEqual(level + StoryDirector.BlessingLevels, flow.Stats.level, "one blessing per run");
+
+            // The first boss carries the first memory: her name.
+            stage.ForceFloor(10);
+            yield return new WaitForSecondsRealtime(4f);
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+                while (enemy != null && enemy.IsBoss && !enemy.IsDead)
+                    enemy.TakeDamage(999999);
+            yield return WaitForScene(box, Story.Memory(1), "the first boss holds the first memory");
+            yield return Hold(1.5f);
+            Capture("94_story_memory");
+            box.End();
+            Assert.AreEqual("Nila", StoryDirector.WitchName);
+            yield return Hold(2.5f);
+            Assert.IsFalse(box.Open, "a memory comes back once");
+            Assert.AreEqual("Naik ke Kota Oasis (lantai 15)", director.trackerText.text);
+        }
+
+        [UnityTest]
+        public IEnumerator TheStoryEndsAtTheTable()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(100);
+            PutHero(new Vector3(0f, 0f, -10f));
+            yield return WaitForScene(box, Story.Duel, "Bao speaks before the last fight");
+            yield return Hold(1.4f);
+            Capture("95_story_duel");
+            box.Advance();
+            yield return null;
+            yield return null;
+            box.Advance();
+            yield return Hold(1.2f);
+            Capture("95_story_duel_nila");
+            box.End();
+            yield return null;
+            yield return null;
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+                while (enemy != null && enemy.IsBoss && !enemy.IsDead)
+                    enemy.TakeDamage(999999);
+            Assert.AreNotEqual(GameState.Victory, flow.State, "the story ends before the run does");
+            yield return WaitForScene(box, Story.Sorry, "forgiveness first");
+            yield return Hold(1.5f);
+            Capture("96_story_sorry");
+            box.End();
+            yield return WaitForScene(box, Story.Feast, "then the feast");
+            Assert.AreEqual(10, Npc.Active.Count, "every town sends its leader");
+            Assert.AreEqual(0, ItemPickup.Active.Count, "no loot lies on the feast table");
+            for (int i = 0; i < Story.Feast.lines.Length; i++)
+            {
+                yield return Hold(i == 0 ? 2.5f : 1.5f);
+                Capture("97_story_feast_" + i.ToString("00"));
+                box.Advance();
+                if (box.Open && !box.LineDone && box.bodyText.text != string.Empty)
+                    continue;
+                if (box.Open && box.LineDone)
+                    box.Advance();
+            }
+            box.End();
+            yield return WaitForScene(box, Story.Finale, "and the last picture");
+            box.End();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(GameState.Victory, flow.State);
+            Assert.IsTrue(SaveService.Load().storyEnding);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryMemoryHasItsPicture()
+        {
+            QuietArena();
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            foreach (var scene in Story.All)
+            {
+                if (scene.picture == null)
+                    continue;
+                Assert.IsTrue(box.Play(scene));
+                Assert.IsTrue(box.picture.gameObject.activeSelf && box.picture.sprite != null, "no picture for " + scene.title);
+                box.Advance();
+                yield return Hold(0.9f);
+                box.Advance();
+                yield return null;
+                Capture("98_picture_" + scene.picture);
+                box.End();
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator TownspeopleTalk()
         {
@@ -1548,6 +1757,7 @@ namespace SlimeBreaker.Tests
                 Assert.IsTrue(lead.Talking);
                 Assert.IsNotEmpty(box.bodyText.text, "the text types itself");
                 Capture("83_talk_" + floor.ToString("00"));
+                Assert.AreEqual(1, box.Scene.lines.Length, "a leader whose story is known only gives advice");
                 int taps = 0;
                 while (box.Open && taps++ < 20)
                 {
@@ -1556,7 +1766,8 @@ namespace SlimeBreaker.Tests
                     yield return null;
                 }
                 Assert.IsFalse(box.Open, "the talk never ends");
-                Assert.AreEqual(lead.Person.lines.Length * 2, taps, 1f, "one tap finishes a line, the next goes on");
+                Assert.AreEqual(2, taps, 1f, "one tap finishes a line, the next goes on");
+                yield return TakeCards();
                 Assert.AreEqual(GameState.Playing, flow.State);
                 yield return null;
                 var rig = Camera.main.GetComponent<FollowCamera>();

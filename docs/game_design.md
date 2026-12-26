@@ -70,8 +70,26 @@ Lantai 5, 15, 25, ... 95 (`RunRules.IsTownFloor`) adalah kota aman: tanpa musuh,
 
 - Denah ada di `TownLayout` (jalan dan titik bangunan sebagai teks); bangunan menghadap jalan terdekat. Model: `asset_work/scripts/build_town.py`.
 - Tiap kota dihuni 5 orang (`TownPerson`): pemimpin yang unik dan 4 warga dari 6 model, bajunya mengikuti warna kota. Model: `build_npc.py`, wajah: `build_hero_face.py` (`TEX_Npc_*`).
-- Mendekat memunculkan tombol **Bicara** (`DialogueBox`): kamera pindah ke samping, teks mengetik sendiri, bibir dan suara mengikuti huruf. Ketuk = selesaikan baris / lanjut. Pemimpin memberi petunjuk jurus boss berikutnya. Quest belum ada.
+- Mendekat memunculkan tombol **Bicara** (`DialogueBox`): kamera pindah ke samping, teks mengetik sendiri, bibir dan suara mengikuti huruf. Ketuk = selesaikan baris / lanjut. Pemimpin memberi petunjuk jurus boss berikutnya.
 - Di minimap, pemimpin = titik emas, warga = titik putih.
+
+## Main story: Topi yang Lupa (0.43.0)
+
+Naskah lengkap ada di `Story.cs` (baris "pembicara|teks"), alurnya dijalankan `StoryDirector`, dan ditampilkan `DialogueBox`.
+
+Nila, penyihir istana, membuat Bao dari adonan bintang sebagai teman Raja Pangsit yang kesepian. Karena semua orang takut pada Bao, ia menuangkan seluruh ingatannya untuk menjadi hati Bao. Mantranya pecah, dan ia berjalan turun sambil melupakan semuanya. Bao membuat "adik-adik" (para boss) untuk mencarinya; masing-masing membawa satu pecahan ingatan Nila.
+
+| Saat | Adegan |
+|---|---|
+| Lantai 1 | Pembuka bergambar |
+| Lantai 5, 15, ... 95 | Percakapan utama dengan pemimpin kota. Pertama kali: pintu utara baru terbuka sesudahnya |
+| Sesudah boss 10-90 | Kenangan 1-9, bergambar. Kenangan 1 mengembalikan namanya: Nila |
+| Lantai 100 | Bao bicara sebelum bertarung; sesudahnya "Pulang", jamuan 3D dengan sepuluh pemimpin, lalu TAMAT |
+
+- Adegan yang sudah dilihat dicatat di save meta (`storyOpening`, `storyTowns`, `storyMemories`) dan tidak mengganggu run berikutnya. Semua adegan bisa dilewati (**Lewati**).
+- Setiap run, bicara dengan pemimpin memberi berkah kota: HP penuh dan +2 level (`RunSave.blessedTowns`), pengganti EXP lantai yang jadi kota. Pemimpin yang menunggu bertanda seru emas.
+- Tujuan main quest tampil di bawah minimap.
+- Ilustrasi: `asset_work/scripts/gflow_story_queue.py`, hasil di `asset_work/output/UI/Story`.
 
 ## Map dan cuaca
 

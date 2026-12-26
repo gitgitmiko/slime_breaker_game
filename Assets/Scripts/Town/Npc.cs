@@ -20,6 +20,10 @@ namespace SlimeBreaker
         public TownPerson Person { get; private set; }
         public bool IsLeader => Person != null && Person.model == NpcModel.Leader;
         public bool Talking { get; private set; }
+        /// <summary>At the feast: keeps its place and direction.</summary>
+        public bool Seated { get; set; }
+        /// <summary>Gold mark over a leader who has something to say.</summary>
+        public GameObject questMark;
 
         Quaternion home;
         bool greeted;
@@ -52,6 +56,15 @@ namespace SlimeBreaker
             Vector3 to = hero.transform.position - transform.position;
             to.y = 0f;
             float distance = to.magnitude;
+            if (questMark != null)
+            {
+                bool waits = !Seated && !Talking && StoryDirector.Instance != null && StageManager.Instance != null && StoryDirector.Instance.LeaderWaits(StageManager.Instance.Floor);
+                questMark.SetActive(waits);
+                questMark.transform.localPosition = new Vector3(0f, 2.05f + 0.08f * Mathf.Sin(Time.time * 4f), 0f);
+                questMark.transform.Rotate(0f, 90f * Time.deltaTime, 0f);
+            }
+            if (Seated)
+                return;
             var facing = home;
             if (Talking && Camera.main != null)
             {

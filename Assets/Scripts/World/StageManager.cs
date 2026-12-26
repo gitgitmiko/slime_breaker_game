@@ -40,6 +40,8 @@ namespace SlimeBreaker
         public int HandledBossTiers { get; private set; }
         /// <summary>A safe floor: no enemies, and the way on is open from the start.</summary>
         public bool InTown => RunRules.IsTownFloor(Floor);
+        /// <summary>Walking through a door or watching a boss arrive.</summary>
+        public bool Busy => transitioning || introducing;
         /// <summary>Crystals waiting behind an ad that has not been closed yet; saved, so closing the game does not skip the ad.</summary>
         public int CrystalsOwed { get; private set; }
         public int RunSeed { get; private set; }
@@ -88,7 +90,7 @@ namespace SlimeBreaker
                 Floor = Mathf.Clamp(resume.floor > 0 ? resume.floor : Mathf.Max(1, resume.stage), 1, RunRules.MaxFloor);
                 FloorKills = Mathf.Max(0, resume.floorKills);
                 bool bossFloor = RunRules.IsBossFloor(Floor);
-                FloorCleared = resume.floorCleared || FloorKills >= RunRules.KillQuota(Floor) && !bossFloor;
+                FloorCleared = resume.floorCleared || FloorKills >= RunRules.KillQuota(Floor) && !bossFloor && !InTown;
                 bool bossWaiting = bossFloor && !FloorCleared;
                 RunSeed = resume.runSeed != 0 ? resume.runSeed : resume.themeSeed;
                 Theme = resume.ToTheme();
@@ -107,6 +109,8 @@ namespace SlimeBreaker
                 // The boss itself is started by Update. Not begun when the game was closed means its ad was still on screen.
                 if (bossWaiting && !resume.intermission)
                     StartCoroutine(ResumeBossAd());
+                else if (InTown && !FloorCleared)
+                    EnterTown();
                 else if (FloorCleared)
                     OfferPortal();
             }
@@ -229,6 +233,8 @@ namespace SlimeBreaker
             flow?.EndBossIntro();
             introducing = false;
             flow?.PersistRun();
+            if (Floor >= RunRules.MaxFloor && boss != null)
+                StoryDirector.Instance?.BeginDuel(boss.transform);
         }
 
         GameObject SpawnBoss(BossKind kind)
@@ -299,7 +305,10 @@ namespace SlimeBreaker
                 }
                 if (BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor)
                 {
-                    GameFlowController.Instance?.EndRun(true);
+                    if (StoryDirector.Instance != null)
+                        StoryDirector.Instance.BeginEnding();
+                    else
+                        GameFlowController.Instance?.EndRun(true);
                     return;
                 }
                 OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
@@ -330,7 +339,19 @@ namespace SlimeBreaker
 
         void EnterTown()
         {
-            OfferPortal("Selamat datang di " + TownLayout.For(Theme.biome).name);
+            string welcome = "Selamat datang di " + TownLayout.For(Theme.biome).name;
+            // The first time through, the way on opens once the leader has been heard.
+            if (StoryDirector.Instance != null && StoryDirector.Instance.TownUnheard(Floor))
+                GameFlowController.Instance?.ui?.ShowToast(welcome, new Color(0.55f, 0.9f, 1f));
+            else
+                OfferPortal(welcome);
+        }
+
+        /// <summary>The leader has spoken: the north door opens (no news if it was open already).</summary>
+        public void OpenTownGate()
+        {
+            if (InTown && !FloorCleared)
+                OfferPortal("Pintu utara terbuka");
         }
 
         void SpawnPortal()

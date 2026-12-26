@@ -290,6 +290,7 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 33/33; PlayMode 64/64; 0.40.1 (versionCode 59): iklan pulih setelah ganti jaringan (diuji di emulator dengan domain iklan diblokir), iklan tidak bisa dilewati dengan menutup game, kamera 3D / 2.5D.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 34/34; PlayMode 64/64; 0.41.0 (versionCode 60): grafis dioptimalkan (resolusi keluaran per level, rem panas, Low tanpa PBR, bayangan sampai ke hero di semua level).
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 35/35; PlayMode 67/67; 0.42.0 (versionCode 61): sepuluh kota (lantai 5, 15, ... 95), 16 model NPC, dialog.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 36/36; PlayMode 70/70; 0.43.0 (versionCode 62): main story "Topi yang Lupa" dari lantai 1 sampai jamuan di lantai 100.
 
 ## Pasang di HP
 

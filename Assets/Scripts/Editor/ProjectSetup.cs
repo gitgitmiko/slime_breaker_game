@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.42.0";
+        const string AppVersion = "0.43.0";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -404,10 +404,11 @@ namespace SlimeBreaker.EditorTools
                 foreach (var part in new[] { "HouseA", "HouseB", "Landmark", "Stall", "Paver" })
                     env["Town" + biome + part] = TownPrefab("TWN_" + biome + "_" + part);
             }
-            foreach (var part in new[] { "Crates", "Bench", "Sign", "Storm_Blades" })
+            foreach (var part in new[] { "Crates", "Bench", "Sign", "Storm_Blades", "Feast" })
                 env["Town" + part] = TownPrefab("TWN_" + part);
             foreach (Biome biome in Enum.GetValues(typeof(Biome)))
                 env["Npc" + biome] = NpcPrefab("NPC_Lead_" + biome, 1f);
+            env["Bao"] = BaoPrefab(bossController);
             foreach (NpcModel model in Enum.GetValues(typeof(NpcModel)))
             {
                 if (model != NpcModel.Leader)
@@ -545,7 +546,12 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                         importer.textureCompression = TextureImporterCompression.Uncompressed;
                         importer.filterMode = FilterMode.Bilinear;
                     }
-                    else if (path.Contains("/Art/"))
+                    else if (path.Contains("/Story/"))
+                    {
+                        importer.maxTextureSize = 2048;
+                        importer.textureCompression = TextureImporterCompression.Compressed;
+                    }
+                    else if (path.Contains("/UI/Art/"))
                     {
                         importer.maxTextureSize = 2048;
                         importer.textureCompression = TextureImporterCompression.CompressedHQ;
@@ -2389,6 +2395,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 root.AddComponent<HatFit>();
                 AddRarityAura(root.transform);
                 AddShield(root);
+                // Her lips move in the story scenes.
+                visual.AddComponent<HeroFace>();
             }
             else
             {
@@ -2631,6 +2639,50 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             return SavePrefab(root, path);
         }
 
+        /// <summary>Golden exclamation mark: a drop over a ball.</summary>
+        static GameObject QuestMark(Transform parent)
+        {
+            const string path = "Assets/Art/VFX/Materials/MAT_Quest_Mark.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", new Color(1f, 0.74f, 0.12f));
+            EditorUtility.SetDirty(material);
+            var mark = new GameObject("QuestMark");
+            mark.transform.SetParent(parent, false);
+            foreach (var (type, y, size) in new[] { (PrimitiveType.Capsule, 0.24f, new Vector3(0.13f, 0.17f, 0.13f)), (PrimitiveType.Sphere, -0.04f, Vector3.one * 0.13f) })
+            {
+                var part = GameObject.CreatePrimitive(type);
+                UnityEngine.Object.DestroyImmediate(part.GetComponent<Collider>());
+                part.transform.SetParent(mark.transform, false);
+                part.transform.localPosition = new Vector3(0f, y, 0f);
+                part.transform.localScale = size;
+                var renderer = part.GetComponent<Renderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            mark.SetActive(false);
+            return mark;
+        }
+
+        /// <summary>Bao without the fight: the boss model at the size of a small child.</summary>
+        static GameObject BaoPrefab(RuntimeAnimatorController controller)
+        {
+            var root = new GameObject("NPC_Bao");
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(LoadModel("Assets/Art/Enemies/SlimeKing/BOSS_SlimeKing.fbx"));
+            visual.transform.SetParent(root.transform, false);
+            visual.transform.localScale *= 0.42f;
+            var animator = visual.GetComponentInChildren<Animator>();
+            if (animator == null)
+                animator = visual.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            return SavePrefab(root, "Assets/Prefabs/Npc/NPC_Bao.prefab");
+        }
+
         static GameObject NpcPrefab(string name, float scale)
         {
             string model = "Assets/Art/Characters/Npc/" + name + ".fbx";
@@ -2684,6 +2736,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var npc = root.AddComponent<Npc>();
             npc.animator = animator;
             npc.face = visual.AddComponent<HeroFace>();
+            if (name.Contains("_Lead_"))
+                npc.questMark = QuestMark(root.transform);
             return SavePrefab(root, "Assets/Prefabs/Npc/" + name + ".prefab");
         }
 
@@ -2697,6 +2751,10 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var bounds = visual.GetComponentInChildren<Renderer>().bounds;
             if (name.EndsWith("Paver"))
                 visual.GetComponentInChildren<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            else if (name.EndsWith("Feast"))
+            {
+                // Guests stand right at it and nobody walks here any more: no collider.
+            }
             else if (name.EndsWith("Blades"))
                 root.AddComponent<Spinner>();
             else
@@ -3271,6 +3329,11 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var ui = BuildHud(player.GetComponent<DashController>(), flow);
             flow.ui = ui;
             stage.fader = ui.fader;
+            var director = ui.GetComponent<StoryDirector>();
+            director.fader = ui.fader;
+            director.generator = generator;
+            director.baoPrefab = env["Bao"];
+            director.feastTable = env["TownFeast"];
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/GameArena.unity");
             AssetDatabase.ImportAsset("Assets/Scenes/GameArena.unity");
             EditorBuildSettings.scenes = new[]
@@ -4000,6 +4063,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             finder.powerLabel = powerArrow.Find("Label") != null ? powerArrow.Find("Label").GetComponent<Text>() : null;
 
             BuildDialogue(uiObject, safe, font, dash.GetComponent<PlayerController>().followCamera);
+            BuildTracker(uiObject, safe, font);
 
             var player = dash.GetComponent<PlayerController>();
             player.joystick = joystick;
@@ -4274,7 +4338,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 61;
+            PlayerSettings.Android.bundleVersionCode = 62;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
@@ -4867,6 +4931,26 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             return tag;
         }
 
+        /// <summary>Main quest line under the minimap, and the director that keeps it.</summary>
+        static void BuildTracker(GameObject host, Transform safe, Font font)
+        {
+            var card = Graphic(safe, "MainQuest", cardSprite, new Color(1f, 1f, 1f, 0.92f));
+            AnchorBox(card.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -304f), new Vector2(610f, 62f));
+            var dot = Graphic(card.transform, "Dot", circleSprite, Gold);
+            Place(dot.gameObject, card.transform, new Vector2(0.05f, 0.5f), new Vector2(18f, 18f));
+            var label = Text(card.transform, "Text", "", 30, TextAnchor.MiddleLeft, font);
+            label.color = Cream;
+            label.raycastTarget = false;
+            Stretch(label.rectTransform);
+            label.rectTransform.offsetMin = new Vector2(56f, 0f);
+            card.transform.SetAsFirstSibling();
+            var director = host.AddComponent<StoryDirector>();
+            director.box = host.GetComponent<DialogueBox>();
+            director.cameraRig = director.box.cameraRig;
+            director.tracker = card.gameObject;
+            director.trackerText = label;
+        }
+
         /// <summary>"Bicara" button above the joystick and the speech box over the bottom of the screen.</summary>
         static void BuildDialogue(GameObject host, Transform safe, Font font, FollowCamera camera)
         {
@@ -4877,14 +4961,31 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             dialogue.talkLabel = dialogue.talkButton.GetComponentInChildren<Text>();
             dialogue.talkLabel.fontSize = 38;
 
-            // The whole screen is one button: a tap anywhere goes on.
+            // The whole screen is one button: a tap anywhere goes on. Outside the safe area too, for the full-screen pictures.
             var panel = new GameObject("Dialogue", typeof(RectTransform), typeof(Image), typeof(Button));
-            panel.transform.SetParent(safe, false);
+            panel.transform.SetParent(safe.parent, false);
             Stretch(panel.GetComponent<RectTransform>());
             ApplyImage(panel.GetComponent<Image>(), whiteSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0f));
             dialogue.panel = panel;
             dialogue.advance = panel.GetComponent<Button>();
             dialogue.advance.transition = Selectable.Transition.None;
+            // Memories: a painted picture (9:16) that always covers the screen.
+            var picture = Graphic(panel.transform, "Picture", null, Color.white);
+            Stretch(picture.rectTransform);
+            var cover = picture.gameObject.AddComponent<AspectRatioFitter>();
+            cover.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            cover.aspectRatio = 720f / 1280f;
+            dialogue.picture = picture;
+            var ribbon = Graphic(panel.transform, "Title", cardSprite, Color.white);
+            Place(ribbon.gameObject, panel.transform, new Vector2(0.5f, 0.815f), new Vector2(940f, 96f));
+            dialogue.titleRibbon = ribbon.gameObject;
+            dialogue.titleText = Text(ribbon.transform, "Text", "", 40, TextAnchor.MiddleCenter, font);
+            dialogue.titleText.fontStyle = FontStyle.Bold;
+            dialogue.titleText.color = Gold;
+            dialogue.titleText.raycastTarget = false;
+            Stretch(dialogue.titleText.rectTransform);
+            var pictureNames = new[] { "Opening", "Memory1", "Memory2", "Memory3", "Memory4", "Memory5", "Memory6", "Memory7", "Memory8", "Memory9", "Sorry", "Feast" };
+            dialogue.pictures = Array.ConvertAll(pictureNames, name => new DialogueBox.Picture { name = name, sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/Story/STORY_" + name + ".png") });
             var box = Graphic(panel.transform, "Box", panelSprite, Color.white);
             Place(box.gameObject, panel.transform, new Vector2(0.5f, 0.15f), new Vector2(1020f, 430f));
             var body = Text(box.transform, "Body", "", 42, TextAnchor.UpperLeft, font);
@@ -4896,6 +4997,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var plate = Graphic(box.transform, "NamePlate", tagSprite, Color.white);
             plate.color = AccentViolet;
             Place(plate.gameObject, box.transform, new Vector2(0.27f, 1f), new Vector2(440f, 84f));
+            dialogue.namePlate = plate.gameObject;
             dialogue.nameText = Text(plate.transform, "Name", "", 40, TextAnchor.MiddleCenter, font);
             dialogue.nameText.fontStyle = FontStyle.Bold;
             dialogue.nameText.color = Gold;
@@ -4908,6 +5010,9 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             Place(next.gameObject, box.transform, new Vector2(0.84f, 0.13f), new Vector2(240f, 50f));
             next.gameObject.AddComponent<UiPulse>();
             dialogue.nextMark = next.gameObject;
+            dialogue.skip = Button(box.transform, "Skip", "Lewati", font, Color.white, ghostSprite);
+            Place(dialogue.skip.gameObject, box.transform, new Vector2(0.86f, 1.02f), new Vector2(230f, 84f));
+            dialogue.skip.GetComponentInChildren<Text>().fontSize = 32;
             panel.SetActive(false);
             dialogue.talkButton.gameObject.SetActive(false);
         }

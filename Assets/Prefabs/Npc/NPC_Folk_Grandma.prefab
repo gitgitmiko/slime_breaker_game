@@ -71,6 +71,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.Npc
   animator: {fileID: 5315740441269390615}
   face: {fileID: 46608883329346877}
+  questMark: {fileID: 0}
 --- !u!1001 &1778878342843003014
 PrefabInstance:
   m_ObjectHideFlags: 0

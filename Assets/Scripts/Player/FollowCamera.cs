@@ -11,6 +11,8 @@ namespace SlimeBreaker
         /// <summary>How far the camera leans toward the hero's travel direction so there is more room to see ahead.</summary>
         public float leadDistance = 1.1f;
         public Camera TargetCamera { get; private set; }
+        /// <summary>Things between the camera and its subject open up; off where they belong in the picture (the feast table).</summary>
+        [System.NonSerialized] public bool seeThrough = true;
         /// <summary>Orbit around the hero, in degrees; set by dragging the screen in 3D mode, always 0 in 2.5D (movement is camera-relative, so it follows).</summary>
         public float Yaw { get; private set; }
         /// <summary>Extra tilt on top of the default camera elevation (positive = more top-down).</summary>
@@ -131,7 +133,7 @@ namespace SlimeBreaker
             Pitch = Mathf.Lerp(Pitch, targetPitch, ease);
             Snap(1f - Mathf.Exp(-follow * dt));
             Shader.SetGlobalVector(SeeThroughId, target.position + new Vector3(0f, 0.7f, 0f));
-            Shader.SetGlobalFloat(SeeThroughRadiusId, 1.7f);
+            Shader.SetGlobalFloat(SeeThroughRadiusId, seeThrough ? 1.7f : 0f);
             if (shake > 0f)
             {
                 shake -= dt;

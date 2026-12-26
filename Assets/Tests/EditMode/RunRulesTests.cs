@@ -29,6 +29,27 @@ namespace SlimeBreaker.Tests
         }
 
         [Test]
+        public void StoryLinesFitTheBoxAndTheQuestLeadsOn()
+        {
+            foreach (var scene in Story.All)
+            {
+                Assert.IsNotEmpty(scene.lines);
+                foreach (var (who, text) in scene.lines)
+                {
+                    Assert.IsTrue("PLBKVN".Contains(who) || who.Length > 3, "unknown speaker " + who);
+                    Assert.Less(text.Length, 125, "too long for the box: " + text);
+                }
+            }
+            Assert.AreEqual("Naik ke Desa Jamur (lantai 5)", StoryDirector.Objective(1, false, false));
+            Assert.AreEqual("Naik ke Desa Jamur (lantai 5)", StoryDirector.Objective(4, true, false));
+            Assert.AreEqual("Temui Tetua Bolet", StoryDirector.Objective(5, false, true));
+            Assert.AreEqual("Kalahkan Rock Dumpling (lantai 10)", StoryDirector.Objective(5, true, false));
+            Assert.AreEqual("Kalahkan Rock Dumpling (lantai 10)", StoryDirector.Objective(10, false, false));
+            Assert.AreEqual("Naik ke Kota Oasis (lantai 15)", StoryDirector.Objective(10, true, false));
+            Assert.AreEqual("Temui Bao di lantai 100", StoryDirector.Objective(96, false, false));
+        }
+
+        [Test]
         public void HangingAdRequestDoesNotBlockLaterTries()
         {
             var gate = new AdRequestGate();

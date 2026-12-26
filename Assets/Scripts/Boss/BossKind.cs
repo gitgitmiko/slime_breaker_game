@@ -31,6 +31,34 @@ namespace SlimeBreaker
             return tier * RunRules.BossHealthPerTier;
         }
 
+        /// <summary>Colours a bare boss model (menu trophies, Bao at the feast) like the fighting one.</summary>
+        public static void Paint(GameObject model, BossKind kind)
+        {
+            var block = new MaterialPropertyBlock();
+            Color body = Tint(kind);
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>())
+            {
+                var materials = renderer.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    var mat = materials[m];
+                    string name = mat != null ? mat.name : string.Empty;
+                    string lower = name.ToLowerInvariant();
+                    renderer.GetPropertyBlock(block, m);
+                    Color part = ColorForMaterial(name, kind, body);
+                    if (part.a > 0.01f)
+                    {
+                        block.SetColor("_BaseColor", part);
+                        block.SetColor("_Color", part);
+                    }
+                    Color selfLit = lower.Contains("star") ? CrownColor * 0.9f : lower.Contains("blush") ? new Color(1f, 0.5f, 0.55f) * 0.3f : Color.black;
+                    block.SetColor("_EmissionColor", selfLit);
+                    block.SetFloat("_Rainbow", kind == BossKind.Royal && mat != null && mat.HasProperty("_Rainbow") ? 1f : 0f);
+                    renderer.SetPropertyBlock(block, m);
+                }
+            }
+        }
+
         public static int ContactDamageForFloor(int floor)
         {
             return RunRules.BossContactDamage(floor);

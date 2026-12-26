@@ -29,5 +29,10 @@ namespace SlimeBreaker
         public int bossesDefeated;
         /// <summary>Furthest floor reached on any run; the menu arena shows that floor's biome.</summary>
         public int highestFloor = 1;
+        /// <summary>Main story already seen: opening, bit per town (0 = floor 5), bit per memory (0 = floor 10), ending.</summary>
+        public bool storyOpening;
+        public int storyTowns;
+        public int storyMemories;
+        public bool storyEnding;
     }
 }

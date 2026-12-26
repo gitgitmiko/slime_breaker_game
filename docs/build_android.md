@@ -291,7 +291,7 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 34/34; PlayMode 64/64; 0.41.0 (versionCode 60): grafis dioptimalkan (resolusi keluaran per level, rem panas, Low tanpa PBR, bayangan sampai ke hero di semua level).
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 35/35; PlayMode 67/67; 0.42.0 (versionCode 61): sepuluh kota (lantai 5, 15, ... 95), 16 model NPC, dialog.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 36/36; PlayMode 70/70; 0.43.0 (versionCode 62): main story "Topi yang Lupa" dari lantai 1 sampai jamuan di lantai 100.
-- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 74/74; 0.44.0 (versionCode 63): side quest dan quest rahasia, minimap potret udara, kilau rune/Ultra, adegan kematian boss.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 74/74; 0.44.0 (versionCode 63) APK + AAB `SLIMEBREAKER_AAB_OK`: side quest dan quest rahasia, minimap potret udara, kilau rune/Ultra, adegan kematian boss.
 
 ## Pasang di HP
 

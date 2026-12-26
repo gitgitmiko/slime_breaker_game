@@ -1,28 +1,30 @@
-# Catatan rilis 0.44.0 (versionCode 63)
+# Catatan rilis produksi 0.44.0 (versionCode 63)
 
-Menggantikan 0.39.1 (tidak diunggah).
+Untuk Play Console → Production. Tempel blok ini di kolom catatan rilis (batas 500 karakter per bahasa). Mencakup semua perubahan sejak rilis produksi 0.38.4.
 
 ```
 <id-ID>
-- Kini potret: joystick untuk jalan, usap joystick untuk dash.
-- Penyihir baru yang berkedip, tertawa, dan melambai.
-- Enam slime dengan cara menyerang berbeda.
-- Setiap boss punya jurus, suara, dan mode rage sendiri.
-- Cerita utama dan side quest di sepuluh kota. Ada yang rahasia!
-- Pilih kamera 3D bebas atau 2.5D tetap.
-- Minimap, efek, hujan, dan suara baru.
-- HP lebih dingin dan lancar di semua grafis.
-- Perbaikan iklan setelah ganti jaringan dan peningkatan permanen.
+Update besar!
+- Kini potret, cukup satu jempol: joystick untuk jalan, usap untuk dash
+- Cerita utama: cari ingatan si penyihir sampai lantai 100
+- Sepuluh kota, warga, dan side quest. Ada yang rahasia!
+- Item Ultra unik dengan efek khusus
+- Enam slime dengan serangan berbeda
+- Tiap boss punya jurus, mode rage, dan adegan kalah sendiri
+- Minimap baru, kamera 3D atau 2.5D
+- HP lebih dingin dan lancar
+- Perbaikan iklan setelah ganti jaringan
 </id-ID>
 <en-US>
-- Now portrait: joystick to walk, swipe it to dash.
-- A new witch who blinks, laughs and waves.
-- Six slimes with their own attacks.
-- Every boss has its own skills, sounds and rage mode.
-- A main story and side quests in ten towns. Some are secret!
-- Choose a free 3D or a fixed 2.5D camera.
-- Minimap, new effects, rain and sounds.
-- Cooler and smoother on every graphics level.
-- Fixed ads after switching networks and permanent upgrades.
+Big update!
+- Now portrait, one thumb: joystick to walk, swipe to dash
+- Main story: find the witch's lost memories up to floor 100
+- Ten towns, townsfolk and side quests. Some are secret!
+- Unique Ultra items with special effects
+- Six slimes with their own attacks
+- Every boss has its own skills, rage mode and defeat scene
+- New minimap, 3D or 2.5D camera
+- Runs cooler and smoother
+- Fixed ads after switching networks
 </en-US>
 ```

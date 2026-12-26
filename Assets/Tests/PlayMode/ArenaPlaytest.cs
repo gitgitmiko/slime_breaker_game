@@ -1929,6 +1929,7 @@ namespace SlimeBreaker.Tests
             panel.Open();
             panel.SelectSlot(0);
             yield return null;
+            Assert.IsFalse(Object.FindAnyObjectByType<Wayfinder>().powerArrow.gameObject.activeSelf, "no arrow over the inventory");
             Capture("84_relics_worn");
             panel.Close();
         }
@@ -2014,6 +2015,8 @@ namespace SlimeBreaker.Tests
             Assert.IsTrue(map.bossMark.enabled, "the boss has its own mark on the minimap");
             Capture("60_minimap_boss");
             var boss = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
+            // Close up, where she would hide its face.
+            PutHero(boss.transform.position + boss.transform.forward * 2.4f);
             boss.TakeDamage(999999);
             float start = Time.realtimeSinceStartup;
             int shot = 0;
@@ -2025,6 +2028,14 @@ namespace SlimeBreaker.Tests
                 Assert.IsTrue(rig.IsFocusing, "the camera stays on the boss");
                 if (at < 3f)
                     Assert.AreEqual(0, ItemPickup.Active.Count, "the loot comes with the burst");
+                if (at > 1f && at < 3f)
+                {
+                    var middle = (Vector2)Camera.main.WorldToViewportPoint(boss.transform.position + Vector3.up);
+                    var witch = (Vector2)Camera.main.WorldToViewportPoint(PlayerHealth.Instance.transform.position + Vector3.up);
+                    Assert.Greater(Mathf.Abs(witch.x - middle.x), 0.28f, "the hero stands before the boss's face");
+                    Vector3 toCamera = Vector3.ProjectOnPlane(Camera.main.transform.position - boss.transform.position, Vector3.up);
+                    Assert.Less(Vector3.Angle(boss.transform.forward, toCamera), 30f, "the boss looks at the player");
+                }
                 Capture("61_boss_death_" + shot++);
             }
             yield return Hold(2f);

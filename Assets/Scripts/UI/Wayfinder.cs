@@ -27,7 +27,8 @@ namespace SlimeBreaker
                 return;
             var camera = Camera.main;
             var hero = PlayerHealth.Instance;
-            if (target == null || camera == null || hero == null)
+            // Behind the inventory, the pause menu and the cards there is nowhere to go.
+            if (target == null || camera == null || hero == null || !GameFlowController.IsPlaying)
             {
                 arrow.gameObject.SetActive(false);
                 return;

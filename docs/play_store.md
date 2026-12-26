@@ -11,7 +11,7 @@
 | 64-bit | ARM64 saja (IL2CPP) |
 | Ikon aplikasi | Adaptive (background + foreground), round, legacy dari `asset_work/output/UI/AppIcon/` |
 | Tanpa izin sensitif | Tidak ada izin lokasi/kamera/mikrofon/kontak; Unity Analytics/Cloud mati. SDK AdMob menambah `INTERNET`, `ACCESS_NETWORK_STATE`, dan `AD_ID` |
-| Ikon 512, feature graphic, screenshot | `asset_work/store/icon_512.png`, `feature_graphic_1024x500.png`, `screenshots/*.png` (1280×720) |
+| Ikon 512, feature graphic, screenshot | `asset_work/store/icon_512.png`, `feature_graphic_1024x500.png`, `screenshots/*.png` (1080×1920, potret, dibingkai dengan `gpc-cli listing frame`) |
 | Situs developer | **https://gitgitdev.my.id** (repo `~/github-repos/gitgitdev-site`). Halaman game: `https://gitgitdev.my.id/dumpling-witch/` |
 | Kebijakan privasi | **https://gitgitdev.my.id/dumpling-witch/privacy/** (ID + EN; sumber di repo situs, `docs/store/privacy-policy.html` hanya salinan lama) |
 | AdMob | Google Mobile Ads 11.5.0 (OpenUPM) + UMP consent. App ID `ca-app-pub-6808667639334235~3733831999`, unit Rewarded `ca-app-pub-6808667639334235/8407574176` (`Continue_Revive`). AAB memakai unit asli; APK sideload dibangun dengan `SB_ADMOB_TEST` dan hanya meminta iklan uji Google. |
@@ -65,23 +65,25 @@ Aplikasi AdMob *Dumpling Witch* sudah dibuat tanpa tautan store. Alur di game: L
 
 **Nama aplikasi** (≤30): `Dumpling Witch`
 
-**Deskripsi singkat** (≤80): `Penyihir chibi vs ribuan slime! Tembus 100 lantai dan kalahkan 10 boss dumpling.`
+**Deskripsi singkat** (≤80): `Penyihir chibi vs ribuan slime! 100 lantai, 10 boss, cerita, dan side quest.`
 
 **Deskripsi lengkap:**
 
 ```
-Jadilah penyihir chibi bertopi raksasa dan hancurkan gelombang slime di arena 3D yang terus berubah!
+Seorang penyihir kecil terbangun di kaki Menara Pangsit tanpa ingatan. Ada yang memanggilnya dari puncak. Naiki 100 lantai, kalahkan gerombolan slime, dan temukan siapa dirinya!
 
-• 100 LANTAI – Setiap lantai butuh lebih banyak slime untuk dikalahkan. Masuk portal untuk naik ke lantai berikutnya.
-• 10 BOSS DUMPLING – Tiap 10 lantai, boss jelly raksasa muncul. Saat HP-nya di bawah 30% ia mengamuk (ENRAGE) dengan skill elemen yang heboh. Bisakah kamu mengalahkan Royal Dumpling pelangi di lantai 100?
+• CERITA UTAMA – Setiap boss menyimpan satu pecahan ingatan. Kumpulkan semuanya, dari pembuka bergambar sampai akhir cerita di lantai 100.
+• 10 KOTA DAN SIDE QUEST – Istirahat di kota yang berbeda di tiap bioma, bicara dengan warganya, dan bantu mereka. Beberapa quest rahasia hanya muncul kalau kamu jeli!
+• 10 BOSS DUMPLING – Tiap 10 lantai, boss jelly raksasa muncul dengan jurusnya sendiri. Saat HP-nya di bawah 30% ia mengamuk (ENRAGE)!
 • SKILL SIHIR – Kumpulkan Cincin Es, Nova Api, Petir Berantai, dan Misil Arkana, lalu naikkan sampai Lv 10.
 • NAIK LEVEL – Pilih 1 dari 3 kartu upgrade setiap naik level: damage, kecepatan, critical, lifesteal, pertahanan, dan lainnya.
-• ITEM & INVENTORI – Staff, topi, baju, celana, dan sepatu dengan rarity Normal, Rare, Legend, sampai Ultra.
-• 10 BIOMA – Hutan, salju, gurun, petir, rawa, bayangan, gunung api, badai, kristal, dan istana kerajaan, dengan cuaca serta siang/malam.
-• 3 NYAWA – Nyawa habis? Lanjutkan perjalananmu atau mulai petualangan baru.
-• Kontrol mudah satu jari: joystick, dash, dan putar kamera dengan geser layar.
-• Tiga tingkat kesulitan: Easy, Normal, Hard.
-• Main offline, tanpa akun.
+• ITEM & INVENTORI – Staff, topi, baju, celana, dan sepatu dengan rarity Normal, Rare, Legend, sampai Ultra, termasuk item unik dengan efek khusus.
+• 10 BIOMA – Hutan, gurun, salju, petir, rawa, bayangan, gunung api, badai, kristal, dan istana kerajaan, dengan cuaca serta siang/malam.
+• 6 JENIS SLIME – Masing-masing menyerang dengan cara berbeda.
+• SATU JEMPOL – Layar potret: joystick untuk jalan, usap untuk dash, geser layar untuk memutar kamera.
+• Tanpa akun.
+
+Iklan tampil saat melanjutkan setelah nyawa habis, saat power-up muncul, dan di lantai boss.
 ```
 
 **English (optional translation):**
@@ -100,6 +102,5 @@ Become a chibi witch with a giant hat and blast waves of slimes in an ever-chang
 • 10 BIOMES – Forest, snow, desert, thunder, swamp, shadow, volcano, storm, crystal and royal palace, with weather and day/night.
 • 3 LIVES – Out of lives? Continue your run or start a new adventure.
 • Easy one-thumb controls: joystick, dash, and swipe to rotate the camera.
-• Three difficulties: Easy, Normal, Hard.
 • Play offline, no account needed.
 ```

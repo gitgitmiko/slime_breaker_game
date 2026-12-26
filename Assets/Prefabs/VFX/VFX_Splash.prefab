@@ -31,7 +31,7 @@ Transform:
   m_Children:
   - {fileID: 290369949046426804}
   - {fileID: 7443926758514786843}
-  - {fileID: 8162227291730578622}
+  - {fileID: 1497413717848849723}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2955132333074334374
@@ -4874,7 +4874,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 68bf25788ded645a5ab03035b00227f8, type: 2}
+  - {fileID: 2100000, guid: dfb27b9361c089433be45c11fad2c828, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4928,7 +4928,7 @@ ParticleSystemRenderer:
   m_MeshWeighting1: 1
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
---- !u!1 &4406844748053929898
+--- !u!1 &3797170908334081458
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -4936,9 +4936,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8162227291730578622}
-  - component: {fileID: 342675889025844058}
-  - component: {fileID: 1085060929940715529}
+  - component: {fileID: 1497413717848849723}
+  - component: {fileID: 1778672257834239116}
+  - component: {fileID: 1112319305522782448}
   m_Layer: 0
   m_Name: Orb
   m_TagString: Untagged
@@ -4946,13 +4946,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8162227291730578622
+--- !u!4 &1497413717848849723
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4406844748053929898}
+  m_GameObject: {fileID: 3797170908334081458}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -4961,13 +4961,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6820754329869676328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!198 &342675889025844058
+--- !u!198 &1778672257834239116
 ParticleSystem:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4406844748053929898}
+  m_GameObject: {fileID: 3797170908334081458}
   serializedVersion: 8
   lengthInSec: 0.3
   simulationSpeed: 1
@@ -9742,14 +9742,14 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
---- !u!199 &1085060929940715529
+--- !u!199 &1112319305522782448
 ParticleSystemRenderer:
   serializedVersion: 7
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4406844748053929898}
+  m_GameObject: {fileID: 3797170908334081458}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -9768,7 +9768,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 178cc72a8f3b3e283a50401a8641d806, type: 2}
+  - {fileID: 2100000, guid: fb1d41c51e5ea28fc975ee580fe5be49, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -14662,7 +14662,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 849488cf61af7430da09a274c25bc2b9, type: 2}
+  - {fileID: 2100000, guid: 147c92f6c4c3c246d86b35e893196000, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

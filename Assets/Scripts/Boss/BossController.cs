@@ -336,6 +336,8 @@ namespace SlimeBreaker
                 float agony = Mathf.Clamp01(t / BurstAt);
                 dusk.Set(Mathf.Lerp(1f, 0.28f, Mathf.Min(t / 0.7f, (FallSeconds - 0.2f - t) / 1f)));
                 rig?.Focus(transform, FallSeconds, gone && !spared ? WideShot : Vector3.Lerp(CloseShot, TightShot, agony), 1.25f, yaw + Mathf.Lerp(-16f, 16f, t / FallSeconds));
+                // It reels round toward the player while it dies.
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, yaw + 180f, 0f), 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
                 if (!dying && t >= 0.3f)
                 {
                     dying = true;
@@ -449,17 +451,30 @@ namespace SlimeBreaker
             quad.GetComponent<Renderer>().SetPropertyBlock(rayBlock);
         }
 
-        /// <summary>Camera angle that looks it in the face, or as near to that as rocks and houses allow.</summary>
+        /// <summary>Camera angle that looks it in the face, or as near to that as the hero, rocks and houses allow.</summary>
         float FaceAngle()
         {
             float front = transform.eulerAngles.y + 180f;
-            foreach (float side in new[] { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 180f })
+            foreach (float side in new[] { 0f, 35f, -35f, 55f, -55f, 75f, -75f, 110f, -110f, 180f })
             {
                 Vector3 eye = transform.position + Quaternion.Euler(0f, front + side, 0f) * CloseShot;
+                // It faces the hero, so up close she stands right in the way.
+                if (HeroBetween(eye))
+                    continue;
                 if (!Physics.CheckSphere(eye, 0.4f, Obstacles.Mask) && !Obstacles.Blocked(transform.position + Vector3.up * 1.3f, eye))
                     return front + side;
             }
             return front;
+        }
+
+        bool HeroBetween(Vector3 eye)
+        {
+            if (PlayerHealth.Instance == null)
+                return false;
+            Vector3 view = Vector3.ProjectOnPlane(eye - transform.position, Vector3.up);
+            Vector3 hero = Vector3.ProjectOnPlane(PlayerHealth.Instance.transform.position - transform.position, Vector3.up);
+            float along = Mathf.Clamp01(Vector3.Dot(hero, view) / view.sqrMagnitude);
+            return along > 0f && (hero - view * along).magnitude < 2.2f;
         }
 
         void LightBreaksOut(Color glow, bool spared)

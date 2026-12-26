@@ -20,6 +20,8 @@ namespace SlimeBreaker
             public Color color;
         }
 
+        static readonly Color LeaderColor = new Color(1f, 0.8f, 0.2f);
+
         static Minimap instance;
 
         public RectTransform field;
@@ -101,9 +103,19 @@ namespace SlimeBreaker
                 dot.rectTransform.anchoredPosition = OnMap(enemy.transform.position);
                 dot.rectTransform.localScale = Vector3.one * (enemy.IsBoss ? 2.2f : 1f);
             }
+            VisibleDots = used;
+            foreach (var npc in Npc.Active)
+            {
+                if (used == dots.Count)
+                    dots.Add(Instantiate(dotTemplate, field));
+                var dot = dots[used++];
+                dot.enabled = true;
+                dot.color = npc.IsLeader ? LeaderColor : Color.white;
+                dot.rectTransform.anchoredPosition = OnMap(npc.transform.position);
+                dot.rectTransform.localScale = Vector3.one * (npc.IsLeader ? 1.6f : 1f);
+            }
             for (int i = used; i < dots.Count; i++)
                 dots[i].enabled = false;
-            VisibleDots = used;
 
             foreach (var ping in pings)
             {

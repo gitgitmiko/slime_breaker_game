@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 69637054574984027}
   - component: {fileID: 8112420291167126174}
-  - component: {fileID: 3460964811331044494}
+  - component: {fileID: 5059507194751376620}
   m_Layer: 8
   m_Name: OBS_Pillar
   m_TagString: Untagged
@@ -55,7 +55,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.8045543, y: 1.6465678, z: 0.7754118}
   m_Center: {x: 0, y: 0.8232839, z: 0}
---- !u!114 &3460964811331044494
+--- !u!114 &5059507194751376620
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -64,7 +64,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2966915719484488048}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 2f6b450bf009184829ba0978dd04eb0a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.Obstacle
   kind: 2

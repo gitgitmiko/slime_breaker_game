@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.41.0";
+        const string AppVersion = "0.42.0";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -399,6 +399,20 @@ namespace SlimeBreaker.EditorTools
             // The arena edge: a woven-bamboo steamer wall (the floor and props stay as they were).
             env["SteamerWall"] = StaticPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Wall.prefab", "Assets/Art/Environment/Dimsum/ENV_Dimsum_Wall.fbx", 3.5f, false);
             env["Lantern"] = LanternPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Lantern.prefab");
+            foreach (Biome biome in Enum.GetValues(typeof(Biome)))
+            {
+                foreach (var part in new[] { "HouseA", "HouseB", "Landmark", "Stall", "Paver" })
+                    env["Town" + biome + part] = TownPrefab("TWN_" + biome + "_" + part);
+            }
+            foreach (var part in new[] { "Crates", "Bench", "Sign", "Storm_Blades" })
+                env["Town" + part] = TownPrefab("TWN_" + part);
+            foreach (Biome biome in Enum.GetValues(typeof(Biome)))
+                env["Npc" + biome] = NpcPrefab("NPC_Lead_" + biome, 1f);
+            foreach (NpcModel model in Enum.GetValues(typeof(NpcModel)))
+            {
+                if (model != NpcModel.Leader)
+                    env["Npc" + model] = NpcPrefab("NPC_Folk_" + model, model == NpcModel.Boy || model == NpcModel.Girl ? 0.78f : 1f);
+            }
             env["ArenaDoor"] = DoorPrefab("Assets/Prefabs/Environment/ENV_Dimsum_Door.prefab");
 
             WireBossSkills(boss, env);
@@ -633,7 +647,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                     int bar = clip.name.LastIndexOf('|');
                     if (bar >= 0)
                         clip.name = clip.name.Substring(bar + 1);
-                    clip.loopTime = clip.name == "Idle" || clip.name == "Run" || clip.name == "Move" || clip.name == "Menu" || clip.name == "MenuIdle";
+                    clip.loopTime = clip.name == "Idle" || clip.name == "Run" || clip.name == "Move" || clip.name == "Menu" || clip.name == "MenuIdle" || clip.name == "Talk";
                     clip.lockRootRotation = true;
                     clip.lockRootHeightY = true;
                     clip.lockRootPositionXZ = true;
@@ -687,6 +701,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 if (mat.name.StartsWith("MAT_hd_", StringComparison.OrdinalIgnoreCase))
                 {
                     ConfigureHdMaterial(mat, mat.name.Substring(7).ToLowerInvariant());
+                    // Houses, lanterns and the wall are taller than the hero: they open up like the leaves when she stands behind one.
+                    SetKeyword(mat, "_SEETHROUGH", AssetDatabase.GetAssetPath(mat).Contains("/Town/") || AssetDatabase.GetAssetPath(mat).Contains("/Dimsum/"));
                     continue;
                 }
                 Color color = Color.white;
@@ -818,6 +834,9 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 {
                     float glow = name.Contains("boot") ? 0.12f : name.Contains("hero_trim") ? 0.2f
                         : name.Contains("hero_skin") || name.Contains("hero_face") ? 0.42f : 0.3f;
+                    // Townspeople stand in lamplight and close to the camera, so they need less of it.
+                    if (name.Contains("npc"))
+                        glow *= 0.4f;
                     mat.EnableKeyword("_EMISSION");
                     var map = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
                     if (map != null)
@@ -885,8 +904,29 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             { "doorred", new HdLook { color = new Color(0.62f, 0.09f, 0.07f), smoothness = 0.62f, metallic = 0f, vertexAO = 0.5f } },
             // Mild in sRGB terms, strong enough for bloom to put a halo round the lamp.
             { "lanternpaper", new HdLook { color = new Color(1f, 0.6f, 0.26f), emission = new Color(1.7f, 0.62f, 0.13f), smoothness = 0.3f, metallic = 0f } },
+            // Towns (build_town.py). Painted things take the pale marble grain, tinted.
+            { "window", new HdLook { color = new Color(1f, 0.8f, 0.42f), emission = new Color(1.25f, 0.52f, 0.11f), smoothness = 0.7f, metallic = 0f } },
+            { "timber", new HdLook { texture = "TEX_Bark_HD", color = new Color(1.25f, 0.82f, 0.55f), vertexAO = 0.5f, bump = 0.5f } },
+            { "plaster", new HdLook { texture = "TEX_Marble_HD", color = new Color(1f, 0.93f, 0.78f), vertexAO = 0.7f, bump = 0.5f, cover = 0.2f } },
+            { "adobe", new HdLook { texture = "TEX_Marble_HD", color = new Color(1f, 0.7f, 0.44f), vertexAO = 0.7f, cover = 0.35f } },
+            { "snowcap", new HdLook { color = new Color(0.93f, 0.96f, 1f), smoothness = 0.35f, metallic = 0f, rim = 0.3f, rimColor = new Color(0.7f, 0.85f, 1f) } },
+            { "copper", new HdLook { texture = "TEX_Marble_HD", color = new Color(0.32f, 0.72f, 0.62f), vertexAO = 0.5f } },
+            { "tile_green", Painted(0.30f, 0.52f, 0.20f) }, { "tile_teal", Painted(0.10f, 0.55f, 0.58f) }, { "tile_blue", Painted(0.18f, 0.34f, 0.78f) }, { "tile_violet", Painted(0.42f, 0.24f, 0.68f) },
+            { "cloth_red", Painted(0.86f, 0.17f, 0.15f) }, { "cloth_orange", Painted(1f, 0.50f, 0.12f) }, { "cloth_blue", Painted(0.24f, 0.50f, 0.92f) }, { "cloth_yellow", Painted(1f, 0.80f, 0.20f) },
+            { "cloth_green", Painted(0.38f, 0.62f, 0.20f) }, { "cloth_violet", Painted(0.58f, 0.32f, 0.86f) }, { "cloth_white", Painted(1f, 0.97f, 0.90f) },
+            { "gilt", new HdLook { color = new Color(1f, 0.68f, 0.2f), smoothness = 0.72f, metallic = 0.25f, vertexAO = 0.4f, rim = 0.4f, rimColor = new Color(1f, 0.85f, 0.5f) } },
+            // Paving stays bare: the biome cover would turn it back into meadow.
+            { "pave_grey", Paving(0.62f, 0.62f, 0.58f) }, { "pave_sand", Paving(1f, 0.74f, 0.48f) }, { "pave_snow", Paving(0.86f, 0.93f, 1f) }, { "pave_slate", Paving(0.42f, 0.50f, 0.58f) },
+            { "pave_dark", Paving(0.34f, 0.28f, 0.46f) }, { "pave_wood", Paving(0.62f, 0.42f, 0.24f) }, { "pave_marble", Paving(1f, 0.98f, 0.93f) },
+            { "slime_glow", new HdLook { color = new Color(0.5f, 1f, 0.3f), emission = new Color(0.5f, 1.6f, 0.25f), smoothness = 0.8f, metallic = 0f } },
+            { "lava_glow", new HdLook { color = new Color(1f, 0.42f, 0.1f), emission = new Color(2.4f, 0.75f, 0.12f), smoothness = 0.6f, metallic = 0f } },
+            { "water", new HdLook { color = new Color(0.25f, 0.62f, 0.85f), emission = new Color(0.02f, 0.10f, 0.16f), smoothness = 0.92f, metallic = 0f, rim = 0.5f, rimColor = new Color(0.8f, 0.95f, 1f) } },
             { "doorbrass", new HdLook { color = new Color(0.95f, 0.68f, 0.24f), smoothness = 0.75f, metallic = 0.85f } },
         };
+
+        static HdLook Painted(float r, float g, float b) => new HdLook { texture = "TEX_Marble_HD", color = new Color(r, g, b), vertexAO = 0.5f, bump = 0.4f, cover = 0.15f };
+
+        static HdLook Paving(float r, float g, float b) => new HdLook { texture = "TEX_Marble_HD", color = new Color(r, g, b), vertexAO = 1f, bump = 0.7f, smoothness = 0.6f };
 
         static void ConfigureHdMaterial(Material mat, string key)
         {
@@ -2591,18 +2631,108 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             return SavePrefab(root, path);
         }
 
+        static GameObject NpcPrefab(string name, float scale)
+        {
+            string model = "Assets/Art/Characters/Npc/" + name + ".fbx";
+            var clips = LoadClips(model);
+            string controllerPath = "Assets/Animations/" + name + ".controller";
+            if (File.Exists(controllerPath))
+                AssetDatabase.DeleteAsset(controllerPath);
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+            controller.AddParameter("Talking", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Wave", AnimatorControllerParameterType.Trigger);
+            var machine = controller.layers[0].stateMachine;
+            AnimatorState State(string clip)
+            {
+                var state = machine.AddState(clip);
+                state.motion = clips[clip];
+                return state;
+            }
+            void Link(AnimatorState from, AnimatorState to, AnimatorConditionMode mode, string parameter)
+            {
+                var link = from.AddTransition(to);
+                link.duration = 0.2f;
+                link.hasExitTime = parameter == null;
+                link.exitTime = 0.95f;
+                if (parameter != null)
+                    link.AddCondition(mode, 0f, parameter);
+            }
+            var idle = State("Idle");
+            var talk = State("Talk");
+            var wave = State("Wave");
+            machine.defaultState = idle;
+            Link(idle, talk, AnimatorConditionMode.If, "Talking");
+            Link(wave, talk, AnimatorConditionMode.If, "Talking");
+            Link(talk, idle, AnimatorConditionMode.IfNot, "Talking");
+            Link(idle, wave, AnimatorConditionMode.If, "Wave");
+            Link(wave, idle, AnimatorConditionMode.If, null);
+
+            var root = new GameObject(name);
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(LoadModel(model));
+            visual.transform.SetParent(root.transform, false);
+            visual.transform.localScale *= scale;
+            var animator = visual.GetComponentInChildren<Animator>();
+            if (animator == null)
+                animator = visual.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            root.layer = Obstacles.Layer;
+            var body = root.AddComponent<CapsuleCollider>();
+            body.radius = 0.32f;
+            body.height = 1.4f * scale;
+            body.center = new Vector3(0f, 0.7f * scale, 0f);
+            var npc = root.AddComponent<Npc>();
+            npc.animator = animator;
+            npc.face = visual.AddComponent<HeroFace>();
+            return SavePrefab(root, "Assets/Prefabs/Npc/" + name + ".prefab");
+        }
+
+        /// <summary>Town piece on an upright root, with a box collider round its walls (not the eaves).</summary>
+        static GameObject TownPrefab(string name)
+        {
+            var root = new GameObject(name);
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(LoadModel("Assets/Art/Environment/Town/" + name + ".fbx"));
+            visual.transform.SetParent(root.transform, false);
+            visual.name = "Visual";
+            var bounds = visual.GetComponentInChildren<Renderer>().bounds;
+            if (name.EndsWith("Paver"))
+                visual.GetComponentInChildren<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            else if (name.EndsWith("Blades"))
+                root.AddComponent<Spinner>();
+            else
+            {
+                float walls = name.Contains("House") ? 0.78f : name.EndsWith("Sign") ? 0.3f : 0.9f;
+                var box = root.AddComponent<BoxCollider>();
+                box.center = new Vector3(bounds.center.x, bounds.size.y * 0.5f, bounds.center.z);
+                box.size = new Vector3(bounds.size.x * walls, bounds.size.y, bounds.size.z * walls);
+                root.AddComponent<Obstacle>().footprint = Mathf.Max(box.size.x, box.size.z) * 0.5f;
+                if (name.Contains("House"))
+                    LightPool(root.transform, new Vector3(0f, 0.05f, box.size.z * 0.5f + 0.9f), 5f);
+            }
+            return SavePrefab(root, "Assets/Prefabs/Environment/Town/" + name + ".prefab");
+        }
+
         /// <summary>Lamp plus its pool of light on the ground: a real light for each would cost too much on a phone.</summary>
         static GameObject LanternPrefab(string path)
         {
             StaticPrefab(path, "Assets/Art/Environment/Dimsum/ENV_Dimsum_Lantern.fbx", 2f, false);
             var root = PrefabUtility.LoadPrefabContents(path);
+            LightPool(root.transform, new Vector3(0f, 0.04f, 0f), 8f);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            PrefabUtility.UnloadPrefabContents(root);
+            return prefab;
+        }
+
+        /// <summary>Warm glow lying on the ground, named "Pool"; towns switch it off by day.</summary>
+        static void LightPool(Transform parent, Vector3 position, float size)
+        {
             var pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
             pool.name = "Pool";
             UnityEngine.Object.DestroyImmediate(pool.GetComponent<Collider>());
-            pool.transform.SetParent(root.transform, true);
-            pool.transform.position = new Vector3(0f, 0.04f, 0f);
+            pool.transform.SetParent(parent, true);
+            pool.transform.position = position;
             pool.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            pool.transform.localScale = Vector3.one * (8f / root.transform.lossyScale.x);
+            pool.transform.localScale = Vector3.one * (size / parent.lossyScale.x);
             var renderer = pool.GetComponent<Renderer>();
             var material = SpriteMaterial("Glow", true);
             material.SetColor("_BaseColor", new Color(1f, 0.55f, 0.2f, 0.55f));
@@ -2610,9 +2740,6 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
-            PrefabUtility.UnloadPrefabContents(root);
-            return prefab;
         }
 
         static void FitHeight(GameObject visual, float expectedHeight)
@@ -2910,6 +3037,21 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 royalColumn = env["RoyalColumn"],
                 lantern = env["Lantern"]
             };
+            var biomes = (Biome[])Enum.GetValues(typeof(Biome));
+            generator.towns = Array.ConvertAll(biomes, biome => new ArenaGenerator.TownKit
+            {
+                houseA = env["Town" + biome + "HouseA"],
+                houseB = env["Town" + biome + "HouseB"],
+                landmark = env["Town" + biome + "Landmark"],
+                stall = env["Town" + biome + "Stall"],
+                paver = env["Town" + biome + "Paver"]
+            });
+            generator.townCrates = env["TownCrates"];
+            generator.townBench = env["TownBench"];
+            generator.townSign = env["TownSign"];
+            generator.windmillBlades = env["TownStorm_Blades"];
+            generator.leaders = Array.ConvertAll(biomes, biome => env["Npc" + biome]);
+            generator.folk = Array.ConvertAll((NpcModel[])Enum.GetValues(typeof(NpcModel)), model => model == NpcModel.Leader ? null : env["Npc" + model]);
             generator.obstaclePrefabs = obstaclePrefabs;
             generator.groundRenderer = groundRenderer;
             generator.forestGround = forestGroundMaterial;
@@ -3097,6 +3239,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
                 Sfx("doorclose", "SFX_DoorClose", 0.55f, 0.3f, 0.03f),
                 Sfx("itemselect", "SFX_ItemSelect", 0.5f, 0.03f, 0.01f),
                 Sfx("equip", "SFX_Equip", 0.7f, 0.05f, 0.03f),
+                Sfx("talk", "SFX_Talk", 0.32f, 0.05f, 0.07f),
                 Sfx("sell", "SFX_Sell", 0.6f, 0.1f, 0.03f),
                 Sfx("discard", "SFX_Discard", 0.6f, 0.05f, 0.03f),
                 Sfx("lifelost", "SFX_LifeLost", 0.8f, 0.3f, 0f),
@@ -3856,6 +3999,8 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             finder.portalLabel = portalArrow.Find("Label") != null ? portalArrow.Find("Label").GetComponent<Text>() : null;
             finder.powerLabel = powerArrow.Find("Label") != null ? powerArrow.Find("Label").GetComponent<Text>() : null;
 
+            BuildDialogue(uiObject, safe, font, dash.GetComponent<PlayerController>().followCamera);
+
             var player = dash.GetComponent<PlayerController>();
             player.joystick = joystick;
             // The hero is a prefab instance: record the override explicitly so the scene keeps the reference.
@@ -4129,7 +4274,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 60;
+            PlayerSettings.Android.bundleVersionCode = 61;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
@@ -4720,6 +4865,51 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             Stretch(text.rectTransform);
             text.rectTransform.offsetMin = new Vector2(0f, 4f);
             return tag;
+        }
+
+        /// <summary>"Bicara" button above the joystick and the speech box over the bottom of the screen.</summary>
+        static void BuildDialogue(GameObject host, Transform safe, Font font, FollowCamera camera)
+        {
+            var dialogue = host.AddComponent<DialogueBox>();
+            dialogue.cameraRig = camera;
+            dialogue.talkButton = Button(safe, "Talk", "Bicara", font, Color.white, greenSprite);
+            Place(dialogue.talkButton.gameObject, safe, new Vector2(0.5f, 0.335f), new Vector2(620f, 112f));
+            dialogue.talkLabel = dialogue.talkButton.GetComponentInChildren<Text>();
+            dialogue.talkLabel.fontSize = 38;
+
+            // The whole screen is one button: a tap anywhere goes on.
+            var panel = new GameObject("Dialogue", typeof(RectTransform), typeof(Image), typeof(Button));
+            panel.transform.SetParent(safe, false);
+            Stretch(panel.GetComponent<RectTransform>());
+            ApplyImage(panel.GetComponent<Image>(), whiteSprite, Image.Type.Simple, new Color(1f, 1f, 1f, 0f));
+            dialogue.panel = panel;
+            dialogue.advance = panel.GetComponent<Button>();
+            dialogue.advance.transition = Selectable.Transition.None;
+            var box = Graphic(panel.transform, "Box", panelSprite, Color.white);
+            Place(box.gameObject, panel.transform, new Vector2(0.5f, 0.15f), new Vector2(1020f, 430f));
+            var body = Text(box.transform, "Body", "", 42, TextAnchor.UpperLeft, font);
+            body.color = Cream;
+            body.raycastTarget = false;
+            body.lineSpacing = 1.1f;
+            Place(body.gameObject, box.transform, new Vector2(0.5f, 0.46f), new Vector2(900f, 270f));
+            dialogue.bodyText = body;
+            var plate = Graphic(box.transform, "NamePlate", tagSprite, Color.white);
+            plate.color = AccentViolet;
+            Place(plate.gameObject, box.transform, new Vector2(0.27f, 1f), new Vector2(440f, 84f));
+            dialogue.nameText = Text(plate.transform, "Name", "", 40, TextAnchor.MiddleCenter, font);
+            dialogue.nameText.fontStyle = FontStyle.Bold;
+            dialogue.nameText.color = Gold;
+            dialogue.nameText.raycastTarget = false;
+            Stretch(dialogue.nameText.rectTransform);
+            var next = Text(box.transform, "Next", "Ketuk  >", 32, TextAnchor.MiddleRight, font);
+            next.fontStyle = FontStyle.Bold;
+            next.color = Gold;
+            next.raycastTarget = false;
+            Place(next.gameObject, box.transform, new Vector2(0.84f, 0.13f), new Vector2(240f, 50f));
+            next.gameObject.AddComponent<UiPulse>();
+            dialogue.nextMark = next.gameObject;
+            panel.SetActive(false);
+            dialogue.talkButton.gameObject.SetActive(false);
         }
 
         /// <summary>Square icon image (keeps its aspect) centred on an anchor of its parent.</summary>

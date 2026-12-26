@@ -192,7 +192,14 @@ namespace SlimeBreaker
             return look;
         }
 
-        public void ApplyTheme(ArenaTheme theme) => Apply(ForTheme(theme));
+        /// <summary>Towns are lit places: a longer exposure where the biome or the night is dark.</summary>
+        public void ApplyTheme(ArenaTheme theme, bool town = false)
+        {
+            var look = ForTheme(theme);
+            if (town)
+                look.exposure += (theme.IsNight ? 0.35f : 0f) + (theme.biome == Biome.Shadow || theme.biome == Biome.Volcano ? 0.5f : 0f);
+            Apply(look);
+        }
 
         /// <summary>Low turns post-processing off (and the cheap surface paths on); Medium drops bloom; High keeps everything.</summary>
         public void SetQuality(int level)

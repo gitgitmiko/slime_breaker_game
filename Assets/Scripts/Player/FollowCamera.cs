@@ -34,6 +34,8 @@ namespace SlimeBreaker
         bool focusing;
         Vector3 focusOffset;
         float focusLookHeight;
+        /// <summary>Orbit angle to go back to after a focus with its own angle.</summary>
+        float? yawToRestore;
         static readonly Vector3 CinematicOffset = new Vector3(0f, 6.4f, -7.4f);
         /// <summary>Tight, low angle used for the boss enrage cutscene.</summary>
         public static readonly Vector3 CloseUpOffset = new Vector3(0f, 3.6f, -5.4f);
@@ -74,6 +76,20 @@ namespace SlimeBreaker
             lead = Vector3.zero;
         }
 
+        /// <summary>Focus seen from a given orbit angle, taking the short way round; the player's own angle comes back afterwards.</summary>
+        public void Focus(Transform subject, float seconds, Vector3 cameraOffset, float look, float yaw)
+        {
+            Focus(subject, seconds, cameraOffset, look);
+            yawToRestore ??= targetYaw;
+            targetYaw = Yaw + Mathf.DeltaAngle(Yaw, yaw);
+        }
+
+        /// <summary>Ends a <see cref="Focus"/> before its time.</summary>
+        public void EndFocus()
+        {
+            focusLeft = 0f;
+        }
+
         void LateUpdate()
         {
             if (focusing)
@@ -85,6 +101,9 @@ namespace SlimeBreaker
                 if (focusLeft <= 0f)
                 {
                     focusing = false;
+                    if (yawToRestore.HasValue)
+                        targetYaw = yawToRestore.Value;
+                    yawToRestore = null;
                     target = storedTarget != null ? storedTarget : target;
                     offset = storedOffset;
                     lookHeight = storedLookHeight;
@@ -101,7 +120,7 @@ namespace SlimeBreaker
             velocity.y = 0f;
             Vector3 wantedLead = Vector3.ClampMagnitude(velocity * 0.22f, leadDistance);
             lead = Vector3.Lerp(lead, wantedLead, 1f - Mathf.Exp(-3f * dt));
-            if (ControlSettings.FixedCamera)
+            if (ControlSettings.FixedCamera && !yawToRestore.HasValue)
             {
                 // Back to the default angle by the short way round.
                 targetYaw = Mathf.Round(targetYaw / 360f) * 360f;

@@ -87,6 +87,7 @@ Shader "SlimeBreaker/Lit"
             #pragma shader_feature_local_fragment _EMISSION
             #pragma shader_feature_local_fragment _TRANSLUCENT
             #pragma shader_feature_local_fragment _COVER
+            #pragma shader_feature_local_fragment _SEETHROUGH
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -159,7 +160,9 @@ Shader "SlimeBreaker/Lit"
                 half4 albedo = albedoTex * _BaseColor;
             #if defined(_ALPHATEST_ON)
                 clip(albedo.a - _Cutoff);
-                // Leaves inside the cone from the character to the camera dissolve in a dither pattern.
+            #endif
+            #if defined(_ALPHATEST_ON) || defined(_SEETHROUGH)
+                // Leaves and houses inside the cone from the character to the camera dissolve in a dither pattern.
                 float3 toCamera = _WorldSpaceCameraPos - _SB_SeeThrough.xyz;
                 float reach = max(length(toCamera), 0.01);
                 float3 fromHero = input.positionWS - _SB_SeeThrough.xyz;

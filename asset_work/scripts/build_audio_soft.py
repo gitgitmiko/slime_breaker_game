@@ -64,6 +64,8 @@ SFX = {
     "SFX_DoorClose": (0.80, 2200, 0.004, [("cc0/door_close_4", -4, 0, 0.9), ("cc0/slam_03", -5, 0.03, 0.4)]),
     # Inventory: a wooden tick for picking (pitched up by rarity), cloth and a buckle for wearing, coins, leather dropped.
     "SFX_ItemSelect": (0.30, 3000, 0.003, [(KALIMBA, 7, 0, 0.7), (POP, 4, 0, 0.4)]),
+    # One syllable of a townsperson: a round pop, pitched per voice.
+    "SFX_Talk": (0.10, 1900, 0.004, [("earshot/fit_pop_lip_pop", -4, 0, 0.7), (DROP, -2, 0, 0.35)]),
     "SFX_Equip": (0.55, 3000, 0.006, [("cc0/OGG_cloth1", 0, 0, 0.8), ("cc0/OGG_dropLeather", 2, 0.10, 0.6), ("cc0/metal_03", -5, 0.16, 0.12)]),
     "SFX_Sell": (0.60, 3600, 0.004, [("cc0/item_coins_02", -2, 0, 0.8), (KALIMBA, 12, 0.05, 0.3)]),
     "SFX_Discard": (0.45, 1800, 0.006, [("cc0/OGG_dropLeather", -4, 0, 0.9), (SWISH, -4, 0, 0.4)]),

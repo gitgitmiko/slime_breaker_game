@@ -155,7 +155,7 @@ namespace SlimeBreaker
             foreach (var generator in FindObjectsByType<ArenaGenerator>(FindObjectsSortMode.None))
             {
                 if (generator.Generations > 0)
-                    generator.Generate(generator.Current);
+                    generator.Generate(generator.Current, generator.Town != null);
             }
         }
 

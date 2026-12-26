@@ -51,6 +51,28 @@ HP boss = 7.500 per tingkat (lantai 10 = 7.500, lantai 20 = 15.000, … lantai 1
 
 **Boss kebal power-up.** Hanya serangan dasar (bolt) yang melukai boss. Skill power-up (Cincin Es, Petir Berantai, Nova Api, Misil Arkana) tidak membidik boss dan sentuhan ke boss memunculkan **IMMUNE** abu-abu; skill tetap melukai minion. Setiap gelombang minion punya peluang **35%** berisi satu **slime emas pembawa** (berkilau emas). Bunuh slime itu untuk menjatuhkan kristal emas **Boss Breaker** (ditunjuk panah power-up). Mengambilnya membuat semua power-up yang dimiliki bisa melukai boss selama **60 detik**. Selama aktif hero memakai aura emas-merah (cincin cahaya di kaki, api naik, percikan, bara tiap 0,45 s) dan HUD menampilkan hitung mundur **BOSS BREAKER Ns**. Hanya satu Boss Breaker beredar sekaligus (pembawa/kristal/efek aktif), dan pembawa hanya muncul jika hero sudah punya minimal satu skill.
 
+## Kota (0.42.0)
+
+Lantai 5, 15, 25, ... 95 (`RunRules.IsTownFloor`) adalah kota aman: tanpa musuh, tanpa kuota, pintu utara langsung terbuka. Satu kota per bioma, memakai tanah, cahaya, dan cuaca bioma itu.
+
+| Lantai | Kota | Bentuk | Bangunan khas | Pemimpin |
+|---|---|---|---|---|
+| 5 | Desa Jamur | lapangan bundar | balai tunggul pohon | Tetua Bolet |
+| 15 | Kota Oasis | jalan pasar panjang | oasis dan obelisk | Saudagar Karim |
+| 25 | Desa Perapian | setengah lingkaran | api besar | Bu Embun |
+| 35 | Kota Penangkal | persimpangan empat blok | menara penangkal petir | Profesor Kilat |
+| 45 | Kampung Kuali | jalan papan berkelok | kuali raksasa | Mbok Kuali |
+| 55 | Kota Gerbang Bulan | jalan besar menyempit | gerbang bulan | Penjaga Luna |
+| 65 | Kota Tempa | alun-alun persegi | landasan di atas lava | Empu Bara |
+| 75 | Desa Kincir | jalan menanjak | kincir angin berputar | Kapten Bayu |
+| 85 | Kota Prisma | segi enam | kristal raksasa | Nona Prisma |
+| 95 | Ibu Kota Pangsit | dua jalan raya dan air mancur | pangsit emas | Raja Pangsit |
+
+- Denah ada di `TownLayout` (jalan dan titik bangunan sebagai teks); bangunan menghadap jalan terdekat. Model: `asset_work/scripts/build_town.py`.
+- Tiap kota dihuni 5 orang (`TownPerson`): pemimpin yang unik dan 4 warga dari 6 model, bajunya mengikuti warna kota. Model: `build_npc.py`, wajah: `build_hero_face.py` (`TEX_Npc_*`).
+- Mendekat memunculkan tombol **Bicara** (`DialogueBox`): kamera pindah ke samping, teks mengetik sendiri, bibir dan suara mengikuti huruf. Ketuk = selesaikan baris / lanjut. Pemimpin memberi petunjuk jurus boss berikutnya. Quest belum ada.
+- Di minimap, pemimpin = titik emas, warga = titik putih.
+
 ## Map dan cuaca
 
 Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lantai. Biome berganti setiap 10 lantai:

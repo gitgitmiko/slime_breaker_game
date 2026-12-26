@@ -38,6 +38,8 @@ namespace SlimeBreaker
         public ArenaTheme Theme { get; private set; }
         public int HandledPowerTiers { get; private set; }
         public int HandledBossTiers { get; private set; }
+        /// <summary>A safe floor: no enemies, and the way on is open from the start.</summary>
+        public bool InTown => RunRules.IsTownFloor(Floor);
         /// <summary>Crystals waiting behind an ad that has not been closed yet; saved, so closing the game does not skip the ad.</summary>
         public int CrystalsOwed { get; private set; }
         public int RunSeed { get; private set; }
@@ -95,12 +97,12 @@ namespace SlimeBreaker
                 if (spawner != null)
                 {
                     spawner.Stage = Floor;
-                    if (bossFloor)
+                    if (bossFloor || InTown)
                         spawner.Paused = true;
                 }
                 ApplyTheme(true);
-                // The boss lands in the middle of the arena, where a resumed hero would be standing.
-                if (bossWaiting)
+                // The boss lands in the middle of the arena, where a resumed hero would be standing; a town has its landmark there.
+                if (bossWaiting || InTown)
                     PlaceHero(DoorwayInside);
                 // The boss itself is started by Update. Not begun when the game was closed means its ad was still on screen.
                 if (bossWaiting && !resume.intermission)
@@ -143,7 +145,7 @@ namespace SlimeBreaker
             walker?.ReleaseWalk();
             entryDoor?.SetOpen(false);
             if (spawner != null)
-                spawner.Paused = RunRules.IsBossFloor(Floor);
+                spawner.Paused = RunRules.IsBossFloor(Floor) || InTown;
         }
 
         void StageHeroOutside()
@@ -326,6 +328,11 @@ namespace SlimeBreaker
             GameFlowController.Instance?.PersistRun();
         }
 
+        void EnterTown()
+        {
+            OfferPortal("Selamat datang di " + TownLayout.For(Theme.biome).name);
+        }
+
         void SpawnPortal()
         {
             if (portalPrefab == null)
@@ -347,7 +354,7 @@ namespace SlimeBreaker
             cameraRig?.Recenter();
             entryDoor?.SetOpen(false, true);
             if (spawner != null)
-                spawner.Paused = RunRules.IsBossFloor(Floor);
+                spawner.Paused = RunRules.IsBossFloor(Floor) || InTown;
         }
 
         /// <summary>Playtest helper: jump to a floor without walking the kill quota.</summary>
@@ -374,7 +381,13 @@ namespace SlimeBreaker
             if (spawner != null)
             {
                 spawner.Stage = Floor;
-                spawner.Paused = false;
+                spawner.Paused = InTown;
+            }
+            if (InTown)
+            {
+                PlaceHero(DoorwayInside);
+                cameraRig?.Recenter();
+                EnterTown();
             }
         }
 
@@ -421,7 +434,9 @@ namespace SlimeBreaker
                 StartCoroutine(fader.FadeIn(0.32f));
             yield return WalkIn();
             transitioning = false;
-            if (!RunRules.IsBossFloor(Floor))
+            if (InTown)
+                EnterTown();
+            else if (!RunRules.IsBossFloor(Floor))
                 GameFlowController.Instance?.ui?.ShowToast("Lantai " + Floor + " — " + Theme.Title, new Color(0.55f, 0.9f, 1f));
             GameFlowController.Instance?.PersistRun();
         }
@@ -462,7 +477,7 @@ namespace SlimeBreaker
 
         void ApplyTheme(bool immediate)
         {
-            generator?.Generate(Theme);
+            generator?.Generate(Theme, RunRules.IsTownFloor(Floor));
             if (immediate)
                 PlaceHero(PlayerHealth.Instance != null ? PlayerHealth.Instance.transform.position : Vector3.zero);
         }

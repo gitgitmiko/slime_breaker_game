@@ -39,7 +39,26 @@ namespace SlimeBreaker
             public GameObject lantern;
         }
 
+        [Serializable]
+        public class TownKit
+        {
+            public GameObject houseA;
+            public GameObject houseB;
+            public GameObject landmark;
+            public GameObject stall;
+            public GameObject paver;
+        }
+
         public PropSet props = new PropSet();
+        /// <summary>Buildings of the safe floors, indexed by <see cref="Biome"/>.</summary>
+        public TownKit[] towns;
+        public GameObject townCrates;
+        public GameObject townBench;
+        public GameObject townSign;
+        public GameObject windmillBlades;
+        /// <summary>Town leaders by <see cref="Biome"/>, townsfolk by <see cref="NpcModel"/> (0, the leader, stays empty).</summary>
+        public GameObject[] leaders;
+        public GameObject[] folk;
         public GameObject[] obstaclePrefabs;
         public Renderer groundRenderer;
         public Material forestGround;
@@ -78,6 +97,10 @@ namespace SlimeBreaker
 
         public ArenaTheme Current { get; private set; }
         public Transform Root { get; private set; }
+        /// <summary>Plan of the town now standing, null in a dungeon.</summary>
+        public TownLayout Town { get; private set; }
+        /// <summary>Buildings, streets and townspeople of the town: nothing else may stand here.</summary>
+        readonly List<(Vector3 at, float radius)> reserved = new List<(Vector3, float)>();
         public int Generations { get; private set; }
         public IReadOnlyList<Obstacle> PlacedObstacles => obstacles;
 
@@ -110,9 +133,10 @@ namespace SlimeBreaker
                 Generate(ArenaTheme.First(2024));
         }
 
-        public void Generate(ArenaTheme theme)
+        public void Generate(ArenaTheme theme, bool town = false)
         {
             Current = theme;
+            Town = town ? TownLayout.For(theme.biome) : null;
             Generations++;
             Clear();
             var rootObject = new GameObject("Arena_" + theme.biome + "_" + theme.weather + "_" + theme.time);
@@ -122,17 +146,29 @@ namespace SlimeBreaker
             ApplyGround(theme);
             ApplyLighting(theme);
             ApplyCover(theme);
+            if (Town != null)
+                PlaceTown(theme, rng);
             PlaceProps(theme, rng);
-            if (placeObstacles)
+            if (placeObstacles && Town == null)
                 PlaceObstacles(theme, rng);
-            if (theme.IsNight)
+            if (theme.IsNight || Town != null)
                 PlaceLanterns(theme);
+            if (Town != null && !theme.IsNight)
+            {
+                foreach (var part in rootObject.GetComponentsInChildren<Transform>())
+                {
+                    if (part.name == "Pool")
+                        part.gameObject.SetActive(false);
+                }
+            }
             TintFoliage(theme);
             CombineScatter();
             SpawnWeather(theme);
             if (theme.IsNight)
                 EnsureHeroLight();
             StaticBatchingUtility.Combine(rootObject);
+            if (Town != null)
+                PlaceMovingParts(theme);
         }
 
         void OnDestroy()
@@ -240,6 +276,7 @@ namespace SlimeBreaker
         {
             obstacles.Clear();
             occupied.Clear();
+            reserved.Clear();
             scatterInstances.Clear();
             foreach (var mesh in combinedMeshes)
             {
@@ -411,6 +448,18 @@ namespace SlimeBreaker
                 // Phones show a tall slice of the arena: the far slimes need more moonlight than the hero's lamp gives.
                 intensity *= 1.5f;
                 ambientBoost *= 1.7f;
+                if (Town != null)
+                {
+                    // Windows and lanterns brighten a town: more of a late evening than a black forest.
+                    intensity *= 1.7f;
+                    ambientBoost *= theme.biome == Biome.Shadow || theme.biome == Biome.Volcano ? 3.2f : 2f;
+                }
+            }
+            else if (Town != null && (theme.biome == Biome.Shadow || theme.biome == Biome.Volcano))
+            {
+                // Black stone under a dark sky: lift it so the houses keep their shape.
+                ambientBoost *= 2.2f;
+                intensity *= 1.3f;
             }
             // Fog distances were authored for a camera 11 m from the hero; the portrait camera stands 15 m away.
             fogStart += 7f;
@@ -418,7 +467,7 @@ namespace SlimeBreaker
             sky *= ambientBoost;
             equator *= ambientBoost;
             groundAmbient *= ambientBoost;
-            PostFx.Instance?.ApplyTheme(theme);
+            PostFx.Instance?.ApplyTheme(theme, Town != null);
             AudioService.Instance?.SetTheme(theme);
 
             if (sun != null)
@@ -506,7 +555,8 @@ namespace SlimeBreaker
             heroLight = lightObject.AddComponent<Light>();
             heroLight.type = LightType.Point;
             heroLight.range = 13f;
-            heroLight.intensity = 3.4f;
+            // In a town she stands face to face with people, who would burn out in her full light.
+            heroLight.intensity = Town != null ? 1.3f : 3.4f;
             heroLight.color = new Color(1f, 0.85f, 0.6f);
             heroLight.shadows = LightShadows.None;
         }
@@ -673,6 +723,8 @@ namespace SlimeBreaker
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
                 float radius = Mathf.Lerp(minRadius, maxRadius, Mathf.Sqrt((float)rng.NextDouble()));
                 var position = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                if (InKeepClear(position))
+                    continue;
                 var instance = Place(prefab, position, (float)rng.NextDouble() * 360f, 0.8f + (float)rng.NextDouble() * 0.5f, false);
                 if (!IsSolidProp(prefab.name))
                     scatterInstances.Add(instance);
@@ -702,7 +754,7 @@ namespace SlimeBreaker
             return n.Contains("tree") || n.Contains("rock") || n.Contains("pillar") || n.Contains("boulder")
                 || n.Contains("boundary") || n.Contains("cactus") || n.Contains("icespike") || n.Contains("spire")
                 || n.Contains("obelisk") || n.Contains("arch") || n.Contains("column") || n.Contains("root")
-                || n.Contains("lantern");
+                || n.Contains("lantern") || n.StartsWith("twn_") && !n.EndsWith("paver");
         }
 
         static Obstacle.Kind KindFromName(string name)
@@ -843,8 +895,83 @@ namespace SlimeBreaker
             }
         }
 
+        /// <summary>Pavement first, then the buildings on their spots, each turned to the nearest street.</summary>
+        void PlaceTown(ArenaTheme theme, System.Random rng)
+        {
+            var kit = towns[(int)theme.biome];
+            foreach (var line in Town.streets)
+            {
+                for (int i = 0; i + 1 < line.Length; i++)
+                {
+                    Vector3 along = line[i + 1] - line[i];
+                    int steps = Mathf.Max(1, Mathf.RoundToInt(along.magnitude / 3f));
+                    for (int k = 0; k < steps; k++)
+                    {
+                        Vector3 at = line[i] + along * ((k + 0.5f) / steps);
+                        Place(kit.paver, at, rng.Next(4) * 90f + 20f * (float)rng.NextDouble(), 0.9f, false);
+                        reserved.Add((at, 1.7f));
+                    }
+                }
+            }
+            foreach (var spot in Town.spots)
+            {
+                reserved.Add((spot.position, TownLayout.Radius(spot.piece)));
+                GameObject prefab = spot.piece switch
+                {
+                    TownLayout.Piece.HouseA => kit.houseA,
+                    TownLayout.Piece.HouseB => kit.houseB,
+                    TownLayout.Piece.Landmark => kit.landmark,
+                    TownLayout.Piece.Stall => kit.stall,
+                    TownLayout.Piece.Crates => townCrates,
+                    TownLayout.Piece.Bench => townBench,
+                    TownLayout.Piece.Sign => townSign,
+                    _ => null
+                };
+                if (prefab != null)
+                    Place(prefab, spot.position, TownYaw(spot), IsBuilding(spot.piece) ? BuildingScale : 1f, true);
+            }
+        }
+
+        const float BuildingScale = 1.2f;
+        static bool IsBuilding(TownLayout.Piece piece) => piece == TownLayout.Piece.HouseA || piece == TownLayout.Piece.HouseB || piece == TownLayout.Piece.Landmark;
+
+        float TownYaw(TownLayout.Spot spot)
+        {
+            // The landmark looks at whoever comes in from the south.
+            Vector3 to = spot.piece == TownLayout.Piece.Landmark ? Vector3.back : Town.NearestStreet(spot.position) - spot.position;
+            return to.sqrMagnitude < 0.01f ? 180f : Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Things static batching would freeze.</summary>
+        void PlaceMovingParts(ArenaTheme theme)
+        {
+            var people = TownPerson.Of(theme.biome);
+            int next = 0;
+            foreach (var spot in Town.spots)
+            {
+                if (spot.piece != TownLayout.Piece.Npc)
+                    continue;
+                var person = people[next++];
+                var prefab = person.model == NpcModel.Leader ? leaders[(int)theme.biome] : folk[(int)person.model];
+                Instantiate(prefab, spot.position, Quaternion.Euler(0f, TownYaw(spot), 0f), Root).GetComponent<Npc>().Setup(person, TownPerson.Cloth(theme.biome));
+            }
+            if (theme.biome == Biome.Storm && windmillBlades != null)
+            {
+                foreach (var spot in Town.spots)
+                {
+                    if (spot.piece == TownLayout.Piece.Landmark)
+                        Instantiate(windmillBlades, spot.position + Quaternion.Euler(0f, TownYaw(spot), 0f) * new Vector3(0f, 3.55f, 1.5f) * BuildingScale, Quaternion.Euler(0f, TownYaw(spot), 0f), Root).transform.localScale *= BuildingScale;
+                }
+            }
+        }
+
         bool InKeepClear(Vector3 position, float margin = 0f)
         {
+            foreach (var (at, radius) in reserved)
+            {
+                if ((at - position).sqrMagnitude < (radius + margin) * (radius + margin))
+                    return true;
+            }
             if (keepClearRadius <= 0f)
                 return false;
             var offset = position - keepClearCenter;
@@ -909,7 +1036,8 @@ namespace SlimeBreaker
                     }
                 }
             }
-            Root.gameObject.AddComponent<NightLamps>().spots = lamps;
+            if (theme.IsNight)
+                Root.gameObject.AddComponent<NightLamps>().spots = lamps;
         }
 
         /// <summary>Returns true when a disc at the position overlaps a generated obstacle; used by spawners.</summary>

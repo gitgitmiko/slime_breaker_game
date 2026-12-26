@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1603975815987652225}
   - component: {fileID: 7092314325961214042}
-  - component: {fileID: 8441446153218820742}
+  - component: {fileID: 4963228592193775802}
   m_Layer: 8
   m_Name: OBS_Cactus
   m_TagString: Untagged
@@ -57,7 +57,7 @@ CapsuleCollider:
   m_Height: 1.6036001
   m_Direction: 1
   m_Center: {x: 0, y: 0.8018001, z: 0}
---- !u!114 &8441446153218820742
+--- !u!114 &4963228592193775802
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -66,12 +66,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 1083445737108714465}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 2f6b450bf009184829ba0978dd04eb0a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.Obstacle
   kind: 1
   footprint: 0.7
-  allowedBiomes: 
+  allowedBiomes: 02000000
 --- !u!1001 &24055655827735115
 PrefabInstance:
   m_ObjectHideFlags: 0

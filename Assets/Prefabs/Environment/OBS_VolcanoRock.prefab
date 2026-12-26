@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5375037620175331871}
   - component: {fileID: 139909894127915944}
-  - component: {fileID: 9206011739413178773}
+  - component: {fileID: 4661268889960281008}
   m_Layer: 8
   m_Name: OBS_VolcanoRock
   m_TagString: Untagged
@@ -55,7 +55,7 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.56408095
   m_Center: {x: 0, y: 0.3163721, z: 0}
---- !u!114 &9206011739413178773
+--- !u!114 &4661268889960281008
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -64,12 +64,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 3575445118875510286}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 2f6b450bf009184829ba0978dd04eb0a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.Obstacle
   kind: 0
   footprint: 1.05
-  allowedBiomes: 
+  allowedBiomes: 06000000
 --- !u!1001 &3214042684046331435
 PrefabInstance:
   m_ObjectHideFlags: 0

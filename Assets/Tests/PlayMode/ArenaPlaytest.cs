@@ -1406,6 +1406,201 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
+        public IEnumerator EveryBiomeHasItsOwnSafeTown()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            var names = new HashSet<string>();
+            var faults = new List<string>();
+            void Check(bool good, string fault)
+            {
+                if (!good)
+                    faults.Add(fault);
+            }
+            for (int floor = 5; floor < 100; floor += 10)
+            {
+                stage.ForceFloor(floor);
+                yield return Hold(1.2f);
+                string town = generator.Town.name;
+                Assert.IsTrue(names.Add(town), town + " appears twice");
+                Assert.IsTrue(spawner.Paused, "no enemies in " + town);
+                Assert.AreEqual(0, NonBossCount(), "no enemies in " + town);
+                Assert.IsNotNull(ExitPortal.Active, "the way on is open in " + town);
+                Assert.AreEqual(town, GameFlowController.Instance.ui.floorProgressText.text);
+                Capture("80_town_" + floor.ToString("00") + "_arrive");
+                // The people themselves are solid too; what counts is whether their spots are free.
+                foreach (var npc in Npc.Active)
+                    npc.GetComponent<Collider>().enabled = false;
+                Physics.SyncTransforms();
+                var reach = WalkableFrom(new Vector2Int(0, -19));
+                Check(reach.Contains(new Vector2Int(0, 19)), town + ": the exit cannot be reached");
+                foreach (var spot in generator.Town.spots)
+                {
+                    Assert.Less(spot.position.magnitude, 20.5f, town + ": " + spot.piece + " stands in the wall");
+                    if (spot.piece != TownLayout.Piece.Npc)
+                        continue;
+                    Check(!Obstacles.Overlaps(spot.position, 0.4f), town + ": a townsperson at " + spot.position + " is stuck in a building");
+                    Check(reach.Contains(new Vector2Int(Mathf.RoundToInt(spot.position.x), Mathf.RoundToInt(spot.position.z))), town + ": townsperson at " + spot.position + " cannot be reached");
+                }
+                rig.enabled = false;
+                rig.transform.SetPositionAndRotation(new Vector3(0f, 34f, -24f), Quaternion.Euler(56f, 0f, 0f));
+                Camera.main.fieldOfView = 75f;
+                RenderSettings.fog = false;
+                Capture("81_town_" + floor.ToString("00") + "_view");
+                Camera.main.fieldOfView = 60f;
+                rig.enabled = true;
+                foreach (var body in generator.Root.GetComponentsInChildren<Obstacle>())
+                    foreach (var other in generator.Root.GetComponentsInChildren<Obstacle>())
+                    {
+                        if (body.name.StartsWith("TWN_") && other.name.StartsWith("TWN_") && string.CompareOrdinal(body.name + body.GetInstanceID(), other.name + other.GetInstanceID()) < 0)
+                            Check(!(Physics.ComputePenetration(body.GetComponent<Collider>(), body.transform.position, body.transform.rotation, other.GetComponent<Collider>(), other.transform.position, other.transform.rotation, out _, out float depth) && depth > 0.1f),
+                                town + ": " + body.name + " at " + body.transform.position + " runs into " + other.name + " at " + other.transform.position);
+                    }
+            }
+            Assert.AreEqual(10, names.Count);
+            Assert.IsEmpty(faults, string.Join("\n", faults));
+        }
+
+        [UnityTest]
+        public IEnumerator TheRoadLeadsThroughTheTown()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            PlayerHealth.Instance.GiveInvulnerability(600f);
+            IEnumerator Walk(int floor)
+            {
+                stage.EnterPortal(ExitPortal.Active);
+                float wait = 0f;
+                while ((stage.Floor < floor || PlayerHealth.Instance.GetComponent<PlayerController>().IsWalking) && wait < 8f)
+                {
+                    yield return null;
+                    wait += Time.unscaledDeltaTime;
+                }
+                yield return Hold(0.5f);
+                Assert.AreEqual(floor, stage.Floor);
+            }
+            stage.ForceFloor(4);
+            Assert.IsFalse(stage.InTown);
+            yield return Walk(5);
+            Assert.IsTrue(stage.InTown);
+            Assert.IsTrue(spawner.Paused);
+            Assert.IsNotNull(ExitPortal.Active, "the way on is open at once");
+            Assert.AreEqual(5, Npc.Active.Count);
+
+            // Changing the graphics level builds the same town again; closing the game brings the run back to it.
+            var graphics = Object.FindAnyObjectByType<GraphicsService>();
+            graphics.Apply(GraphicsService.Low, persist: false);
+            yield return null;
+            yield return null;
+            Capture("85_town_low");
+            Assert.AreEqual(5, Npc.Active.Count, "the town survives a change of graphics");
+            graphics.Apply(GraphicsService.High, persist: false);
+            RunSaveService.Save(GameFlowController.Instance.CaptureRun());
+            RunSaveService.ResumeRequested = true;
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            yield return Hold(0.5f);
+            stage = StageManager.Instance;
+            spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            Assert.IsTrue(stage.InTown);
+            Assert.AreEqual(5, Npc.Active.Count);
+            Assert.IsNotNull(ExitPortal.Active);
+            Assert.IsTrue(spawner.Paused);
+            Assert.IsFalse(Obstacles.Overlaps(PlayerHealth.Instance.transform.position, 0.3f), "the hero woke up inside a house");
+
+            yield return Walk(6);
+            Assert.IsFalse(stage.InTown);
+            Assert.IsFalse(spawner.Paused, "the fight goes on after the town");
+            Assert.AreEqual(0, Npc.Active.Count);
+            RunSaveService.Clear();
+        }
+
+        [UnityTest]
+        public IEnumerator TownspeopleTalk()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var flow = GameFlowController.Instance;
+            var hero = PlayerHealth.Instance;
+            var leaders = new HashSet<string>();
+            for (int floor = 5; floor < 100; floor += 10)
+            {
+                stage.ForceFloor(floor);
+                yield return Hold(0.5f);
+                Assert.AreEqual(5, Npc.Active.Count, "five people live in the town on floor " + floor);
+                var lead = Npc.Active.Find(npc => npc.IsLeader);
+                Assert.IsTrue(leaders.Add(lead.Person.name), lead.Person.name + " leads two towns");
+                hero.GetComponent<CharacterController>().enabled = false;
+                hero.transform.position = Obstacles.Resolve(lead.transform.position + new Vector3(0.4f, 0f, -1.6f), 0.4f);
+                hero.GetComponent<CharacterController>().enabled = true;
+                yield return Hold(0.4f);
+                Assert.IsTrue(box.talkButton.gameObject.activeSelf, "no talk button beside " + lead.Person.name);
+                StringAssert.Contains(lead.Person.name, box.talkLabel.text);
+                if (floor == 5)
+                    Capture("82_talk_button");
+                box.talkButton.onClick.Invoke();
+                Assert.AreEqual(GameState.Dialogue, flow.State);
+                Assert.AreSame(lead, box.Speaker);
+                yield return Hold(1.6f);
+                Assert.IsTrue(lead.Talking);
+                Assert.IsNotEmpty(box.bodyText.text, "the text types itself");
+                Capture("83_talk_" + floor.ToString("00"));
+                int taps = 0;
+                while (box.Open && taps++ < 20)
+                {
+                    box.advance.onClick.Invoke();
+                    yield return null;
+                    yield return null;
+                }
+                Assert.IsFalse(box.Open, "the talk never ends");
+                Assert.AreEqual(lead.Person.lines.Length * 2, taps, 1f, "one tap finishes a line, the next goes on");
+                Assert.AreEqual(GameState.Playing, flow.State);
+                yield return null;
+                var rig = Camera.main.GetComponent<FollowCamera>();
+                Assert.IsFalse(rig.IsFocusing, "the camera returns to the hero");
+                Assert.AreEqual(0f, rig.TargetYaw, 0.01f, "and to the angle it had");
+                var other = Npc.Active.Find(npc => !npc.IsLeader);
+                hero.GetComponent<CharacterController>().enabled = false;
+                hero.transform.position = other.transform.position + new Vector3(0.4f, 0f, -1.6f);
+                hero.GetComponent<CharacterController>().enabled = true;
+                box.Begin(other);
+                yield return Hold(1.3f);
+                Capture("84_folk_" + floor.ToString("00"));
+                box.End();
+                yield return null;
+                yield return null;
+            }
+            Assert.AreEqual(10, leaders.Count);
+            stage.ForceFloor(6);
+            yield return null;
+            Assert.AreEqual(0, Npc.Active.Count, "nobody lives in the dungeon");
+            Assert.IsFalse(box.talkButton.gameObject.activeSelf);
+        }
+
+        /// <summary>Metre cells the hero can walk to from a start cell.</summary>
+        static HashSet<Vector2Int> WalkableFrom(Vector2Int start)
+        {
+            var seen = new HashSet<Vector2Int> { start };
+            var open = new Queue<Vector2Int>();
+            open.Enqueue(start);
+            while (open.Count > 0)
+            {
+                var cell = open.Dequeue();
+                foreach (var step in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                {
+                    var next = cell + step;
+                    if (next.magnitude > 21f || Obstacles.Overlaps(new Vector3(next.x, 0f, next.y), 0.36f) || !seen.Add(next))
+                        continue;
+                    open.Enqueue(next);
+                }
+            }
+            return seen;
+        }
+
+        [UnityTest]
         public IEnumerator LanternsLightTheNight()
         {
             var generator = Object.FindAnyObjectByType<ArenaGenerator>();
@@ -1850,7 +2045,7 @@ namespace SlimeBreaker.Tests
 
             // A drop on floor 15 is a level-2 item: the best staff there is +2000.
             var stage = Object.FindAnyObjectByType<StageManager>();
-            stage.ForceFloor(15);
+            stage.ForceFloor(16);
             yield return null;
             float waited = 0f;
             while (EnemyHealth.Active.Count == 0 && waited < 8f)
@@ -2595,6 +2790,10 @@ namespace SlimeBreaker.Tests
                         cards++;
                 }
                 var biome = stage.Theme.biome;
+                foreach (var prefab in generator.obstaclePrefabs)
+                    Assert.IsNotNull(prefab.GetComponent<Obstacle>(), prefab.name + " lost its Obstacle marker");
+                foreach (var marker in generator.PlacedObstacles)
+                    Assert.IsTrue(!marker.name.StartsWith("OBS_") || marker.AllowedIn(biome), marker.name + " does not belong in " + biome);
                 Debug.Log("PLAYTEST budget " + biome + " " + stage.Theme.weather + " renderers " + renderers + " casters " + casters + " mpb " + blocks
                     + " scatter meshes " + generator.CombinedScatterMeshes + " loose cards " + cards);
                 Assert.Less(renderers, 200, biome + " arena has too many renderers (draw calls)");

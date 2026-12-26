@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7997941224266257253}
   - component: {fileID: 8069389197279578828}
-  - component: {fileID: 7706544885909244642}
+  - component: {fileID: 3578818374580243443}
   m_Layer: 8
   m_Name: OBS_IceSpike
   m_TagString: Untagged
@@ -55,7 +55,7 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.38
   m_Center: {x: 0, y: 0.6, z: 0}
---- !u!114 &7706544885909244642
+--- !u!114 &3578818374580243443
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -64,12 +64,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 1988989084532671870}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 2f6b450bf009184829ba0978dd04eb0a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.Obstacle
   kind: 0
   footprint: 0.7
-  allowedBiomes: 
+  allowedBiomes: 0100000008000000
 --- !u!1001 &4123978408488173000
 PrefabInstance:
   m_ObjectHideFlags: 0

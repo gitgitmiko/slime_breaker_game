@@ -43,6 +43,12 @@ namespace SlimeBreaker
             return floor > 0 && floor <= MaxFloor && floor % BossEvery == 0;
         }
 
+        /// <summary>Safe floor with a town, halfway between two bosses (5, 15, ... 95): one in every biome.</summary>
+        public static bool IsTownFloor(int floor)
+        {
+            return floor > 0 && floor <= MaxFloor && floor % BossEvery == BossEvery / 2;
+        }
+
         public static int BossTier(int floor)
         {
             if (!IsBossFloor(floor))
@@ -53,7 +59,7 @@ namespace SlimeBreaker
         /// <summary>Regular slimes to clear before the floor advances. Floor N needs N×10 kills. Boss floors skip this quota.</summary>
         public static int KillQuota(int floor)
         {
-            if (IsBossFloor(floor))
+            if (IsBossFloor(floor) || IsTownFloor(floor))
                 return 0;
             return UnityEngine.Mathf.Max(1, floor) * KillsPerFloorStep;
         }

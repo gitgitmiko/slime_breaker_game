@@ -462,5 +462,389 @@
     "triangles": 2424,
     "vertices": 1224,
     "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Volcano_HouseA",
+    "file": "Environment/Town/TWN_Volcano_HouseA.fbx",
+    "kind": "static",
+    "triangles": 1367,
+    "vertices": 754,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Volcano_HouseB",
+    "file": "Environment/Town/TWN_Volcano_HouseB.fbx",
+    "kind": "static",
+    "triangles": 1539,
+    "vertices": 818,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Volcano_Landmark",
+    "file": "Environment/Town/TWN_Volcano_Landmark.fbx",
+    "kind": "static",
+    "triangles": 732,
+    "vertices": 392,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Volcano_Stall",
+    "file": "Environment/Town/TWN_Volcano_Stall.fbx",
+    "kind": "static",
+    "triangles": 1788,
+    "vertices": 948,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_HouseA",
+    "file": "Environment/Town/TWN_Storm_HouseA.fbx",
+    "kind": "static",
+    "triangles": 1391,
+    "vertices": 768,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_HouseB",
+    "file": "Environment/Town/TWN_Storm_HouseB.fbx",
+    "kind": "static",
+    "triangles": 2303,
+    "vertices": 1224,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_Landmark",
+    "file": "Environment/Town/TWN_Storm_Landmark.fbx",
+    "kind": "static",
+    "triangles": 887,
+    "vertices": 476,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_Stall",
+    "file": "Environment/Town/TWN_Storm_Stall.fbx",
+    "kind": "static",
+    "triangles": 1788,
+    "vertices": 948,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crystal_HouseA",
+    "file": "Environment/Town/TWN_Crystal_HouseA.fbx",
+    "kind": "static",
+    "triangles": 1239,
+    "vertices": 684,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crystal_HouseB",
+    "file": "Environment/Town/TWN_Crystal_HouseB.fbx",
+    "kind": "static",
+    "triangles": 1355,
+    "vertices": 738,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crystal_Landmark",
+    "file": "Environment/Town/TWN_Crystal_Landmark.fbx",
+    "kind": "static",
+    "triangles": 320,
+    "vertices": 174,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crystal_Stall",
+    "file": "Environment/Town/TWN_Crystal_Stall.fbx",
+    "kind": "static",
+    "triangles": 1788,
+    "vertices": 948,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Royal_HouseA",
+    "file": "Environment/Town/TWN_Royal_HouseA.fbx",
+    "kind": "static",
+    "triangles": 2107,
+    "vertices": 1132,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Royal_Stall",
+    "file": "Environment/Town/TWN_Royal_Stall.fbx",
+    "kind": "static",
+    "triangles": 1788,
+    "vertices": 948,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_Blades",
+    "file": "Environment/Town/TWN_Storm_Blades.fbx",
+    "kind": "static",
+    "triangles": 456,
+    "vertices": 278,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crates",
+    "file": "Environment/Town/TWN_Crates.fbx",
+    "kind": "static",
+    "triangles": 620,
+    "vertices": 322,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Bench",
+    "file": "Environment/Town/TWN_Bench.fbx",
+    "kind": "static",
+    "triangles": 264,
+    "vertices": 144,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Sign",
+    "file": "Environment/Town/TWN_Sign.fbx",
+    "kind": "static",
+    "triangles": 144,
+    "vertices": 80,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Forest_Paver",
+    "file": "Environment/Town/TWN_Forest_Paver.fbx",
+    "kind": "static",
+    "triangles": 789,
+    "vertices": 507,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Desert_HouseB",
+    "file": "Environment/Town/TWN_Desert_HouseB.fbx",
+    "kind": "static",
+    "triangles": 2183,
+    "vertices": 1146,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Desert_Landmark",
+    "file": "Environment/Town/TWN_Desert_Landmark.fbx",
+    "kind": "static",
+    "triangles": 1374,
+    "vertices": 743,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Desert_Paver",
+    "file": "Environment/Town/TWN_Desert_Paver.fbx",
+    "kind": "static",
+    "triangles": 764,
+    "vertices": 492,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Snow_Paver",
+    "file": "Environment/Town/TWN_Snow_Paver.fbx",
+    "kind": "static",
+    "triangles": 665,
+    "vertices": 429,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Thunder_Paver",
+    "file": "Environment/Town/TWN_Thunder_Paver.fbx",
+    "kind": "static",
+    "triangles": 812,
+    "vertices": 522,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Swamp_Paver",
+    "file": "Environment/Town/TWN_Swamp_Paver.fbx",
+    "kind": "static",
+    "triangles": 771,
+    "vertices": 495,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Shadow_Paver",
+    "file": "Environment/Town/TWN_Shadow_Paver.fbx",
+    "kind": "static",
+    "triangles": 860,
+    "vertices": 552,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Volcano_Paver",
+    "file": "Environment/Town/TWN_Volcano_Paver.fbx",
+    "kind": "static",
+    "triangles": 685,
+    "vertices": 441,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Storm_Paver",
+    "file": "Environment/Town/TWN_Storm_Paver.fbx",
+    "kind": "static",
+    "triangles": 776,
+    "vertices": 498,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Crystal_Paver",
+    "file": "Environment/Town/TWN_Crystal_Paver.fbx",
+    "kind": "static",
+    "triangles": 728,
+    "vertices": 468,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Royal_HouseB",
+    "file": "Environment/Town/TWN_Royal_HouseB.fbx",
+    "kind": "static",
+    "triangles": 2423,
+    "vertices": 1274,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Royal_Landmark",
+    "file": "Environment/Town/TWN_Royal_Landmark.fbx",
+    "kind": "static",
+    "triangles": 1656,
+    "vertices": 852,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "TWN_Royal_Paver",
+    "file": "Environment/Town/TWN_Royal_Paver.fbx",
+    "kind": "static",
+    "triangles": 800,
+    "vertices": 516,
+    "notes": "HD prop: PBR material names MAT_hd_*, vertex colour R=AO A=wind"
+  },
+  {
+    "id": "NPC_Lead_Forest",
+    "file": "Characters/Npc/NPC_Lead_Forest.fbx",
+    "kind": "character",
+    "triangles": 19698,
+    "vertices": 10153,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Thunder",
+    "file": "Characters/Npc/NPC_Lead_Thunder.fbx",
+    "kind": "character",
+    "triangles": 18458,
+    "vertices": 9589,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Swamp",
+    "file": "Characters/Npc/NPC_Lead_Swamp.fbx",
+    "kind": "character",
+    "triangles": 21552,
+    "vertices": 11312,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Volcano",
+    "file": "Characters/Npc/NPC_Lead_Volcano.fbx",
+    "kind": "character",
+    "triangles": 11540,
+    "vertices": 6053,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Storm",
+    "file": "Characters/Npc/NPC_Lead_Storm.fbx",
+    "kind": "character",
+    "triangles": 18354,
+    "vertices": 9707,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Crystal",
+    "file": "Characters/Npc/NPC_Lead_Crystal.fbx",
+    "kind": "character",
+    "triangles": 19248,
+    "vertices": 10127,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Royal",
+    "file": "Characters/Npc/NPC_Lead_Royal.fbx",
+    "kind": "character",
+    "triangles": 21072,
+    "vertices": 10925,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Grandma",
+    "file": "Characters/Npc/NPC_Folk_Grandma.fbx",
+    "kind": "character",
+    "triangles": 19348,
+    "vertices": 10138,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Boy",
+    "file": "Characters/Npc/NPC_Folk_Boy.fbx",
+    "kind": "character",
+    "triangles": 14144,
+    "vertices": 7439,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Girl",
+    "file": "Characters/Npc/NPC_Folk_Girl.fbx",
+    "kind": "character",
+    "triangles": 17510,
+    "vertices": 9161,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Worker",
+    "file": "Characters/Npc/NPC_Folk_Worker.fbx",
+    "kind": "character",
+    "triangles": 15104,
+    "vertices": 7908,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Desert",
+    "file": "Characters/Npc/NPC_Lead_Desert.fbx",
+    "kind": "character",
+    "triangles": 21844,
+    "vertices": 11275,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Snow",
+    "file": "Characters/Npc/NPC_Lead_Snow.fbx",
+    "kind": "character",
+    "triangles": 22298,
+    "vertices": 11604,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Lead_Shadow",
+    "file": "Characters/Npc/NPC_Lead_Shadow.fbx",
+    "kind": "character",
+    "triangles": 22512,
+    "vertices": 11768,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Merchant",
+    "file": "Characters/Npc/NPC_Folk_Merchant.fbx",
+    "kind": "character",
+    "triangles": 19126,
+    "vertices": 10082,
+    "notes": "generic rig, in-place clips"
+  },
+  {
+    "id": "NPC_Folk_Guard",
+    "file": "Characters/Npc/NPC_Folk_Guard.fbx",
+    "kind": "character",
+    "triangles": 15856,
+    "vertices": 8457,
+    "notes": "generic rig, in-place clips"
   }
 ]

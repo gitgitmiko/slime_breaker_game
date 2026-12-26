@@ -630,7 +630,9 @@ namespace SlimeBreaker
             bool boss = RunRules.IsBossFloor(floor);
             if (floorProgressText != null)
             {
-                if (boss)
+                if (RunRules.IsTownFloor(floor))
+                    floorProgressText.text = TownLayout.For(stage.Theme.biome).name;
+                else if (boss)
                     floorProgressText.text = stage != null && stage.FloorCleared ? "Masuk pintu" : "BOSS";
                 else if (stage != null && stage.FloorCleared)
                     floorProgressText.text = kills + " / " + quota + "  pintu terbuka";
@@ -639,7 +641,7 @@ namespace SlimeBreaker
             }
             if (floorProgress != null)
             {
-                if (boss)
+                if (boss || RunRules.IsTownFloor(floor))
                     floorProgress.value = 1f;
                 else
                     floorProgress.value = quota <= 0 ? 0f : Mathf.Clamp01((float)kills / quota);

@@ -7,6 +7,28 @@ namespace SlimeBreaker.Tests
     public class RunRulesTests
     {
         [Test]
+        public void EveryBiomeHasATownWithPeople()
+        {
+            Assert.IsFalse(RunRules.IsTownFloor(1));
+            Assert.IsTrue(RunRules.IsTownFloor(5));
+            Assert.IsFalse(RunRules.IsTownFloor(10), "bosses keep their floors");
+            Assert.IsTrue(RunRules.IsTownFloor(95));
+            Assert.AreEqual(0, RunRules.KillQuota(15));
+            foreach (Biome biome in System.Enum.GetValues(typeof(Biome)))
+            {
+                int spots = TownLayout.For(biome).spots.FindAll(s => s.piece == TownLayout.Piece.Npc).Count;
+                var people = TownPerson.Of(biome);
+                Assert.AreEqual(spots, people.Length, biome + ": one person per spot");
+                Assert.AreEqual(NpcModel.Leader, people[0].model);
+                foreach (var person in people)
+                    foreach (var line in person.lines)
+                        Assert.Less(line.Length, 125, person.name + " says too much for the box: " + line);
+            }
+            Assert.AreEqual(MouthShape.O, Npc.MouthFor('O'));
+            Assert.AreEqual(MouthShape.Smile, Npc.MouthFor('m'));
+        }
+
+        [Test]
         public void HangingAdRequestDoesNotBlockLaterTries()
         {
             var gate = new AdRequestGate();

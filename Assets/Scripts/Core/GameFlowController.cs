@@ -194,6 +194,20 @@ namespace SlimeBreaker
             Time.timeScale = 1f;
         }
 
+        public bool BeginDialogue()
+        {
+            if (State != GameState.Playing)
+                return false;
+            State = GameState.Dialogue;
+            return true;
+        }
+
+        public void EndDialogue()
+        {
+            if (State == GameState.Dialogue)
+                State = GameState.Playing;
+        }
+
         public void BeginBossIntro()
         {
             if (State == GameState.Victory || State == GameState.Defeat || State == GameState.OutOfLives)
@@ -279,7 +293,7 @@ namespace SlimeBreaker
 
         public void TogglePause()
         {
-            if (State == GameState.BossIntro || InventoryOpen || WatchingAd)
+            if (State == GameState.BossIntro || State == GameState.Dialogue || InventoryOpen || WatchingAd)
                 return;
             if (State == GameState.Playing)
             {

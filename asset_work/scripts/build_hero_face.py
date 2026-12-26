@@ -1,4 +1,4 @@
-"""Paints the witch's face atlases: TEX_Hero_Eyes.png (4 x 2 cells) and TEX_Hero_Mouth.png (4 x 2 cells).
+"""Paints the face atlases of the witch (TEX_Hero_Eyes / _Mouth, 4 x 2 cells each) and of the townspeople (TEX_Npc_*).
 
 Usage: python3 build_hero_face.py <texture_dir>
 
@@ -21,6 +21,8 @@ LASH = (58, 30, 66)
 BROW = (176, 112, 52)
 BLUSH = (255, 150, 150)
 LIP = (150, 62, 66)
+IRIS = ((58, 28, 116), (122, 72, 206), (206, 118, 226), (255, 172, 220))
+PUPIL = (44, 20, 84)
 INSIDE = (128, 38, 52)
 TONGUE = (245, 128, 136)
 
@@ -82,7 +84,7 @@ class Cell:
 
 
 def iris_gradient(cell, cz, rz):
-    stops = [(0.0, (58, 28, 116)), (0.45, (122, 72, 206)), (0.78, (206, 118, 226)), (1.0, (255, 172, 220))]
+    stops = list(zip((0.0, 0.45, 0.78, 1.0), IRIS))
     strip = Image.new("RGB", (1, cell.size))
     top, bottom = cell.px(0, cz + rz)[1], cell.px(0, cz - rz)[1]
     for y in range(cell.size):
@@ -125,7 +127,7 @@ def draw_eye(cell, side, lid=0.0, slant=0.0, arc=0, iris=1.0, wide=1.0, **_):
 
     cell.fill(inside(cell.mask(ellipse=(ix, iz, irx, irz))), LASH)
     cell.image.paste(iris_gradient(cell, iz, irz), (0, 0), inside(cell.mask(ellipse=(ix, iz, irx * 0.92, irz * 0.94))))
-    cell.fill(inside(cell.mask(ellipse=(ix, iz + irz * 0.08, irx * 0.44, irz * 0.48))), (44, 20, 84))
+    cell.fill(inside(cell.mask(ellipse=(ix, iz + irz * 0.08, irx * 0.44, irz * 0.48))), PUPIL)
     # Lid shadow over the top of the eye, then the highlights (same side on both eyes: one light source).
     shade = cell.mask([(x, z) for x, z in outline[:61]] + [(x, z - 0.011) for x, z in reversed(outline[:61])])
     cell.image.paste(ImageChops.multiply(cell.image, Image.new("RGB", cell.image.size, (206, 190, 226))), (0, 0), inside(shade))
@@ -195,12 +197,26 @@ def draw_mouth(kind):
 def atlas(cells, size, path):
     sheet = Image.new("RGB", (size * 4, size * 2), SKIN)
     for i, cell in enumerate(cells):
-        sheet.paste(cell, (i % 4 * size, i // 4 * size))
+        sheet.paste(cell.resize((size, size), Image.LANCZOS), (i % 4 * size, i // 4 * size))
     sheet.save(path)
     print("FACE_ATLAS", path, sheet.size)
 
 
+# Townspeople (build_npc.py): skin, blush, brow, lip, iris from top to bottom, pupil.
+PEOPLE = {
+    "Fair": ((255, 217, 197), (255, 150, 150), (110, 70, 48), (150, 62, 66), ((70, 36, 20), (134, 78, 40), (206, 140, 76), (248, 204, 140)), (48, 24, 14)),
+    "Tan": ((232, 178, 138), (232, 118, 100), (62, 40, 32), (134, 56, 50), ((22, 60, 44), (44, 120, 80), (120, 188, 110), (206, 234, 150)), (14, 40, 30)),
+    "Deep": ((172, 116, 84), (190, 84, 70), (40, 26, 24), (104, 40, 42), ((84, 40, 10), (170, 96, 26), (232, 164, 60), (255, 220, 130)), (54, 26, 8)),
+    "Pale": ((232, 222, 246), (222, 158, 212), (148, 132, 178), (132, 74, 122), ((92, 58, 12), (190, 132, 28), (246, 204, 84), (255, 240, 170)), (62, 38, 10)),
+    "Elder": ((248, 206, 182), (240, 142, 134), (226, 222, 216), (146, 72, 70), ((30, 48, 84), (62, 98, 152), (126, 172, 212), (196, 226, 244)), (20, 32, 58)),
+}
+
+
 if __name__ == "__main__":
     out = sys.argv[1]
-    atlas([draw_eyes(spec) for _name, spec in EYES], CELL_EYES, os.path.join(out, "TEX_Hero_Eyes.png"))
-    atlas([draw_mouth(kind) for kind in MOUTHS], CELL_MOUTH, os.path.join(out, "TEX_Hero_Mouth.png"))
+    for person in [None, *PEOPLE]:
+        if person:
+            SKIN, BLUSH, BROW, LIP, IRIS, PUPIL = PEOPLE[person]
+        name = "TEX_Npc_" + person if person else "TEX_Hero"
+        atlas([draw_eyes(spec) for _name, spec in EYES], CELL_EYES if not person else CELL_EYES // 2, os.path.join(out, name + ("_Eyes.png")))
+        atlas([draw_mouth(kind) for kind in MOUTHS], CELL_MOUTH if not person else CELL_MOUTH // 2, os.path.join(out, name + "_Mouth.png"))

@@ -91,5 +91,29 @@
       "",
       ""
     ]
+  },
+  "quest_things": {
+    "file": "617c623d-b818-44e7-9e46-4c32d86f4021_1.jpg",
+    "merge": 6,
+    "names": [
+      "ICON_Quest_Marble",
+      "ICON_Quest_Sock",
+      "ICON_Quest_Firefly",
+      "ICON_Quest_Ember",
+      "ICON_Quest_Kite",
+      "ICON_Quest_Crystal"
+    ]
+  },
+  "quest_relics": {
+    "file": "f642fb86-eb4a-484c-8a6b-8ba84ef9fbdd_2.jpg",
+    "merge": 6,
+    "names": [
+      "ICON_Relic_Boots",
+      "ICON_Relic_Robe",
+      "ICON_Relic_Hat",
+      "ICON_Relic_Staff",
+      "ICON_Relic_Pants",
+      null
+    ]
   }
 }

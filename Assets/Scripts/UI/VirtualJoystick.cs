@@ -1,102 +1,67 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace SlimeBreaker
 {
     /// <summary>
-    /// Touch joystick. Fixed mode (default): only a touch on the base steers, and the base
-    /// stays put. Free mode (Settings): this object is the touch zone, the base jumps to
-    /// wherever the thumb lands, follows the thumb past the rim, and returns on release.
+    /// Direction pad at the bottom of the screen: hold and drag to walk, swipe it to dash that way. Only touches that
+    /// start on the pad count (its own rect is the grab area); the rest of the screen belongs to <see cref="CameraDragZone"/>.
     /// </summary>
     public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
+        /// <summary>A drag let go within this time is a swipe, not a walk.</summary>
+        public const float FlickSeconds = 0.25f;
+
         public RectTransform background;
         public RectTransform handle;
         public float radius = 90f;
+        /// <summary>Thumb travel (canvas units) a swipe needs.</summary>
+        public float flickDistance = 30f;
         public Vector2 Direction { get; private set; }
         public bool Held { get; private set; }
+        /// <summary>Quick swipe, with its direction on the screen.</summary>
+        public event Action<Vector2> Flicked;
 
-        /// <summary>Extra grab margin around the base in fixed mode, in canvas units.</summary>
-        public float fixedGrabMargin = 40f;
-
-        // Anchored (not local) so the rest spot survives canvas scaling and safe-area layout.
-        Vector2 restPosition;
-        bool hasRest;
-        bool tracking;
-
-        bool Free => ControlSettings.FreeJoystick;
-
-        void Awake()
-        {
-            StoreRest();
-        }
-
-        void StoreRest()
-        {
-            if (hasRest || background == null)
-                return;
-            restPosition = background.anchoredPosition;
-            hasRest = true;
-        }
-
-        RectTransform Zone => (RectTransform)transform;
+        int steering;
+        Vector2 pressedAt;
+        float pressedTime;
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            StoreRest();
-            if (background != null && background != Zone)
-            {
-                if (Free)
-                {
-                    if (RectTransformUtility.ScreenPointToWorldPointInRectangle(Zone, eventData.position, eventData.pressEventCamera, out var world))
-                        background.position = world;
-                }
-                else
-                {
-                    if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(background, eventData.position, eventData.pressEventCamera, out var onBase))
-                        return;
-                    float grab = Mathf.Max(background.rect.width, background.rect.height) * 0.5f + fixedGrabMargin;
-                    if ((onBase - background.rect.center).magnitude > grab)
-                        return;
-                }
-            }
-            tracking = true;
+            if (Held)
+                return;
+            pressedAt = eventData.position;
+            pressedTime = Time.unscaledTime;
+            steering = eventData.pointerId;
             Held = true;
             OnDrag(eventData);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (!tracking)
+            if (!Held || steering != eventData.pointerId)
                 return;
-            var frame = background != null ? background : Zone;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(frame, eventData.position, eventData.pressEventCamera, out var local))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(background, eventData.position, eventData.pressEventCamera, out var local))
                 return;
             // Local point is relative to the base's pivot, so the base centre is the stick's origin.
-            Vector2 centre = frame.rect.center;
-            Vector2 offset = local - centre;
-            if (Free && background != null && background != Zone && offset.magnitude > radius)
-            {
-                // Drag the base along so the stick never "sticks" at the rim.
-                Vector2 excess = offset - offset.normalized * radius;
-                background.localPosition += (Vector3)excess;
-                offset -= excess;
-            }
-            var clamped = Vector2.ClampMagnitude(offset, radius);
-            if (handle != null)
-                handle.anchoredPosition = clamped;
+            var clamped = Vector2.ClampMagnitude(local - background.rect.center, radius);
+            handle.anchoredPosition = clamped;
             Direction = clamped / Mathf.Max(1f, radius);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            tracking = false;
+            if (!Held || steering != eventData.pointerId)
+                return;
             Held = false;
             Direction = Vector2.zero;
-            if (handle != null)
-                handle.anchoredPosition = Vector2.zero;
-            if (background != null && background != Zone && hasRest)
-                background.anchoredPosition = restPosition;
+            handle.anchoredPosition = Vector2.zero;
+            if (Time.unscaledTime - pressedTime > FlickSeconds)
+                return;
+            Vector2 travel = (eventData.position - pressedAt) / Mathf.Max(0.01f, transform.lossyScale.x);
+            if (travel.magnitude >= flickDistance)
+                Flicked?.Invoke(travel.normalized);
         }
     }
 }

@@ -16,7 +16,7 @@ namespace SlimeBreaker
 
         public void SetOpen(bool open, bool instant = false)
         {
-            if (!instant && open != IsOpen)
+            if (!instant && open && !IsOpen)
                 AudioService.Instance?.Play("door");
             IsOpen = open;
             if (instant)
@@ -33,6 +33,9 @@ namespace SlimeBreaker
                 return;
             Openness = Mathf.MoveTowards(Openness, wanted, Time.unscaledDeltaTime / Mathf.Max(0.01f, swingSeconds));
             Pose();
+            // The thud belongs to the moment the leaves meet, not to the start of the swing.
+            if (Openness <= 0f)
+                AudioService.Instance?.Play("doorclose");
         }
 
         void Pose()

@@ -60,7 +60,7 @@ TrailRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a95bf568f1c0cf0eeb92dccfa97acb94, type: 2}
+  - {fileID: 2100000, guid: 04b0be9fb404779558b2abe4be52f37f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -168,7 +168,7 @@ MonoBehaviour:
   speed: 17
   turnRate: 12
   hitRadius: 0.45
-  lifetime: 2.5
+  lifetime: 3.5
   hitSfx: bolthit
   hitVfx: hit
   spin: 540

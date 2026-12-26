@@ -4,8 +4,9 @@
 
 Music: a small procedural composer writes orchestral MIDI per biome (+ menu and boss), FluidSynth renders it with the
 GeneralUser GS soundfont (dry), pedalboard adds EQ / reverb / glue compression, the reverb tail is wrapped onto the
-start so every track loops seamlessly, and pyloudnorm sets the loudness. Ambience beds and SFX are synthesised with
+start so every track loops seamlessly, and pyloudnorm sets the loudness. Some ambience beds and SFX are synthesised with
 numpy and the same effect chain. Output goes to asset_work/output/Audio (OGG via oggenc).
+The combat, UI and weather sounds come from build_audio_soft.py.
 """
 
 import math
@@ -597,37 +598,12 @@ def rumble(rng, seconds, cutoff=140):
 # ---------------------------------------------------------------- ambience beds
 
 
-def amb_forest(rng, s):
-    out = wind_bed(rng, s, 0.35, 1.4)
-    for _ in range(int(s * 0.9)):
-        place(out, bird_call(rng), rng.uniform(0, s - 2), rng.uniform(0.05, 0.16), rng.uniform(-0.8, 0.8))
-    out[0] += noise(rng, out.shape[1], "pink") * 0.012
-    out[1] += noise(rng, out.shape[1], "pink") * 0.012
-    return out, 0.55, -26
-
-
-def amb_night(rng, s):
-    out = wind_bed(rng, s, 0.2, 0.8)
-    for k in range(4):
-        c = cricket(rng, s) * rng.uniform(0.25, 0.6)
-        out[0] += c * (0.3 + 0.7 * (k % 2))
-        out[1] += c * (0.3 + 0.7 * ((k + 1) % 2))
-    return out, 0.6, -27
-
-
 def amb_desert(rng, s):
     out = wind_bed(rng, s, 0.9, 1.8)
     sand = noise(rng, out.shape[1], "white") * lfo(out.shape[1], 0.09, 0.8) * 0.03
     sand = Pedalboard([HighpassFilter(cutoff_frequency_hz=3500)])(sand[None, :], SR)[0]
     out += sand
     return out, 0.4, -25
-
-
-def amb_snow(rng, s):
-    out = wind_bed(rng, s, 1.0, 0.7)
-    howl = sweep_sine(380, 520, s) * lfo(int(s * SR), 0.05, 1.0) * 0.04
-    out += Pedalboard([LowpassFilter(cutoff_frequency_hz=700)])(howl[None, :].astype(np.float32), SR)[0]
-    return out, 0.7, -25
 
 
 def amb_thunder(rng, s):
@@ -704,24 +680,10 @@ def amb_royal(rng, s):
     return out, 0.6, -26
 
 
-def amb_rain(rng, s):
-    n = int(s * SR)
-    out = np.zeros((2, n), np.float32)
-    for ch in range(2):
-        hiss = Pedalboard([HighpassFilter(cutoff_frequency_hz=400), LowpassFilter(cutoff_frequency_hz=9000)])(noise(rng, n, "pink")[None, :], SR)[0] * 0.25
-        out[ch] = hiss + droplets(rng, n, 140, 1500, 6000) * 0.5
-    return out, 0.5, -23
-
-
-def amb_wind(rng, s):
-    return wind_bed(rng, s, 1.1, 1.0), 0.5, -24
-
-
 AMBIENCE = {
-    "AMB_Forest": amb_forest, "AMB_Night": amb_night, "AMB_Desert": amb_desert, "AMB_Snow": amb_snow,
+    "AMB_Desert": amb_desert,
     "AMB_Thunder": amb_thunder, "AMB_Swamp": amb_swamp, "AMB_Shadow": amb_shadow, "AMB_Volcano": amb_volcano,
     "AMB_Storm": amb_storm, "AMB_Crystal": amb_crystal, "AMB_Royal": amb_royal,
-    "SFX_Rain": amb_rain, "SFX_Wind": amb_wind,
 }
 
 
@@ -732,7 +694,8 @@ def build_ambience(only):
         rng = rng_for(name)
         seconds = 34.0
         audio, room, lufs = builder(rng, seconds + 2.0)
-        audio = Pedalboard([Reverb(room_size=room, wet_level=0.25, dry_level=0.85, width=1.0)])(audio.astype(np.float32), SR)
+        # The shelf and low-pass keep insects, sand and shimmer from hissing on phone speakers.
+        audio = Pedalboard([Reverb(room_size=room, wet_level=0.25, dry_level=0.85, width=1.0), HighShelfFilter(2200, -8.0), LowpassFilter(6000)])(audio.astype(np.float32), SR)
         audio = crossfade_loop(audio, 2.0)
         audio = loudness_normalize(audio, lufs)
         audio = peak_safety(audio, 0.8)
@@ -744,70 +707,6 @@ def build_ambience(only):
 # ---------------------------------------------------------------- sound effects
 
 
-def squelch(rng, length=0.28, pitch=1.0):
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    bloop = np.sin(2 * math.pi * np.cumsum(320 * pitch * np.exp(-t * 9) + 70) / SR) * np.exp(-t * 9)
-    wet = noise(rng, n, "pink") * np.exp(-t * 22)
-    wet = Pedalboard([LowpassFilter(cutoff_frequency_hz=2200 * pitch), HighpassFilter(cutoff_frequency_hz=180)])(wet[None, :], SR)[0]
-    gurgle = np.sin(2 * math.pi * 40 * t) * 0.5 + 0.5
-    return (bloop * 0.7 + wet * 0.6 * gurgle).astype(np.float32)
-
-
-def whoosh(rng, length=0.35, f0=400, f1=2400, bright=1.0):
-    n = int(length * SR)
-    base = noise(rng, n, "pink")
-    out = np.zeros(n, np.float32)
-    chunk = 512
-    for i in range(0, n, chunk):
-        k = i / n
-        fc = f0 + (f1 - f0) * math.sin(k * math.pi) ** 0.8
-        seg = base[i:i + chunk]
-        seg = Pedalboard([HighpassFilter(cutoff_frequency_hz=fc * 0.6), LowpassFilter(cutoff_frequency_hz=fc * 1.8 * bright)])(seg[None, :], SR)[0]
-        out[i:i + len(seg)] = seg
-    return out * np.sin(np.linspace(0, math.pi, n)) ** 1.4
-
-
-def sparkle(rng, length=0.5, base=2000, count=8):
-    n = int(length * SR)
-    out = np.zeros(n, np.float32)
-    for k in range(count):
-        f = base * 2 ** (rng.integers(0, 12) / 12) * rng.choice([1, 2])
-        b = bell(f, length, rng)[:n]
-        start = int(k / count * n * 0.6)
-        out[start:start + len(b)] += b[: n - start] * 0.35
-    return out
-
-
-def impact(rng, length=0.25, low=90, body=0.8, click=0.5):
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    thump = np.sin(2 * math.pi * np.cumsum(low * 2.2 * np.exp(-t * 25) + low) / SR) * np.exp(-t * 14) * body
-    snap = Pedalboard([HighpassFilter(cutoff_frequency_hz=900), LowpassFilter(cutoff_frequency_hz=4500)])(noise(rng, n, "white")[None, :], SR)[0] * np.exp(-t * 70) * click * 0.6
-    return (thump + snap).astype(np.float32)
-
-
-def crack(rng, length=0.3):
-    """Sharp descending zap over high band-passed noise."""
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    zap = np.sign(np.sin(2 * math.pi * np.cumsum(900 + 2600 * np.exp(-t * 28)) / SR)) * np.exp(-t * 26)
-    fizz = Pedalboard([HighpassFilter(cutoff_frequency_hz=2800), LowpassFilter(cutoff_frequency_hz=9000)])(noise(rng, n, "white")[None, :], SR)[0] * np.exp(-t * 16)
-    zap = Pedalboard([LowpassFilter(cutoff_frequency_hz=6000)])(zap.astype(np.float32)[None, :], SR)[0]
-    return (zap * 0.55 + fizz * 0.5).astype(np.float32)
-
-
-def door_creak(rng, length=0.95):
-    """Slow wooden hinge groan: a wobbling low saw through a resonant band."""
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    pitch = 150 + 70 * t / length + 18 * np.sin(2 * math.pi * 7 * t) + 8 * np.sin(2 * math.pi * 19 * t)
-    saw = 2.0 * (np.cumsum(pitch) / SR % 1.0) - 1.0
-    env = np.minimum(1.0, t / 0.08) * np.minimum(1.0, (length - t) / 0.2)
-    body = Pedalboard([HighpassFilter(cutoff_frequency_hz=300), LowpassFilter(cutoff_frequency_hz=1900)])(saw.astype(np.float32)[None, :], SR)[0]
-    return (body * env * 0.8).astype(np.float32)
-
-
 def boom(rng, length=1.4):
     n = int(length * SR)
     t = np.arange(n) / SR
@@ -815,31 +714,6 @@ def boom(rng, length=1.4):
     debris = Pedalboard([LowpassFilter(cutoff_frequency_hz=2500)])(noise(rng, n, "pink")[None, :], SR)[0] * np.exp(-t * 5) * 0.6
     crack = Pedalboard([HighpassFilter(cutoff_frequency_hz=1200)])(noise(rng, n, "white")[None, :], SR)[0] * np.exp(-t * 40) * 0.4
     return (sub + debris + crack).astype(np.float32)
-
-
-def zap(rng, length=0.35):
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    buzz = np.sign(np.sin(2 * math.pi * (120 + 80 * rng.random()) * t)) * (rng.random(n) > 0.4)
-    crackle = droplets(rng, n, 400, 3000, 9000)
-    s = Pedalboard([HighpassFilter(cutoff_frequency_hz=600)])((buzz * 0.25 + crackle)[None, :].astype(np.float32), SR)[0]
-    return s * np.exp(-t * 7)
-
-
-def fire_burst(rng, length=0.8):
-    n = int(length * SR)
-    roar = Pedalboard([LowpassFilter(cutoff_frequency_hz=1400), HighpassFilter(cutoff_frequency_hz=80)])(noise(rng, n, "pink")[None, :], SR)[0]
-    crack = droplets(rng, n, 60, 1500, 5000)
-    e = env_adsr(n, 0.04, 0.2, 0.6, 0.45)
-    return ((roar + crack * 0.6) * e).astype(np.float32)
-
-
-def ice_crack(rng, length=0.6):
-    n = int(length * SR)
-    t = np.arange(n) / SR
-    crack = Pedalboard([HighpassFilter(cutoff_frequency_hz=2500)])(noise(rng, n, "white")[None, :], SR)[0] * np.exp(-t * 30)
-    ring = sparkle(rng, length, 2600, 5)
-    return (crack * 0.6 + ring).astype(np.float32)
 
 
 def jingle(name, notes, program, bpm=120, length=None, reverb=0.7):
@@ -886,26 +760,10 @@ def sfx_specs():
         return lambda rng: fn(rng)
 
     return {
-        "SFX_Hit": mono(lambda r: layer(0.26, (squelch(r, 0.22, 1.2), 0.0, 0.8), (impact(r, 0.2, 140, 0.4, 0.3), 0.0, 1.0))),
-        # Enemy bolt landing on the hero: a bright glassy crack with a fizzing tail, far from the low wet SFX_Hit.
-        "SFX_RangedHit": mono(lambda r: layer(0.34, (crack(r, 0.3), 0.0, 1.0), (sparkle(r, 0.3, 3400, 5), 0.015, 0.45))),
-        "SFX_DoorOpen": mono(lambda r: layer(1.25, (door_creak(r, 0.95), 0.0, 0.9), (impact(r, 0.28, 95, 0.9, 0.5), 0.0, 0.8), (impact(r, 0.3, 70, 1.0, 0.25), 0.92, 0.9))),
-        "SFX_EnemyDeath": mono(lambda r: layer(0.55, (squelch(r, 0.4, 0.8), 0.0, 1.0), (squelch(r, 0.3, 1.4), 0.1, 0.6), (droplets(r, int(0.5 * SR), 14, 300, 900), 0.05, 0.3))),
-        "SFX_BoltHit": mono(lambda r: layer(0.3, (impact(r, 0.18, 220, 0.35, 0.6), 0.0, 1.0), (sparkle(r, 0.3, 2400, 4), 0.0, 0.8))),
-        "SFX_Cast": mono(lambda r: layer(0.36, (whoosh(r, 0.32, 600, 3200), 0.0, 0.7), (sparkle(r, 0.32, 1800, 5), 0.02, 1.0))),
-        "SFX_Dash": mono(lambda r: whoosh(r, 0.36, 300, 1800) * 1.1),
-        "SFX_PlayerHit": mono(lambda r: impact(r, 0.3, 75, 1.0, 0.7)),
         "SFX_Pickup": mono(lambda r: layer(0.22, (soft_pop(r, 0.2, 520, 780), 0.0, 0.6), (soft_pop(r, 0.16, 1040, 1170), 0.0, 0.08))),
-        "SFX_Ice": mono(lambda r: ice_crack(r, 0.5)),
-        "SFX_Freeze": mono(lambda r: ice_crack(r, 0.35) * 0.8),
-        "SFX_Lightning": mono(lambda r: layer(1.3, (zap(r, 0.45), 0.0, 1.0), (boom(r, 1.2), 0.06, 0.5))),
-        "SFX_Fire": mono(lambda r: fire_burst(r, 0.8)),
-        "SFX_Arcane": mono(lambda r: layer(0.45, (whoosh(r, 0.4, 900, 4000, 1.3), 0.0, 0.5), (sparkle(r, 0.4, 1500, 7), 0.0, 1.0))),
         "SFX_BossSlam": mono(lambda r: boom(r, 1.4)),
         "SFX_BossWarn": mono(lambda r: layer(2.3, (rumble(r, 2.2, 160) * env_adsr(int(2.2 * SR), 0.3, 0.5, 0.8, 1.0), 0.0, 1.2),
                                               (sweep_sine(70, 55, 2.2) * env_adsr(int(2.2 * SR), 0.2, 0.4, 0.7, 1.0), 0.0, 0.4))),
-        "SFX_UI": mono(lambda r: layer(0.1, (impact(r, 0.08, 900, 0.25, 0.35), 0.0, 1.0), (bell(2637, 0.08, r), 0.0, 0.25))),
-        "SFX_Portal": mono(lambda r: layer(1.5, (whoosh(r, 1.4, 200, 1400, 0.8), 0.0, 0.6), (sparkle(r, 1.4, 1000, 12), 0.0, 0.8))),
         "SFX_PowerUpSpawn": "jingle_spawn",
         "SFX_PowerUp": "jingle_powerup",
         "SFX_LevelUp": "jingle_levelup",

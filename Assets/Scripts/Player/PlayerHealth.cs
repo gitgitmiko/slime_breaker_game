@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 namespace SlimeBreaker
@@ -13,13 +14,20 @@ namespace SlimeBreaker
         /// <summary>Lives left this run (<see cref="RunRules.HeroLives"/> at the start).</summary>
         public int Lives { get; private set; } = RunRules.HeroLives;
         public event Action Changed;
-        /// <summary>Raised when HP hits zero but a life was left: the hero gets back up with full HP.</summary>
+        /// <summary>Light bubble shown while the respawn immunity lasts.</summary>
+        public Renderer shield;
+        /// <summary>Raised when HP hits zero but a life was left: the hero falls, then gets back up with full HP.</summary>
         public event Action LifeLost;
+
+        /// <summary>A hit got through.</summary>
+        public event Action Hurt;
 
         /// <summary>Lifesteal shown so far as green numbers over the hero.</summary>
         public int ShownLifesteal { get; private set; }
 
         float invulnerableFor;
+        float shieldFor;
+        Renderer[] look;
         int pendingSteal;
         float stealFlush;
         float chillUntil;
@@ -45,6 +53,8 @@ namespace SlimeBreaker
         {
             if (invulnerableFor > 0f)
                 invulnerableFor -= Time.deltaTime;
+            if (shieldFor > 0f)
+                TickShield();
             if (pendingSteal > 0)
             {
                 stealFlush -= Time.unscaledDeltaTime;
@@ -142,6 +152,12 @@ namespace SlimeBreaker
         {
             if (IsInvulnerable || amount <= 0)
                 return;
+            if (RelicPowers.Instance != null && RelicPowers.Instance.Block())
+            {
+                GiveInvulnerability(0.6f);
+                return;
+            }
+            Hurt?.Invoke();
             var stats = GameFlowController.Instance != null ? GameFlowController.Instance.Stats : null;
             if (stats != null && stats.TotalDamageReduction > 0f)
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * (1f - stats.TotalDamageReduction)));
@@ -162,37 +178,88 @@ namespace SlimeBreaker
 
         void LoseLife()
         {
-            Lives = Mathf.Max(0, Lives - 1);
-            if (Lives > 0)
-            {
-                Current = Max;
-                GiveInvulnerability(RunRules.ReviveInvulnerability);
-                VfxPlayer.Instance?.Play("levelup", transform.position + Vector3.up * 0.6f);
-                Changed?.Invoke();
-                LifeLost?.Invoke();
-                return;
-            }
+            bool caught = RelicPowers.Instance != null && RelicPowers.Instance.Catch();
+            if (!caught)
+                Lives = Mathf.Max(0, Lives - 1);
             IsDead = true;
             Changed?.Invoke();
-            if (animator != null)
-                animator.SetTrigger("Death");
+            Fall();
+            if (Lives > 0)
+            {
+                if (!caught)
+                    LifeLost?.Invoke();
+                StartCoroutine(GetUp());
+                return;
+            }
             GameFlowController.Instance?.OutOfLives();
+        }
+
+        /// <summary>She turns to the player and drops down while the camera moves in.</summary>
+        void Fall()
+        {
+            var rig = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
+            if (rig != null)
+            {
+                Vector3 toCamera = rig.transform.position - transform.position;
+                toCamera.y = 0f;
+                transform.rotation = Quaternion.LookRotation(toCamera, Vector3.up);
+                if (!rig.IsFocusing)
+                    rig.Focus(transform, RunRules.DownSeconds, FollowCamera.CloseUpOffset, 0.6f);
+            }
+            if (animator != null)
+            {
+                // Losing the last life freezes the game; the fall still plays behind the choice that opens.
+                animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                animator.SetTrigger("Death");
+            }
+            AudioService.Instance?.Play("lifelost");
+            VfxPlayer.Instance?.Play("death", transform.position + Vector3.up * 0.8f, new Color(1f, 0.4f, 0.5f));
         }
 
         /// <summary>Back on its feet after a continue: full HP, every life back, a moment of invulnerability.</summary>
         public void Revive()
         {
-            IsDead = false;
             Lives = RunRules.HeroLives;
+            Respawn();
+        }
+
+        IEnumerator GetUp()
+        {
+            yield return new WaitForSeconds(RunRules.DownSeconds);
+            Respawn();
+        }
+
+        void Respawn()
+        {
+            IsDead = false;
             Current = Max;
-            invulnerableFor = RunRules.ReviveInvulnerability;
+            chillUntil = 0f;
+            invulnerableFor = shieldFor = RunRules.ReviveInvulnerability;
             if (animator != null)
             {
+                animator.updateMode = AnimatorUpdateMode.Normal;
                 animator.Rebind();
                 animator.Update(0f);
             }
+            look = GetComponentsInChildren<Renderer>(true);
+            AudioService.Instance?.Play("revive");
             VfxPlayer.Instance?.Play("levelup", transform.position + Vector3.up * 0.6f);
             Changed?.Invoke();
+        }
+
+        /// <summary>The hero blinks inside a column of light until she can be hurt again.</summary>
+        void TickShield()
+        {
+            shieldFor -= Time.deltaTime;
+            bool on = shieldFor > 0f;
+            bool hidden = on && Mathf.Repeat(shieldFor, 0.24f) < 0.08f;
+            foreach (var part in look)
+            {
+                if (part != null && part != shield && !(part is ParticleSystemRenderer))
+                    part.forceRenderingOff = hidden;
+            }
+            if (shield != null)
+                shield.enabled = on;
         }
 
         public void RestoreLives(int lives)

@@ -14,13 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.EnemyDefinition
   displayName: Slime Cepat
   maxHealth: 14
-  moveSpeed: 3.9
+  moveSpeed: 3.4
   contactDamage: 6
   contactRange: 1
-  contactCooldown: 0.6
+  contactCooldown: 1.6
   xp: 4
   isBoss: 0
-  isRanged: 0
+  style: 1
   incomingDamageScale: 1
   bossKind: 0
   tint: {r: 1, g: 1, b: 1, a: 1}
+  signColor: {r: 0.3, g: 0.95, b: 1, a: 1}

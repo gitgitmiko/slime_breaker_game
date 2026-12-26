@@ -51,7 +51,7 @@ namespace SlimeBreaker
             Tint();
         }
 
-        Color TintColor => bossBreaker ? SkillController.BreakerColor : skill != null ? skill.color : Color.white;
+        public Color TintColor => bossBreaker ? SkillController.BreakerColor : skill != null ? skill.color : Color.white;
 
         void Tint()
         {

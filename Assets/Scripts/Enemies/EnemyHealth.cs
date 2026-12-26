@@ -40,7 +40,7 @@ namespace SlimeBreaker
         /// <summary>Damage from a power-up skill. Returns false (and flashes IMMUNE) when the target ignores skills.</summary>
         public bool TakeSkillDamage(int amount, bool crit)
         {
-            if (IsDead)
+            if (IsDead || Struck != null)
                 return false;
             if (ImmuneToSkills)
             {
@@ -58,6 +58,9 @@ namespace SlimeBreaker
             immuneShownAt = Time.time;
             DamagePopup.Show(transform.position + Vector3.up * (HitHeight + 0.6f), 1, DamagePopup.Kind.Immune);
         }
+
+        /// <summary>Set for a slime that is no enemy (Moci): a basic bolt reports here, nothing else touches it.</summary>
+        public Action Struck;
 
         Animator animator;
         Renderer[] renderers;
@@ -195,11 +198,10 @@ namespace SlimeBreaker
             if (definition == null)
                 return;
             floor = Mathf.Max(1, floor);
-            var profile = Difficulty.Profile;
-            Current = Difficulty.Scale(RunRules.SlimeMaxHealth(definition.maxHealth, floor), profile.monsterHealth);
+            Current = RunRules.SlimeMaxHealth(definition.maxHealth, floor);
             Max = Current;
             extraDamage = Mathf.Max(0, floor - 1) * RunRules.SlimeDamagePerFloor;
-            ContactDamage = Difficulty.Scale(RunRules.SlimeContactDamage(definition.contactDamage, floor), profile.monsterDamage);
+            ContactDamage = RunRules.SlimeContactDamage(definition.contactDamage, floor);
         }
 
         public void TintBody(Color color)
@@ -254,6 +256,12 @@ namespace SlimeBreaker
         {
             if (IsDead || amount <= 0)
                 return;
+            if (Struck != null)
+            {
+                if (playHitSound)
+                    Struck();
+                return;
+            }
             if (definition != null && definition.incomingDamageScale > 0f && definition.incomingDamageScale < 0.999f)
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * definition.incomingDamageScale));
             Current = Mathf.Max(0, Current - amount);
@@ -278,13 +286,24 @@ namespace SlimeBreaker
             Die();
         }
 
+        /// <summary>A bomb slime blew itself up: it counts as beaten.</summary>
+        public void Detonate()
+        {
+            if (IsDead)
+                return;
+            Current = 0;
+            Die();
+        }
+
         void Die()
         {
             IsDead = true;
             slowTimer = 0f;
             burnTicks = 0;
+            flashTimer = 0f;
             RefreshTint();
-            if (animator != null)
+            // A boss gets a scene of its own (BossController.Fall), which also removes it.
+            if (animator != null && !IsBoss)
             {
                 animator.ResetTrigger("Hit");
                 animator.SetTrigger("Death");
@@ -308,7 +327,8 @@ namespace SlimeBreaker
             var boss = GetComponent<BossController>();
             if (boss != null)
                 boss.enabled = false;
-            Destroy(gameObject, IsBoss ? 1.1f : 0.6f);
+            if (!IsBoss)
+                Destroy(gameObject, 0.6f);
         }
 
         Color BodyColor()

@@ -6,6 +6,8 @@ namespace SlimeBreaker
         Menu,
         Playing,
         BossIntro,
+        /// <summary>Talking to a townsperson: the world goes on, the hero listens.</summary>
+        Dialogue,
         LevelUp,
         Paused,
         Victory,

@@ -34,24 +34,22 @@ namespace SlimeBreaker
             var resume = RunSaveService.PeekResume();
             if (resume != null && resume.stats != null)
             {
-                Difficulty.Set(resume.difficulty);
                 Stats = resume.stats;
                 Stats.level = Mathf.Max(1, resume.level);
             }
             else
             {
-                Difficulty.Set(save.difficulty);
                 Stats = new RunStats();
                 if (balance != null)
                 {
-                    Stats.damage = balance.baseDamage + save.damageRank * 2;
-                    Stats.moveSpeed = balance.baseMoveSpeed * (1f + 0.05f * save.speedRank);
-                    Stats.maxHealth = Mathf.RoundToInt((balance.baseHealth + save.healthRank * 15) * Difficulty.Profile.heroHealth);
+                    Stats.damage = balance.baseDamage;
+                    Stats.moveSpeed = balance.baseMoveSpeed;
+                    Stats.maxHealth = balance.baseHealth;
                     Stats.attackCooldown = balance.baseAttackCooldown;
-                    Stats.attackRange = balance.baseAttackRange;
                     Stats.dashCooldown = balance.baseDashCooldown;
                 }
             }
+            Stats.ApplyPermanent(save);
             Time.timeScale = 1f;
             State = GameState.Playing;
         }
@@ -63,7 +61,7 @@ namespace SlimeBreaker
                 ApplyResume(resume);
             else
             {
-                // PlayerHealth may have woken before the run stats existed; start at the real max (permanent HP rank, difficulty).
+                // PlayerHealth may have woken before the run stats existed; start at the real max (permanent HP rank).
                 int max = Stats != null ? Stats.TotalMaxHealth : 100;
                 PlayerHealth.Instance?.SetMaxHealth(max, max);
             }
@@ -74,11 +72,6 @@ namespace SlimeBreaker
 
         void ApplyResume(RunSave data)
         {
-            if (data.stats != null)
-            {
-                Stats = data.stats;
-                Stats.level = Mathf.Max(1, data.level);
-            }
             PlayerHealth.Instance?.Restore(data.hp);
             XPManager.Instance?.Restore(data.xp);
             run?.Restore(data.elapsed);
@@ -201,6 +194,20 @@ namespace SlimeBreaker
             Time.timeScale = 1f;
         }
 
+        public bool BeginDialogue()
+        {
+            if (State != GameState.Playing && State != GameState.Dialogue)
+                return false;
+            State = GameState.Dialogue;
+            return true;
+        }
+
+        public void EndDialogue()
+        {
+            if (State == GameState.Dialogue)
+                State = GameState.Playing;
+        }
+
         public void BeginBossIntro()
         {
             if (State == GameState.Victory || State == GameState.Defeat || State == GameState.OutOfLives)
@@ -286,7 +293,7 @@ namespace SlimeBreaker
 
         public void TogglePause()
         {
-            if (State == GameState.BossIntro || InventoryOpen || WatchingAd)
+            if (State == GameState.BossIntro || State == GameState.Dialogue || InventoryOpen || WatchingAd)
                 return;
             if (State == GameState.Playing)
             {
@@ -349,7 +356,8 @@ namespace SlimeBreaker
             if (State == GameState.Victory || State == GameState.Defeat)
                 return;
             var health = PlayerHealth.Instance;
-            if (health != null && health.IsDead)
+            // Down with lives left is saved too, so quitting in that moment does not give the life back.
+            if (health != null && health.Lives <= 0)
                 return;
             RunSaveService.Save(CaptureRun());
             RecordBossProgress();
@@ -378,12 +386,11 @@ namespace SlimeBreaker
         {
             var data = new RunSave
             {
-                difficulty = (int)Difficulty.Level,
                 level = Stats != null ? Stats.level : 1,
                 stats = Stats ?? new RunStats(),
                 elapsed = run != null ? run.Elapsed : 0f,
                 xp = XPManager.Instance != null ? XPManager.Instance.Xp : 0,
-                hp = PlayerHealth.Instance != null ? PlayerHealth.Instance.Current : (Stats != null ? Stats.TotalMaxHealth : 100),
+                hp = PlayerHealth.Instance != null ? (PlayerHealth.Instance.IsDead ? PlayerHealth.Instance.Max : PlayerHealth.Instance.Current) : (Stats != null ? Stats.TotalMaxHealth : 100),
                 lives = PlayerHealth.Instance != null ? PlayerHealth.Instance.Lives : RunRules.HeroLives
             };
             var stage = StageManager.Instance;
@@ -394,11 +401,16 @@ namespace SlimeBreaker
                 data.floorKills = stage.FloorKills;
                 data.runSeed = stage.RunSeed;
                 data.intermission = stage.Intermission;
+                data.floorCleared = stage.FloorCleared;
+                data.crystalsOwed = stage.CrystalsOwed;
+                data.blessedTowns = StoryDirector.Instance != null ? StoryDirector.Instance.Blessed : 0;
                 data.biome = (int)stage.Theme.biome;
                 data.weather = (int)stage.Theme.weather;
                 data.time = (int)stage.Theme.time;
                 data.themeSeed = stage.Theme.seed;
             }
+            if (QuestDirector.Instance != null)
+                data.quests = QuestDirector.Instance.States;
             Inventory.Instance?.Capture(data);
             var skills = SkillController.Instance;
             if (skills != null && skills.Count > 0)

@@ -45,13 +45,13 @@ namespace SlimeBreaker
                 return;
 
             var stats = GameFlowController.Instance.Stats;
-            var target = FindNearest(stats.attackRange);
+            var target = FindNearest();
             if (target == null)
                 return;
             cooldown = stats.attackCooldown;
             bool crit;
             int damage = CombatMath.ApplyCrit(stats.TotalDamage, out crit);
-            StartCoroutine(Cast(target, damage, stats.attackRange, crit));
+            StartCoroutine(Cast(target, damage, crit));
         }
 
         void LateUpdate()
@@ -63,12 +63,13 @@ namespace SlimeBreaker
             Face(aim.transform.position);
         }
 
-        EnemyHealth FindNearest(float range)
+        /// <summary>Nearest living enemy anywhere in the arena, preferring one that no obstacle hides.</summary>
+        EnemyHealth FindNearest()
         {
             EnemyHealth best = null;
             EnemyHealth fallback = null;
-            float bestDistance = range * range;
-            float fallbackDistance = range * range;
+            float bestDistance = float.MaxValue;
+            float fallbackDistance = float.MaxValue;
             Vector3 origin = transform.position;
             Vector3 eye = AimEye;
             for (int i = 0; i < EnemyHealth.Active.Count; i++)
@@ -125,7 +126,7 @@ namespace SlimeBreaker
                 transform.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
         }
 
-        IEnumerator Cast(EnemyHealth target, int damage, float range, bool crit)
+        IEnumerator Cast(EnemyHealth target, int damage, bool crit)
         {
             casting = true;
             aim = target;
@@ -149,7 +150,7 @@ namespace SlimeBreaker
             }
 
             if (target == null || target.IsDead)
-                target = FindNearest(range + 1.5f);
+                target = FindNearest();
             aim = target;
 
             if (target != null && !target.IsDead)

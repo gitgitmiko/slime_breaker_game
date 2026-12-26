@@ -284,10 +284,19 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.36.0 (versionCode 49): UI baru bergaya game modern (kit tebal ber-outline, font Lilita One/Nunito, logo + ikon + avatar + key art dari gflow, menu lobi, kartu level-up berwarna rarity, jendela berpita, animasi pop/tekan).
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.37.0 (versionCode 50): hero 3D lebih mirip art 2D (kepala besar, rambut tebal, pipi merona, kilau mata, garis tepi gelap).
 - Setup: `SLIMEBREAKER_SETUP_OK`; PlayMode 54/54; 0.38.0 (versionCode 51): slime dan boss diberi garis tepi seperti hero (shader `SlimeBreaker/Outline`). Lisensi Unity Personal harus aktif (`unity license status`), bukan hanya login.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 32/32; PlayMode 56/56; 0.39.0 (versionCode 56): potret, minimap, enam slime dengan serangan berbeda, efek baru, klip Mixamo, tanpa kesulitan dan attack range.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 32/32; PlayMode 60/60; 0.39.1 (versionCode 57): kontrol satu jempol, EXP dari seluruh arena, sinar rarity, hujan dan suara pintu baru.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 33/33; PlayMode 62/62; 0.40.0 (versionCode 58): skill unik tiap boss, animasi kehilangan nyawa, lampion malam, dash hanya di joystick, suara inventori, perbaikan iklan setelah ganti jaringan.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 33/33; PlayMode 64/64; 0.40.1 (versionCode 59): iklan pulih setelah ganti jaringan (diuji di emulator dengan domain iklan diblokir), iklan tidak bisa dilewati dengan menutup game, kamera 3D / 2.5D.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 34/34; PlayMode 64/64; 0.41.0 (versionCode 60): grafis dioptimalkan (resolusi keluaran per level, rem panas, Low tanpa PBR, bayangan sampai ke hero di semua level).
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 35/35; PlayMode 67/67; 0.42.0 (versionCode 61): sepuluh kota (lantai 5, 15, ... 95), 16 model NPC, dialog.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 36/36; PlayMode 70/70; 0.43.0 (versionCode 62): main story "Topi yang Lupa" dari lantai 1 sampai jamuan di lantai 100.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 74/74; 0.44.0 (versionCode 63) APK + AAB `SLIMEBREAKER_AAB_OK`: side quest dan quest rahasia, minimap potret udara, kilau rune/Ultra, adegan kematian boss.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 75/75; 0.44.1 (versionCode 64): tombol "Pakai terbaik" di inventori.
 
 ## Pasang di HP
 
 1. Salin `SlimeBreaker.apk` ke ponsel (USB, Drive, atau kirim ke diri sendiri).
 2. Di Android, izinkan pasang dari sumber tidak dikenal untuk aplikasi yang dipakai transfer.
 3. Buka file APK, pasang, lalu jalankan **Dumpling Witch**.
-4. Putar HP ke landscape. Butuh Android 7.1 atau lebih baru, CPU ARM64.
+4. Game berjalan dalam posisi potret. Butuh Android 7.1 atau lebih baru, CPU ARM64.

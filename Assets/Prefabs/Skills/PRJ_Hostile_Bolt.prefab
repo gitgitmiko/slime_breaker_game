@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9083383777697146686}
   - component: {fileID: 3868998628559430490}
-  - component: {fileID: 6481871174345483709}
+  - component: {fileID: 8250259587748282918}
   m_Layer: 0
   m_Name: PRJ_Hostile_Bolt
   m_TagString: Untagged
@@ -60,7 +60,7 @@ TrailRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a95bf568f1c0cf0eeb92dccfa97acb94, type: 2}
+  - {fileID: 2100000, guid: 04b0be9fb404779558b2abe4be52f37f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -153,7 +153,7 @@ TrailRenderer:
   m_Autodestruct: 0
   m_Emitting: 1
   m_ApplyActiveColorSpace: 1
---- !u!114 &6481871174345483709
+--- !u!114 &8250259587748282918
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -170,6 +170,7 @@ MonoBehaviour:
   lifetime: 3.2
   hitSfx: rangedhit
   hitVfx: hit
+  element: 0
 --- !u!1001 &2773632034093160654
 PrefabInstance:
   m_ObjectHideFlags: 0

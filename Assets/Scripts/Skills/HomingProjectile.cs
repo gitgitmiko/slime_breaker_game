@@ -8,7 +8,7 @@ namespace SlimeBreaker
         public float speed = 16f;
         public float turnRate = 12f;
         public float hitRadius = 0.45f;
-        public float lifetime = 2.5f;
+        public float lifetime = 3.5f;      // long enough to cross the whole arena
         public string hitSfx = "bolthit";
         public string hitVfx = "hit";
         public float spin = 540f;
@@ -108,7 +108,10 @@ namespace SlimeBreaker
                 if (fromSkill)
                     target.TakeSkillDamage(damage, crit);
                 else
+                {
                     target.TakeDamage(damage, true, true, crit);
+                    RelicPowers.Instance?.Echo(target, damage);
+                }
                 VfxPlayer.Instance?.Play(hitVfx, transform.position);
                 AudioService.Instance?.Play(hitSfx);
                 Destroy(gameObject);

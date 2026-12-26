@@ -32,6 +32,7 @@ namespace SlimeBreaker
         public Button equipButton;
         public Text equipLabel;
         public Button discardButton;
+        public Button bestButton;
 
         // Selling: "Mode jual" toggles multi-select, the two cycle buttons pick a rarity / level, Auto selects every match.
         public Button sellModeButton;
@@ -118,6 +119,7 @@ namespace SlimeBreaker
             closeButton?.onClick.AddListener(Close);
             equipButton?.onClick.AddListener(ToggleEquip);
             discardButton?.onClick.AddListener(DiscardSelected);
+            bestButton?.onClick.AddListener(EquipBest);
             sellModeButton?.onClick.AddListener(ToggleSellMode);
             rarityButton?.onClick.AddListener(CycleRarity);
             levelButton?.onClick.AddListener(CycleLevel);
@@ -162,13 +164,24 @@ namespace SlimeBreaker
         {
             var item = Inventory.Instance != null ? Inventory.Instance.Equipped((ItemSlot)slot) : null;
             selectedId = item != null ? item.id : -1;
+            PlaySelect(item);
             Refresh();
+        }
+
+        /// <summary>A soft tick that rises with the rarity; empty slots only click.</summary>
+        static void PlaySelect(ItemData item)
+        {
+            if (item == null)
+                AudioService.Instance?.Play("ui");
+            else
+                AudioService.Instance?.Play("itemselect", 1f, 1f + 0.12f * item.rarity);
         }
 
         public void SelectCell(int cell)
         {
             var item = cell < ordered.Count ? ordered[cell] : null;
             message = null;
+            PlaySelect(item);
             if (sellMode && item != null)
             {
                 // Selling mode: tapping a cell marks / unmarks it (worn items cannot be sold).
@@ -244,10 +257,30 @@ namespace SlimeBreaker
             if (item == null)
                 return;
             if (inventory.IsEquipped(item))
+            {
                 inventory.Unequip(item.Slot);
+                AudioService.Instance?.Play("equip", 0.8f, 0.82f);
+            }
             else
+            {
                 inventory.Equip(item.id);
-            AudioService.Instance?.Play("ui");
+                AudioService.Instance?.Play("equip");
+            }
+        }
+
+        /// <summary>"Pakai terbaik": the strongest item in every slot at one tap.</summary>
+        public void EquipBest()
+        {
+            var inventory = Inventory.Instance;
+            if (inventory == null)
+                return;
+            int changed = inventory.EquipBest();
+            // What is worn now can no longer be sold.
+            marked.RemoveWhere(id => inventory.IsEquipped(inventory.Find(id)));
+            selectedId = -1;
+            message = changed > 0 ? changed + " item terbaik dipakai." : "Item terbaik sudah dipakai.";
+            AudioService.Instance?.Play(changed > 0 ? "equip" : "ui");
+            Refresh();
         }
 
         public void DiscardSelected()
@@ -258,7 +291,7 @@ namespace SlimeBreaker
             marked.Remove(selectedId);
             inventory.Discard(selectedId);
             selectedId = -1;
-            AudioService.Instance?.Play("ui");
+            AudioService.Instance?.Play("discard");
             Refresh();
         }
 
@@ -272,7 +305,7 @@ namespace SlimeBreaker
             {
                 var item = inventory.Equipped((ItemSlot)slot);
                 slotFrames[slot].color = item != null ? Rarity(item) : EmptyFrame;
-                slotIcons[slot].sprite = inventory.IconFor((ItemSlot)slot);
+                slotIcons[slot].sprite = item != null ? inventory.IconFor(item) : inventory.IconFor((ItemSlot)slot);
                 slotIcons[slot].color = item != null ? Color.white : new Color(1f, 1f, 1f, 0.25f);
                 slotTexts[slot].text = item != null
                     ? item.Name + " <size=20>Lv " + item.band + "</size>\n<size=20>" + item.Stats + "</size>"
@@ -296,7 +329,7 @@ namespace SlimeBreaker
                 cellFrames[i].color = filled ? Rarity(item) : EmptyFrame;
                 cellIcons[i].enabled = filled;
                 if (filled)
-                    cellIcons[i].sprite = inventory.IconFor(item.Slot);
+                    cellIcons[i].sprite = inventory.IconFor(item);
                 bool isMarked = filled && marked.Contains(item.id);
                 cellMarks[i].text = filled ? (inventory.IsEquipped(item) ? "E " : string.Empty) + "L" + item.band + (isMarked ? "\n<color=#8dffa0>JUAL</color>" : string.Empty) : string.Empty;
                 cellButtons[i].interactable = filled;
@@ -336,7 +369,8 @@ namespace SlimeBreaker
             detailTitle.color = Color.Lerp(Rarity(selected), Color.white, 0.35f);
             var current = inventory.Equipped(selected.Slot);
             string compare = worn ? "Sedang dipakai" : current == null ? "Slot " + ItemCatalog.SlotLabels[selected.slot] + " kosong" : "Dipakai: " + current.Name + " (" + current.Stats + ")";
-            detailBody.text = selected.Stats + "\n<size=22><color=#ffffffb0>" + compare + "</color></size>";
+            string effect = selected.relic > 0 ? "\n<size=22><color=#ffd060>" + SideQuest.RelicEffect((Relic)selected.relic) + "</color></size>" : string.Empty;
+            detailBody.text = selected.Stats + effect + "\n<size=22><color=#ffffffb0>" + compare + "</color></size>";
             equipLabel.text = worn ? "Lepas" : "Pakai";
         }
 

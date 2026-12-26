@@ -5,7 +5,7 @@ namespace SlimeBreaker
 {
     /// <summary>
     /// Floors 1–100. Each floor rebuilds the arena: weather and day/night rotate every floor,
-    /// biome changes every ten floors. Power-ups drop every few hero levels (see <see cref="DifficultyProfile.powerUpEvery"/>).
+    /// biome changes every ten floors. Power-ups drop every few hero levels (see <see cref="RunRules.PowerUpEvery"/>).
     /// The hero walks in through the south door of the arena. Clearing the floor kill quota (N×10 slimes on lantai N) or beating a boss
     /// opens the north door; walking through it advances the floor. Entering a boss floor plays an ad first.
     /// Every ten floors a unique boss is announced, the camera zooms in, and regular spawning
@@ -38,12 +38,21 @@ namespace SlimeBreaker
         public ArenaTheme Theme { get; private set; }
         public int HandledPowerTiers { get; private set; }
         public int HandledBossTiers { get; private set; }
+        /// <summary>A safe floor: no enemies, and the way on is open from the start.</summary>
+        public bool InTown => RunRules.IsTownFloor(Floor);
+        /// <summary>Walking through a door or watching a boss arrive.</summary>
+        public bool Busy => transitioning || introducing;
+        /// <summary>Crystals waiting behind an ad that has not been closed yet; saved, so closing the game does not skip the ad.</summary>
+        public int CrystalsOwed { get; private set; }
         public int RunSeed { get; private set; }
         public BossKind ActiveBoss { get; private set; }
 
         bool introducing;
         bool transitioning;
         Coroutine entrance;
+        Coroutine falling;
+        GameObject fallen;
+        System.Action rivalBeaten;
 
         /// <summary>Where the hero stands, out of sight in the south door, before walking in.</summary>
         static readonly Vector3 DoorwayOutside = new Vector3(0f, 0f, -24.6f);
@@ -83,22 +92,28 @@ namespace SlimeBreaker
             {
                 Floor = Mathf.Clamp(resume.floor > 0 ? resume.floor : Mathf.Max(1, resume.stage), 1, RunRules.MaxFloor);
                 FloorKills = Mathf.Max(0, resume.floorKills);
-                FloorCleared = FloorKills >= RunRules.KillQuota(Floor) && !RunRules.IsBossFloor(Floor);
+                bool bossFloor = RunRules.IsBossFloor(Floor);
+                FloorCleared = resume.floorCleared || FloorKills >= RunRules.KillQuota(Floor) && !bossFloor && !InTown;
+                bool bossWaiting = bossFloor && !FloorCleared;
                 RunSeed = resume.runSeed != 0 ? resume.runSeed : resume.themeSeed;
                 Theme = resume.ToTheme();
-                HandledPowerTiers = resume.level / Difficulty.Profile.powerUpEvery;
-                HandledBossTiers = Floor / RunRules.BossEvery;
-                if (resume.intermission)
-                    HandledBossTiers = Mathf.Max(0, HandledBossTiers - 1);
+                HandledPowerTiers = Mathf.Max(0, resume.level / RunRules.PowerUpEvery - resume.crystalsOwed);
+                HandledBossTiers = Floor / RunRules.BossEvery - (bossWaiting ? 1 : 0);
                 if (spawner != null)
                 {
                     spawner.Stage = Floor;
-                    if (resume.intermission)
+                    if (bossFloor || InTown)
                         spawner.Paused = true;
                 }
                 ApplyTheme(true);
-                if (resume.intermission)
-                    StartCoroutine(RestoreBoss());
+                // The boss lands in the middle of the arena, where a resumed hero would be standing; a town has its landmark there.
+                if (bossWaiting || InTown)
+                    PlaceHero(DoorwayInside);
+                // The boss itself is started by Update. Not begun when the game was closed means its ad was still on screen.
+                if (bossWaiting && !resume.intermission)
+                    StartCoroutine(ResumeBossAd());
+                else if (InTown && !FloorCleared)
+                    EnterTown();
                 else if (FloorCleared)
                     OfferPortal();
             }
@@ -137,7 +152,7 @@ namespace SlimeBreaker
             walker?.ReleaseWalk();
             entryDoor?.SetOpen(false);
             if (spawner != null)
-                spawner.Paused = RunRules.IsBossFloor(Floor);
+                spawner.Paused = RunRules.IsBossFloor(Floor) || InTown;
         }
 
         void StageHeroOutside()
@@ -162,7 +177,7 @@ namespace SlimeBreaker
                 return;
 
             int level = flow.Stats.level;
-            int power = level / Difficulty.Profile.powerUpEvery;
+            int power = level / RunRules.PowerUpEvery;
             if (HandledPowerTiers < power)
             {
                 int crystals = power - HandledPowerTiers;
@@ -178,12 +193,12 @@ namespace SlimeBreaker
                 StartCoroutine(BeginBoss(bosses));
         }
 
-        IEnumerator RestoreBoss()
+        IEnumerator ResumeBossAd()
         {
+            transitioning = true;
             yield return null;
-            int bosses = Floor / RunRules.BossEvery;
-            if (bosses > 0)
-                StartCoroutine(BeginBoss(bosses));
+            yield return PlayBossFloorAd();
+            transitioning = false;
         }
 
         IEnumerator BeginBoss(int tier)
@@ -199,6 +214,8 @@ namespace SlimeBreaker
                 spawner.Paused = true;
 
             var flow = GameFlowController.Instance;
+            // The ad has been seen: from here on reopening the game brings the boss back without another one.
+            flow?.PersistRun();
             flow?.BeginBossIntro();
             flow?.ui?.ShowBossWarning(BossCatalog.DisplayName(ActiveBoss), BossCatalog.Tint(ActiveBoss), Floor);
             flow?.ui?.ShowToast("BOSS LANTAI " + Floor + " — " + BossCatalog.DisplayName(ActiveBoss), BossCatalog.Tint(ActiveBoss));
@@ -219,6 +236,38 @@ namespace SlimeBreaker
             flow?.EndBossIntro();
             introducing = false;
             flow?.PersistRun();
+            if (Floor >= RunRules.MaxFloor && boss != null)
+                StoryDirector.Instance?.BeginDuel(boss.transform);
+        }
+
+        /// <summary>
+        /// A boss in the middle of an ordinary floor (secret quest): the slimes make way until it has fallen, then the floor goes on.
+        /// </summary>
+        public void BeginRival(BossKind kind, System.Action beaten)
+        {
+            rivalBeaten = beaten;
+            StartCoroutine(MeetRival(kind));
+        }
+
+        IEnumerator MeetRival(BossKind kind)
+        {
+            introducing = true;
+            Intermission = true;
+            ActiveBoss = kind;
+            VanishMinions();
+            spawner.Paused = true;
+            var flow = GameFlowController.Instance;
+            flow.BeginBossIntro();
+            flow.ui?.ShowBossWarning(BossCatalog.DisplayName(kind), BossCatalog.Tint(kind), Floor);
+            AudioService.Instance?.Play("bosswarn");
+            AudioService.Instance?.SetBossMusic(true);
+            var boss = SpawnBoss(kind);
+            boss.GetComponent<EnemyHealth>().SetMaxHealth(BossCatalog.HealthForFloor(Floor / RunRules.BossEvery * RunRules.BossEvery));
+            boss.GetComponent<BossController>().furious = true;
+            cameraRig.Focus(boss.transform, 2.5f);
+            yield return new WaitForSecondsRealtime(2.6f);
+            flow.EndBossIntro();
+            introducing = false;
         }
 
         GameObject SpawnBoss(BossKind kind)
@@ -279,7 +328,6 @@ namespace SlimeBreaker
                 var kind = ActiveBoss;
                 ActiveBoss = BossKind.None;
                 AudioService.Instance?.SetBossMusic(false);
-                PlayerHealth.Instance?.Emote("Victory");
                 Intermission = false;
                 VanishMinions();
                 if (spawner != null)
@@ -287,12 +335,7 @@ namespace SlimeBreaker
                     spawner.Paused = true;
                     spawner.Stage = Floor;
                 }
-                if (BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor)
-                {
-                    GameFlowController.Instance?.EndRun(true);
-                    return;
-                }
-                OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
+                falling = StartCoroutine(BossFalls(enemy, kind));
                 return;
             }
 
@@ -303,6 +346,40 @@ namespace SlimeBreaker
             FloorKills++;
             if (FloorKills >= RunRules.KillQuota(Floor))
                 OfferPortal();
+        }
+
+        /// <summary>The boss dies in front of the camera, then the story goes on: a memory and the open door, or the ending.</summary>
+        IEnumerator BossFalls(EnemyHealth enemy, BossKind kind)
+        {
+            introducing = true;
+            fallen = enemy.gameObject;
+            bool final = BossCatalog.IsFinal(kind) || Floor >= RunRules.MaxFloor;
+            var boss = enemy.GetComponent<BossController>();
+            // The rival falls asleep like Bao instead of bursting; its relic comes with the letter.
+            bool spared = final || rivalBeaten != null;
+            yield return boss.Fall(spared, () =>
+            {
+                if (!spared)
+                    Inventory.Instance?.DropLoot(enemy, -1f);
+            });
+            introducing = false;
+            falling = null;
+            if (rivalBeaten != null)
+            {
+                spawner.Paused = false;
+                rivalBeaten();
+                rivalBeaten = null;
+                yield break;
+            }
+            if (!final)
+            {
+                OfferPortal(BossCatalog.DisplayName(kind) + " kalah! Masuk pintu");
+                StoryDirector.Instance?.Remember(Floor);
+            }
+            else if (StoryDirector.Instance != null)
+                StoryDirector.Instance.BeginEnding();
+            else
+                GameFlowController.Instance?.EndRun(true);
         }
 
         void OfferPortal(string message = null)
@@ -316,6 +393,23 @@ namespace SlimeBreaker
             SpawnPortal();
             GameFlowController.Instance?.ui?.ShowToast(message ?? "Pintu terbuka — masuk untuk naik lantai", new Color(0.55f, 0.9f, 1f));
             GameFlowController.Instance?.PersistRun();
+        }
+
+        void EnterTown()
+        {
+            string welcome = "Selamat datang di " + TownLayout.For(Theme.biome).name;
+            // The first time through, the way on opens once the leader has been heard.
+            if (StoryDirector.Instance != null && StoryDirector.Instance.TownUnheard(Floor))
+                GameFlowController.Instance?.ui?.ShowToast(welcome, new Color(0.55f, 0.9f, 1f));
+            else
+                OfferPortal(welcome);
+        }
+
+        /// <summary>The leader has spoken: the north door opens (no news if it was open already).</summary>
+        public void OpenTownGate()
+        {
+            if (InTown && !FloorCleared)
+                OfferPortal("Pintu utara terbuka");
         }
 
         void SpawnPortal()
@@ -339,13 +433,23 @@ namespace SlimeBreaker
             cameraRig?.Recenter();
             entryDoor?.SetOpen(false, true);
             if (spawner != null)
-                spawner.Paused = RunRules.IsBossFloor(Floor);
+                spawner.Paused = RunRules.IsBossFloor(Floor) || InTown;
         }
 
         /// <summary>Playtest helper: jump to a floor without walking the kill quota.</summary>
         public void ForceFloor(int floor)
         {
             SkipEntrance();
+            if (falling != null)
+            {
+                StopCoroutine(falling);
+                falling = null;
+                Destroy(fallen);
+                GameFlowController.Instance?.EndBossIntro();
+                if (GameFlowController.Instance != null && GameFlowController.Instance.ui != null)
+                    GameFlowController.Instance.ui.hud.alpha = 1f;
+                cameraRig?.EndFocus();
+            }
             entryDoor?.SetOpen(false, true);
             exitDoor?.SetOpen(false, true);
             Floor = Mathf.Clamp(floor, 1, RunRules.MaxFloor);
@@ -355,6 +459,7 @@ namespace SlimeBreaker
             Intermission = false;
             introducing = false;
             transitioning = false;
+            rivalBeaten = null;
             ActiveBoss = BossKind.None;
             AudioService.Instance?.SetBossMusic(false);
             ItemPickup.CollectAll();
@@ -366,7 +471,13 @@ namespace SlimeBreaker
             if (spawner != null)
             {
                 spawner.Stage = Floor;
-                spawner.Paused = false;
+                spawner.Paused = InTown;
+            }
+            if (InTown)
+            {
+                PlaceHero(DoorwayInside);
+                cameraRig?.Recenter();
+                EnterTown();
             }
         }
 
@@ -413,7 +524,9 @@ namespace SlimeBreaker
                 StartCoroutine(fader.FadeIn(0.32f));
             yield return WalkIn();
             transitioning = false;
-            if (!RunRules.IsBossFloor(Floor))
+            if (InTown)
+                EnterTown();
+            else if (!RunRules.IsBossFloor(Floor))
                 GameFlowController.Instance?.ui?.ShowToast("Lantai " + Floor + " — " + Theme.Title, new Color(0.55f, 0.9f, 1f));
             GameFlowController.Instance?.PersistRun();
         }
@@ -423,6 +536,7 @@ namespace SlimeBreaker
         {
             if (powerUps == null || !powerUps.CanSpawn)
                 yield break;
+            CrystalsOwed = crystals;
             var flow = GameFlowController.Instance;
             if (flow != null && flow.ads != null)
             {
@@ -433,6 +547,7 @@ namespace SlimeBreaker
                     yield return null;
                 flow.EndAdBreak();
             }
+            CrystalsOwed = 0;
             for (int i = 0; i < crystals; i++)
                 powerUps.Spawn();
         }
@@ -452,7 +567,7 @@ namespace SlimeBreaker
 
         void ApplyTheme(bool immediate)
         {
-            generator?.Generate(Theme);
+            generator?.Generate(Theme, RunRules.IsTownFloor(Floor));
             if (immediate)
                 PlaceHero(PlayerHealth.Instance != null ? PlayerHealth.Instance.transform.position : Vector3.zero);
         }

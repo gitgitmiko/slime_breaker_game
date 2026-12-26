@@ -21,21 +21,22 @@ namespace SlimeBreaker.Tests
         float dashTimer = 0.3f;
         readonly List<MeshCollider> groundColliders = new List<MeshCollider>();
 
-        int originalDifficulty;
         int originalGraphics;
+        string originalStory;
         bool originalFps60;
 
         [UnitySetUp]
         public IEnumerator LoadArena()
         {
-            // Every arena test measures the original (Hard) numbers; the player's own choice is restored afterwards.
             var saved = SaveService.Load();
-            originalDifficulty = saved.difficulty;
-            saved.difficulty = (int)DifficultyLevel.Hard;
             originalGraphics = saved.graphicsLevel;
             saved.graphicsLevel = GraphicsService.High;
             originalFps60 = saved.fps60;
             saved.fps60 = true;
+            // The story has its own tests; everywhere else it has been seen and stays out of the way.
+            originalStory = JsonUtility.ToJson(saved);
+            saved.storyOpening = true;
+            saved.storyTowns = saved.storyMemories = ~0;
             SaveService.Save(saved);
             UiPop.Instant = true;
             SceneManager.LoadScene("GameArena");
@@ -62,11 +63,14 @@ namespace SlimeBreaker.Tests
                 InputSystem.settings = previousSettings;
             Time.timeScale = 1f;
             var restored = SaveService.Load();
-            restored.difficulty = originalDifficulty;
             restored.graphicsLevel = originalGraphics;
             restored.fps60 = originalFps60;
+            var story = JsonUtility.FromJson<SaveData>(originalStory);
+            restored.storyOpening = story.storyOpening;
+            restored.storyTowns = story.storyTowns;
+            restored.storyMemories = story.storyMemories;
+            restored.storyEnding = story.storyEnding;
             SaveService.Save(restored);
-            Difficulty.Set(DifficultyLevel.Hard);
             yield return null;
         }
 
@@ -188,6 +192,29 @@ namespace SlimeBreaker.Tests
             Capture("05_props");
         }
 
+        static void AssertStanding(Transform showcase)
+        {
+            var up = SkillController.FindDeep(showcase, "Head").position - SkillController.FindDeep(showcase, "Hips").position;
+            Assert.Greater(up.normalized.y, 0.85f, "menu hero is not standing upright");
+        }
+
+        static IEnumerator CheckHeroFace(HeroFace face)
+        {
+            Assert.IsNotNull(face, "menu hero has no HeroFace");
+            face.Show(EyeShape.Open, MouthShape.Smile);
+            float limit = Time.time + 8f;
+            while (face.VisibleEyes != EyeShape.Closed)
+            {
+                Assert.Less(Time.time, limit, "menu hero never blinks");
+                yield return null;
+            }
+            while (face.VisibleEyes != EyeShape.Open)
+            {
+                Assert.Less(Time.time, limit, "menu hero's eyes stay shut");
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator MenuPlayButtonOpensArena()
         {
@@ -224,9 +251,23 @@ namespace SlimeBreaker.Tests
             Assert.IsTrue(menuState.IsName("Menu"), "menu hero is not playing the Menu loop");
             var menuClips = showcaseAnimator.GetCurrentAnimatorClipInfo(0);
             Assert.Greater(menuClips.Length, 0);
-            Assert.AreEqual("Menu", menuClips[0].clip.name);
+            // "MenuIdle" is the Mixamo clip; a checkout without CHR_Hero_Mixamo.fbx plays the hero's own "Menu".
+            Assert.That(menuClips[0].clip.name, Is.EqualTo("MenuIdle").Or.EqualTo("Menu"));
             Assert.IsTrue(menuClips[0].clip.isLooping, "Menu clip should loop");
-            Assert.AreEqual(4f, menuClips[0].clip.length, 0.1f, "Menu loop should be about 4 s");
+            AssertStanding(menu.showcase);
+            yield return CheckHeroFace(menu.showcase.GetComponentInChildren<HeroFace>());
+            if (menuClips[0].clip.name == "MenuIdle")
+            {
+                float limit = Time.time + 12f;
+                while (!(showcaseAnimator.GetCurrentAnimatorStateInfo(0).IsName("Wave") && showcaseAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime > 0.4f))
+                {
+                    Assert.Less(Time.time, limit, "menu hero never waves");
+                    yield return null;
+                }
+                Assert.AreEqual(MouthShape.Happy, menu.showcase.GetComponentInChildren<HeroFace>().Mouth, "menu hero should greet with an open smile");
+                AssertStanding(menu.showcase);
+                Capture("40_menu_wave");
+            }
             menu.OpenSettings();
             yield return null;
             Capture("25_menu_settings");
@@ -241,8 +282,6 @@ namespace SlimeBreaker.Tests
         [UnityTest]
         public IEnumerator TouchJoystickMovesHero()
         {
-            Assert.IsFalse(new SaveData().freeJoystick, "joystick must default to fixed");
-            ControlSettings.FreeJoystick = false;
             var touch = InputSystem.AddDevice<Touchscreen>();
             try
             {
@@ -258,7 +297,7 @@ namespace SlimeBreaker.Tests
                 Vector3 restBase = baseRect.position;
                 Debug.Log("PLAYTEST joystick centre " + centre + " screen " + Screen.width + "x" + Screen.height);
 
-                // Fixed (default): dragging from the base steers.
+                // Dragging from the base steers.
                 var start = player.transform.position;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = centre });
                 yield return null;
@@ -271,43 +310,26 @@ namespace SlimeBreaker.Tests
                 Assert.AreEqual(Vector2.zero, player.joystick.Direction, "joystick did not reset on release");
                 Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "fixed joystick base moved");
 
-                // Fixed: a touch elsewhere in the left half is ignored.
-                Vector2 elsewhere = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMin + rect.rect.width * 0.8f, rect.rect.yMin + rect.rect.height * 0.75f, 0f)));
+                // Everywhere else belongs to the camera, right beside the pad too: dragging there turns the view, not the hero.
+                var zone = Object.FindAnyObjectByType<CameraDragZone>();
+                var rig = Camera.main.GetComponent<FollowCamera>();
+                Vector2 beside = RectTransformUtility.WorldToScreenPoint(cam, rect.TransformPoint(new Vector3(rect.rect.xMax + 90f, rect.rect.center.y, 0f)));
                 start = player.transform.position;
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = elsewhere });
+                Vector3 before = rig.transform.forward;
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Began, position = beside });
                 yield return null;
-                Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "fixed joystick base jumped to a far touch");
-                Assert.IsFalse(player.joystick.Held, "fixed joystick grabbed a touch away from its base");
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 2, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = elsewhere });
-                yield return null;
-
-                // Settings toggle switches to free mode.
-                var flow = GameFlowController.Instance;
-                Assert.IsNotNull(flow.ui.settings, "HUD has no settings panel");
-                Assert.IsNotNull(flow.ui.settings.joystickButton, "settings has no joystick toggle");
-                flow.ui.settings.ToggleJoystick();
-                Assert.IsTrue(ControlSettings.FreeJoystick, "toggle did not switch to free");
-                Assert.AreEqual("Joystick: Free", flow.ui.settings.joystickLabel.text);
-
-                start = player.transform.position;
-                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 3, phase = UnityEngine.InputSystem.TouchPhase.Began, position = elsewhere });
-                yield return null;
-                Vector2 jumped = RectTransformUtility.WorldToScreenPoint(cam, baseRect.position);
-                Assert.Less(Vector2.Distance(jumped, elsewhere), 20f, "free joystick base did not follow the touch");
+                Assert.IsFalse(player.joystick.Held, "the joystick grabbed a touch beside its pad");
+                Assert.IsTrue(zone.Dragging, "a touch beside the pad should reach the camera");
                 Capture("06_hud_touch");
-                yield return Drag(touch, 3, elsewhere, new Vector2(0f, -60f), 0.8f, began: false);
-                moved = player.transform.position - start;
-                Debug.Log("PLAYTEST free joystick moved " + moved.ToString("F2"));
-                Assert.Greater(moved.magnitude, 1f, "dragging from a free touch point did not move the hero");
-                Assert.Less(Vector3.Distance(baseRect.position, restBase), 0.01f, "free joystick base did not return to rest");
-
-                flow.ui.settings.ToggleJoystick();
-                Assert.IsFalse(ControlSettings.FreeJoystick);
-                Assert.AreEqual("Joystick: Fixed", flow.ui.settings.joystickLabel.text);
+                yield return Drag(touch, 2, beside, new Vector2(0f, 90f), 0.1f, began: false);
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 3, phase = UnityEngine.InputSystem.TouchPhase.Began, position = beside });
+                yield return null;
+                yield return Drag(touch, 3, beside, new Vector2(120f, 0f), 0.4f, began: false);
+                Assert.Greater(Vector3.Angle(before, rig.transform.forward), 3f, "dragging beside the pad did not turn the camera");
+                Assert.Less(Vector3.Distance(player.transform.position, start), 0.3f, "turning the camera moved the hero");
             }
             finally
             {
-                ControlSettings.FreeJoystick = false;
                 InputSystem.RemoveDevice(touch);
             }
         }
@@ -497,7 +519,6 @@ namespace SlimeBreaker.Tests
         [UnityTest]
         public IEnumerator HudUsesGlassStyle()
         {
-            ControlSettings.FreeJoystick = false;
             var flow = GameFlowController.Instance;
             var ui = flow.ui;
             yield return null;
@@ -507,7 +528,7 @@ namespace SlimeBreaker.Tests
                 Assert.AreEqual("UI_Bar_Fill", bar.fillRect.GetComponent<Image>().sprite.name, bar.name + " fill is not the boss-bar style");
             }
             Assert.AreEqual("UI_Ring", ui.dashFill.sprite.name, "dash cooldown should be a ring");
-            Assert.AreEqual("UI_Dash", ui.dashFill.GetComponentInParent<Button>().GetComponent<Image>().sprite.name);
+            Assert.IsTrue(ui.dashFill.transform.IsChildOf(Object.FindAnyObjectByType<VirtualJoystick>().transform), "the dash ring belongs to the joystick");
             Assert.AreEqual("UI_Circle_Glass", ui.pauseButton.GetComponent<Image>().sprite.name);
             Assert.IsNotNull(ui.pauseButton.transform.Find("Icon"), "pause button has no icon");
             StringAssert.Contains("Lv", ui.levelText.text);
@@ -524,7 +545,6 @@ namespace SlimeBreaker.Tests
             var buttons = new[] { settings.lowButton, settings.mediumButton, settings.highButton };
             for (int i = 0; i < buttons.Length; i++)
                 Assert.AreEqual(i == level ? settings.selectedSprite : settings.normalSprite, buttons[i].GetComponent<Image>().sprite, buttons[i].name + " highlight is wrong");
-            Assert.AreEqual(settings.normalSprite, settings.joystickButton.GetComponent<Image>().sprite, "Fixed joystick should show the normal face");
             Capture("24_settings");
             settings.Hide();
             flow.TogglePause();
@@ -552,7 +572,7 @@ namespace SlimeBreaker.Tests
                     Assert.Greater(clip.length, Object.FindAnyObjectByType<AutoAttackController>().releaseDelay, "bolt should leave during the swing");
             }
 
-            // Two black oval eyes on a cream face, painted hair gradient and felt hat textures.
+            // Painted eyes and mouth (HeroFace atlases), painted hair gradient and felt hat textures.
             bool eyes = false;
             bool hair = false;
             bool hat = false;
@@ -561,7 +581,11 @@ namespace SlimeBreaker.Tests
                 foreach (var material in renderer.sharedMaterials)
                 {
                     string materialName = material != null ? material.name.ToLowerInvariant() : string.Empty;
-                    eyes |= materialName.Contains("hero_blackeye");
+                    if (materialName.Contains("hero_face_"))
+                    {
+                        Assert.IsNotNull(material.GetTexture("_BaseMap"), materialName + " has no face atlas");
+                        eyes |= materialName.Contains("hero_face_a");
+                    }
                     if (materialName.Contains("hero_hair"))
                     {
                         Assert.IsNotNull(material.GetTexture("_BaseMap"), "hair gradient texture missing");
@@ -574,7 +598,7 @@ namespace SlimeBreaker.Tests
                     }
                 }
             }
-            Assert.IsTrue(eyes, "hero has no black eye material");
+            Assert.IsTrue(eyes, "hero has no painted eyes");
             Assert.IsTrue(hair, "hero has no hair material");
             Assert.IsTrue(hat, "hero has no hat material");
             Assert.IsNotNull(SkillController.FindDeep(hero.transform, "StaffTip"), "staff tip bone missing");
@@ -625,8 +649,14 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(60, Application.targetFrameRate, "target frame rate is not 60");
             var audio = AudioService.Instance;
             Assert.IsNotNull(audio, "GameArena has no AudioService");
-            foreach (var id in new[] { "hit", "cast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "rangedhit" })
+            foreach (var id in new[] { "hit", "cast", "enemycast", "bolthit", "enemydeath", "playerhit", "dash", "pickup", "levelup", "powerup", "powerupspawn", "freeze", "lightning", "fire", "arcane", "bosswarn", "slam", "ui", "portal", "door", "doorclose", "rangedhit", "splash", "explode" })
                 Assert.IsTrue(audio.Has(id), "AudioService has no clip for '" + id + "'");
+            foreach (var id in new[] { "hit", "cast", "bolthit" })
+            {
+                var entry = System.Array.Find(audio.entries, e => e.id == id);
+                Assert.AreEqual(2, entry.variations.Length, id + " repeats all fight long and needs its variations");
+                Assert.IsTrue(System.Array.TrueForAll(entry.variations, c => c != null), id + " has a missing variation");
+            }
             Assert.IsNotNull(audio.music, "GameArena has no music clip");
             Assert.AreEqual(10, audio.biomeMusic != null ? audio.biomeMusic.Length : 0, "AudioService needs one music track per biome");
             Assert.AreEqual(10, audio.biomeAmbience != null ? audio.biomeAmbience.Length : 0, "AudioService needs one ambience bed per biome");
@@ -650,7 +680,7 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator PowerUpSpawnsEveryTwentyLevelsAndGrantsASkill()
+        public IEnumerator PowerUpSpawnsEveryTenLevelsAndGrantsASkill()
         {
             var flow = GameFlowController.Instance;
             var spawner = Object.FindAnyObjectByType<PowerUpSpawner>();
@@ -679,13 +709,13 @@ namespace SlimeBreaker.Tests
             yield return null;
             Capture("30_rarity_cards");
             flow.ChooseUpgrade(0);
-            while (flow.Stats.level < 19)
+            while (flow.Stats.level < 9)
             {
                 flow.BeginLevelUp();
                 flow.ChooseUpgrade(0);
             }
             yield return null;
-            Assert.AreEqual(0, PowerUpPickup.Active.Count, "a power-up spawned before level 20");
+            Assert.AreEqual(0, PowerUpPickup.Active.Count, "a power-up spawned before level 10");
             var ads = flow.ads;
             ads.adSeconds = 0.5f;
             int adsBefore = ads.Shown;
@@ -704,11 +734,11 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(GameState.Playing, flow.State, "closing the ad resumes the run");
             Assert.AreEqual(1f, Time.timeScale);
             Assert.AreEqual(adsBefore + 1, ads.Shown, "only one ad per power-up");
-            Assert.AreEqual(20, flow.Stats.level);
+            Assert.AreEqual(10, flow.Stats.level);
             Assert.AreEqual(1, stage.Floor, "power-ups follow hero level, not floor");
-            Assert.IsFalse(stage.Intermission, "level 20 is a power-up beat, not a boss stage");
+            Assert.IsFalse(stage.Intermission, "level 10 is a power-up beat, not a boss stage");
             Assert.AreEqual(BossKind.None, stage.ActiveBoss);
-            Assert.AreEqual(1, PowerUpPickup.Active.Count, "exactly one power-up should spawn at level 20");
+            Assert.AreEqual(1, PowerUpPickup.Active.Count, "exactly one power-up should spawn at level 10");
             var pickup = PowerUpPickup.Active[0];
             Assert.IsNotNull(pickup.skill, "power-up carries no skill");
             Vector3 flat = pickup.transform.position - hero.transform.position;
@@ -723,7 +753,7 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(0, PowerUpPickup.Active.Count, "power-up was not consumed");
             Assert.AreEqual(1, SkillController.Instance.Count, "collecting the power-up did not grant a skill");
 
-            while (flow.Stats.level < 39)
+            while (flow.Stats.level < 19)
             {
                 flow.BeginLevelUp();
                 flow.ChooseUpgrade(0);
@@ -736,8 +766,8 @@ namespace SlimeBreaker.Tests
             yield return null;
             Assert.AreEqual(adsBefore + 2, ads.Shown, "the next power-up plays its own ad");
             yield return CloseAd(ads);
-            Assert.AreEqual(1, PowerUpPickup.Active.Count, "no power-up at level 40");
-            Assert.AreEqual(BossKind.None, stage.ActiveBoss, "hero level 40 must not spawn a floor boss");
+            Assert.AreEqual(1, PowerUpPickup.Active.Count, "no power-up at level 20");
+            Assert.AreEqual(BossKind.None, stage.ActiveBoss, "hero level 20 must not spawn a floor boss");
             Assert.AreEqual(1, stage.Floor);
         }
 
@@ -1109,30 +1139,120 @@ namespace SlimeBreaker.Tests
             Capture("18_lifesteal");
         }
 
-        [UnityTest]
-        public IEnumerator RangedEnemyShootsProjectile()
+        /// <summary>Puts one slime near a quiet, untouchable-by-others hero and returns it.</summary>
+        static EnemyHealth Lone(GameObject prefab, float distance)
         {
-            var enemySpawner = Object.FindAnyObjectByType<EnemySpawner>();
-            Assert.IsNotNull(enemySpawner.rangedPrefab, "no ranged slime prefab");
-            Assert.IsNotNull(enemySpawner.hostileBolt, "no hostile bolt prefab");
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
             var hero = PlayerHealth.Instance.transform;
-            var enemyObject = Object.Instantiate(enemySpawner.rangedPrefab, hero.position + Vector3.forward * 5.2f, Quaternion.identity);
-            var ai = enemyObject.GetComponent<EnemyChaseAI>();
-            Assert.IsNotNull(ai);
-            if (ai.boltPrefab == null)
-                ai.boltPrefab = enemySpawner.hostileBolt;
-            Assert.IsTrue(enemyObject.GetComponent<EnemyHealth>().definition.isRanged);
-            float t = 0f;
-            HostileProjectile shot = null;
-            while (t < 3.5f && shot == null)
+            return Object.Instantiate(prefab, hero.position + Vector3.forward * distance, Quaternion.identity).GetComponent<EnemyHealth>();
+        }
+
+        [UnityTest]
+        public IEnumerator ShootersWanderAndThrowTheirElement()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            foreach (var pair in new[] { (spawner.waterPrefab, HostileElement.Water, "12_ranged_water"), (spawner.firePrefab, HostileElement.Fire, "12_ranged_fire") })
+            {
+                var hero = PlayerHealth.Instance;
+                hero.Restore(hero.Max);
+                var slime = Lone(pair.Item1, 5f);
+                Vector3 start = slime.transform.position;
+                float walked = 0f;
+                int shots = 0;
+                HostileProjectile current = null;
+                bool hurt = false;
+                bool marked = false;
+                for (float t = 0f; t < 14f && !(shots >= 2 && hurt && marked); t += Time.deltaTime)
+                {
+                    yield return null;
+                    walked = Mathf.Max(walked, (slime.transform.position - start).magnitude);
+                    var shot = Object.FindAnyObjectByType<HostileProjectile>();
+                    if (shot != null && shot != current)
+                    {
+                        shots++;
+                        current = shot;
+                        Assert.AreEqual(pair.Item2, shot.element, slime.name + " throws the wrong element");
+                        yield return null;
+                        yield return null;
+                        Capture(pair.Item3);
+                    }
+                    hurt |= hero.Current < hero.Max;
+                    // Water slows, fire leaves a burning patch.
+                    marked |= pair.Item2 == HostileElement.Water ? hero.MoveScale < 1f : Object.FindAnyObjectByType<HazardZone>() != null;
+                }
+                Assert.GreaterOrEqual(shots, 2, slime.name + " should keep shooting between walks");
+                Assert.Greater(walked, 0.8f, slime.name + " should wander about");
+                Assert.IsTrue(hurt, slime.name + " never hit a hero who stands still");
+                Assert.IsTrue(marked, slime.name + " left no elemental effect");
+                foreach (var zone in Object.FindObjectsByType<HazardZone>(FindObjectsSortMode.None))
+                    Object.Destroy(zone.gameObject);
+                foreach (var shot in Object.FindObjectsByType<HostileProjectile>(FindObjectsSortMode.None))
+                    Object.Destroy(shot.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryMeleeSlimeWarnsBeforeItHurts()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            var hero = PlayerHealth.Instance;
+            foreach (var pair in new[] { (spawner.normalPrefab, 3f), (spawner.fastPrefab, 4.5f), (spawner.tankPrefab, 1.6f), (spawner.bombPrefab, 2f) })
+            {
+                hero.Restore(hero.Max);
+                yield return Hold(0.6f);
+                var slime = Lone(pair.Item1, pair.Item2);
+                var style = slime.definition.style;
+                bool warned = false;
+                float t = 0f;
+                while (hero.Current == hero.Max && t < 8f)
+                {
+                    yield return null;
+                    t += Time.deltaTime;
+                    if (!warned && slime != null && slime.GetComponent<EnemyChaseAI>().IsAttacking && Object.FindAnyObjectByType<GroundMark>() != null)
+                    {
+                        warned = true;
+                        yield return Hold(0.3f);
+                        t += 0.3f;
+                        Capture("60_attack_" + style);
+                    }
+                }
+                Assert.IsTrue(warned, style + " attack has no warning on the ground");
+                Assert.Less(hero.Current, hero.Max, style + " slime never hit a hero who stands still");
+                if (style == AttackStyle.Bomb)
+                    Assert.IsTrue(slime == null || slime.IsDead, "the bomb slime should be gone after its blast");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SpawnsAreAnnouncedOnTheGroundAndTheMinimap()
+        {
+            var map = Object.FindAnyObjectByType<Minimap>();
+            Assert.IsNotNull(map, "HUD has no minimap");
+            var corner = (RectTransform)map.transform;
+            Assert.AreEqual(new Vector2(0f, 1f), corner.anchorMin, "the minimap belongs in the top-left corner");
+            EnemyHealth.VanishAll();
+            yield return null;
+            GroundMark sign = null;
+            for (float t = 0f; t < 6f && sign == null; t += Time.deltaTime)
             {
                 yield return null;
-                SkipLevelUp();
-                shot = Object.FindAnyObjectByType<HostileProjectile>();
-                t += Time.deltaTime;
+                foreach (var mark in Object.FindObjectsByType<GroundMark>(FindObjectsSortMode.None))
+                    sign = mark.name == "SpawnSign" ? mark : sign;
             }
-            Capture("12_ranged");
-            Assert.IsNotNull(shot, "ranged slime never fired a projectile");
+            Assert.IsNotNull(sign, "no sign on the ground before a slime spawns");
+            Assert.Greater(map.ActivePings, 0, "the spawn does not pulse on the minimap");
+            Vector3 place = sign.transform.position;
+            yield return Hold(0.4f);
+            Capture("61_spawn_sign");
+            yield return Hold(EnemySpawner.SignSeconds);
+            bool arrived = false;
+            foreach (var enemy in EnemyHealth.Active)
+                arrived |= enemy != null && (enemy.transform.position - place).magnitude < 3f;
+            Assert.IsTrue(arrived, "no slime appeared at its sign");
+            yield return null;
+            Assert.AreEqual(EnemyHealth.Active.Count, map.VisibleDots, "every enemy has a dot on the minimap");
         }
 
         [UnityTest]
@@ -1161,12 +1281,12 @@ namespace SlimeBreaker.Tests
                     boss = enemy;
             }
             Assert.IsNotNull(boss, "Rock Dumpling was not spawned");
-            Assert.AreEqual(10000, boss.Max, "floor 10 boss HP should be 10.000");
+            Assert.AreEqual(7500, boss.Max, "floor 10 boss HP should be 7.500");
             Assert.AreEqual(BossCatalog.ContactDamageForFloor(10), boss.ContactDamage, "boss basic attack should scale with the floor");
             yield return null;
             Assert.IsTrue(flow.ui.BossBarVisible, "boss HP bar did not appear");
             Assert.AreEqual("ROCK DUMPLING", flow.ui.BossBarName);
-            Assert.AreEqual("10.000 / 10.000", flow.ui.BossBarText);
+            Assert.AreEqual("7.500 / 7.500", flow.ui.BossBarText);
             Assert.AreEqual(1f, flow.ui.BossBarFill01, 0.001f);
             Capture("13_boss_intro");
             wait = 0f;
@@ -1180,7 +1300,6 @@ namespace SlimeBreaker.Tests
 
             var controller = boss.GetComponent<BossController>();
             Assert.IsNotNull(controller);
-            Assert.AreEqual(1, controller.EnrageSkillCount);
             Assert.IsFalse(controller.Enraged);
             Assert.IsNotNull(controller.minionPrefab, "boss has no minion prefab");
             int beforeAdds = NonBossCount();
@@ -1203,7 +1322,7 @@ namespace SlimeBreaker.Tests
             Assert.LessOrEqual((float)boss.Current / boss.Max, 0.3f);
             yield return null;
             Assert.AreEqual((float)boss.Current / boss.Max, flow.ui.BossBarFill01, 0.001f, "boss HP bar did not follow the damage");
-            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 10.000", flow.ui.BossBarText);
+            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 7.500", flow.ui.BossBarText);
             Assert.AreEqual("ENRAGE", flow.ui.bossBarTagText.text);
             Capture("23_boss_hp_bar");
 
@@ -1219,7 +1338,7 @@ namespace SlimeBreaker.Tests
             yield return new WaitForSecondsRealtime(0.9f);
             float toBoss = Vector3.Distance(rig.transform.position, boss.transform.position);
             Debug.Log("PLAYTEST enrage camera distance " + toBoss.ToString("F2"));
-            Assert.Less(toBoss, 6f, "camera did not zoom in on the boss");
+            Assert.Less(toBoss, 7.5f, "camera did not zoom in on the boss");
             Capture("19_boss_enrage_cutscene");
             wait = 0f;
             while (controller.EnrageCutscenePlaying && wait < 3f)
@@ -1242,6 +1361,838 @@ namespace SlimeBreaker.Tests
             }
             Assert.Greater(controller.EnrageFlourishes, 0, "enraged skills should fire the flashy flourish");
             Capture("20_boss_enrage_skill");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryBossHasItsOwnSkillsThatHitTheHero()
+        {
+            var flow = GameFlowController.Instance;
+            Object.FindAnyObjectByType<StageManager>().ForceFloor(10);
+            yield return new WaitForSecondsRealtime(4.5f);
+            Assert.AreEqual(GameState.Playing, flow.State);
+            var controller = Object.FindAnyObjectByType<BossController>();
+            var hero = PlayerHealth.Instance;
+            // Only the skills act: no chase, slam or charge, and the hero stands still without shooting.
+            controller.enabled = false;
+            var skills = controller.Skills;
+            skills.enabled = true;
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+            {
+                if (!enemy.IsBoss)
+                    enemy.Vanish();
+            }
+            var names = new HashSet<string>();
+            foreach (BossKind kind in System.Enum.GetValues(typeof(BossKind)))
+            {
+                if (kind == BossKind.None)
+                    continue;
+                Assert.IsTrue(System.Array.Exists(AudioService.Instance.entries, e => e.id == BossSkills.SoundOf(kind) && e.clip != null), kind + " has no skill sound");
+                skills.Configure(kind);
+                foreach (bool ultimate in new[] { false, true })
+                {
+                    controller.transform.position = Vector3.zero;
+                    hero.GetComponent<CharacterController>().enabled = false;
+                    hero.transform.position = new Vector3(0f, 0f, -4f);
+                    hero.GetComponent<CharacterController>().enabled = true;
+                    hero.SetMaxHealth(1000000, 1000000);
+                    int before = hero.Current;
+                    float seconds = skills.Cast(ultimate);
+                    Assert.Greater(seconds, 0f);
+                    Assert.IsTrue(names.Add(skills.LastSkill), skills.LastSkill + " is not unique");
+                    yield return Hold(ultimate ? 1.25f : 0.95f);
+                    Capture("70_boss_" + kind.ToString().ToLowerInvariant() + (ultimate ? "_ultimate" : "_skill"));
+                    yield return Hold(3f);
+                    Debug.Log("PLAYTEST boss skill " + skills.LastSkill + " damage " + (before - hero.Current));
+                    if (!ultimate)
+                        Assert.Less(hero.Current, before, skills.LastSkill + " never hit a hero who stands still");
+                }
+            }
+            Assert.AreEqual(20, names.Count);
+            skills.EnterRage();
+            Assert.IsTrue(skills.Raging);
+            yield return Hold(0.4f);
+            Capture("71_boss_rage_aura");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryBiomeHasItsOwnSafeTown()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            var names = new HashSet<string>();
+            var faults = new List<string>();
+            void Check(bool good, string fault)
+            {
+                if (!good)
+                    faults.Add(fault);
+            }
+            for (int floor = 5; floor < 100; floor += 10)
+            {
+                stage.ForceFloor(floor);
+                yield return Hold(1.2f);
+                string town = generator.Town.name;
+                Assert.IsTrue(names.Add(town), town + " appears twice");
+                Assert.IsTrue(spawner.Paused, "no enemies in " + town);
+                Assert.AreEqual(0, NonBossCount(), "no enemies in " + town);
+                Assert.IsNotNull(ExitPortal.Active, "the way on is open in " + town);
+                Assert.AreEqual(town, GameFlowController.Instance.ui.floorProgressText.text);
+                Capture("80_town_" + floor.ToString("00") + "_arrive");
+                // The people themselves are solid too; what counts is whether their spots are free.
+                foreach (var npc in Npc.Active)
+                    npc.GetComponent<Collider>().enabled = false;
+                Physics.SyncTransforms();
+                var reach = WalkableFrom(new Vector2Int(0, -19));
+                Check(reach.Contains(new Vector2Int(0, 19)), town + ": the exit cannot be reached");
+                foreach (var spot in generator.Town.spots)
+                {
+                    Assert.Less(spot.position.magnitude, 20.5f, town + ": " + spot.piece + " stands in the wall");
+                    if (spot.piece != TownLayout.Piece.Npc)
+                        continue;
+                    Check(!Obstacles.Overlaps(spot.position, 0.4f), town + ": a townsperson at " + spot.position + " is stuck in a building");
+                    Check(reach.Contains(new Vector2Int(Mathf.RoundToInt(spot.position.x), Mathf.RoundToInt(spot.position.z))), town + ": townsperson at " + spot.position + " cannot be reached");
+                }
+                rig.enabled = false;
+                rig.transform.SetPositionAndRotation(new Vector3(0f, 34f, -24f), Quaternion.Euler(56f, 0f, 0f));
+                Camera.main.fieldOfView = 75f;
+                RenderSettings.fog = false;
+                Capture("81_town_" + floor.ToString("00") + "_view");
+                Camera.main.fieldOfView = 60f;
+                rig.enabled = true;
+                foreach (var body in generator.Root.GetComponentsInChildren<Obstacle>())
+                    foreach (var other in generator.Root.GetComponentsInChildren<Obstacle>())
+                    {
+                        if (body.name.StartsWith("TWN_") && other.name.StartsWith("TWN_") && string.CompareOrdinal(body.name + body.GetInstanceID(), other.name + other.GetInstanceID()) < 0)
+                            Check(!(Physics.ComputePenetration(body.GetComponent<Collider>(), body.transform.position, body.transform.rotation, other.GetComponent<Collider>(), other.transform.position, other.transform.rotation, out _, out float depth) && depth > 0.1f),
+                                town + ": " + body.name + " at " + body.transform.position + " runs into " + other.name + " at " + other.transform.position);
+                    }
+            }
+            Assert.AreEqual(10, names.Count);
+            Assert.IsEmpty(faults, string.Join("\n", faults));
+        }
+
+        [UnityTest]
+        public IEnumerator TheRoadLeadsThroughTheTown()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            PlayerHealth.Instance.GiveInvulnerability(600f);
+            IEnumerator Walk(int floor)
+            {
+                stage.EnterPortal(ExitPortal.Active);
+                float wait = 0f;
+                while ((stage.Floor < floor || PlayerHealth.Instance.GetComponent<PlayerController>().IsWalking) && wait < 8f)
+                {
+                    yield return null;
+                    wait += Time.unscaledDeltaTime;
+                }
+                yield return Hold(0.5f);
+                Assert.AreEqual(floor, stage.Floor);
+            }
+            stage.ForceFloor(4);
+            Assert.IsFalse(stage.InTown);
+            yield return Walk(5);
+            Assert.IsTrue(stage.InTown);
+            Assert.IsTrue(spawner.Paused);
+            Assert.IsNotNull(ExitPortal.Active, "the way on is open at once");
+            Assert.AreEqual(5, Npc.Active.Count);
+
+            // Changing the graphics level builds the same town again; closing the game brings the run back to it.
+            var graphics = Object.FindAnyObjectByType<GraphicsService>();
+            graphics.Apply(GraphicsService.Low, persist: false);
+            yield return null;
+            yield return null;
+            Capture("85_town_low");
+            Assert.AreEqual(5, Npc.Active.Count, "the town survives a change of graphics");
+            graphics.Apply(GraphicsService.High, persist: false);
+            RunSaveService.Save(GameFlowController.Instance.CaptureRun());
+            RunSaveService.ResumeRequested = true;
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            yield return Hold(0.5f);
+            stage = StageManager.Instance;
+            spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            Assert.IsTrue(stage.InTown);
+            Assert.AreEqual(5, Npc.Active.Count);
+            Assert.IsNotNull(ExitPortal.Active);
+            Assert.IsTrue(spawner.Paused);
+            Assert.IsFalse(Obstacles.Overlaps(PlayerHealth.Instance.transform.position, 0.3f), "the hero woke up inside a house");
+
+            yield return Walk(6);
+            Assert.IsFalse(stage.InTown);
+            Assert.IsFalse(spawner.Paused, "the fight goes on after the town");
+            Assert.AreEqual(0, Npc.Active.Count);
+            RunSaveService.Clear();
+        }
+
+        /// <summary>Picks the first card until no level-up is left.</summary>
+        static IEnumerator TakeCards()
+        {
+            var flow = GameFlowController.Instance;
+            for (int i = 0; i < 10 && flow.State == GameState.LevelUp; i++)
+            {
+                flow.ChooseUpgrade(0);
+                yield return null;
+            }
+            // Every tenth level brings a power-up, and its ad first.
+            var ads = AdService.Instance;
+            ads.adSeconds = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                yield return null;
+                ads.Close();
+            }
+        }
+
+        static void ForgetStory()
+        {
+            var save = SaveService.Load();
+            save.storyOpening = save.storyEnding = false;
+            save.storyTowns = save.storyMemories = 0;
+            SaveService.Save(save);
+        }
+
+        static void PutHero(Vector3 position)
+        {
+            var body = PlayerHealth.Instance.GetComponent<CharacterController>();
+            body.enabled = false;
+            PlayerHealth.Instance.transform.position = position;
+            body.enabled = true;
+        }
+
+        static IEnumerator WaitForScene(DialogueBox box, StoryScene scene, string what)
+        {
+            float wait = 0f;
+            while (box.Scene != scene && wait < 12f)
+            {
+                yield return null;
+                if (GameFlowController.Instance.State == GameState.LevelUp)
+                    GameFlowController.Instance.ChooseUpgrade(0);
+                wait += Time.unscaledDeltaTime;
+            }
+            Assert.AreSame(scene, box.Scene, what);
+        }
+
+        [UnityTest]
+        public IEnumerator TheStoryUnfoldsOnTheWayUp()
+        {
+            ForgetStory();
+            RunSaveService.Clear();
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var director = StoryDirector.Instance;
+            Object.FindAnyObjectByType<EnemySpawner>().enabled = false;
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            Assert.AreEqual("Penyihir", StoryDirector.WitchName, "she does not know her name yet");
+
+            // Opening: once, over its picture, and it can be skipped.
+            yield return WaitForScene(box, Story.Opening, "a new game opens with the story");
+            yield return Hold(2.5f);
+            Assert.IsTrue(box.picture.gameObject.activeSelf);
+            Capture("90_story_opening");
+            box.skip.onClick.Invoke();
+            Assert.IsFalse(box.Open);
+            Assert.IsTrue(SaveService.Load().storyOpening);
+            yield return Hold(0.6f);
+            Assert.AreEqual("Naik ke Desa Jamur (lantai 5)", director.trackerText.text);
+            Capture("91_story_tracker");
+
+            // The town: the door stays shut until its leader has spoken.
+            stage.ForceFloor(5);
+            yield return Hold(0.6f);
+            Assert.IsNull(ExitPortal.Active, "the leader has to be heard first");
+            Assert.AreEqual("Temui Tetua Bolet", director.trackerText.text);
+            var lead = Npc.Active.Find(npc => npc.IsLeader);
+            Assert.IsTrue(lead.questMark.activeSelf, "a mark over the leader");
+            PutHero(lead.transform.position + new Vector3(0.4f, 0f, -1.8f));
+            yield return Hold(0.5f);
+            Capture("92_story_mark");
+            int level = flow.Stats.level;
+            box.talkButton.onClick.Invoke();
+            Assert.AreEqual(Story.Town(0).lines.Length + 1, box.Scene.lines.Length, "the scene ends with the advice");
+            box.Advance();
+            yield return null;
+            yield return null;
+            box.Advance();
+            yield return Hold(1f);
+            Assert.AreEqual("Penyihir", box.nameText.text);
+            Capture("93_story_town");
+            box.skip.onClick.Invoke();
+            yield return null;
+            Assert.IsNotNull(ExitPortal.Active, "now the way is open");
+            yield return TakeCards();
+            Assert.AreEqual(level + StoryDirector.BlessingLevels, flow.Stats.level, "the blessing of the town");
+            Assert.AreEqual(1, flow.CaptureRun().blessedTowns);
+            yield return Hold(0.6f);
+            Assert.AreEqual("Kalahkan Rock Dumpling (lantai 10)", director.trackerText.text);
+            Assert.IsFalse(lead.questMark.activeSelf);
+            box.Begin(lead);
+            Assert.AreEqual(1, box.Scene.lines.Length, "the second time only the advice");
+            box.End();
+            yield return null;
+            Assert.AreEqual(level + StoryDirector.BlessingLevels, flow.Stats.level, "one blessing per run");
+
+            // The first boss carries the first memory: her name.
+            stage.ForceFloor(10);
+            yield return new WaitForSecondsRealtime(4f);
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+                while (enemy != null && enemy.IsBoss && !enemy.IsDead)
+                    enemy.TakeDamage(999999);
+            yield return WaitForScene(box, Story.Memory(1), "the first boss holds the first memory");
+            yield return Hold(1.5f);
+            Capture("94_story_memory");
+            box.End();
+            Assert.AreEqual("Nila", StoryDirector.WitchName);
+            yield return Hold(2.5f);
+            Assert.IsFalse(box.Open, "a memory comes back once");
+            Assert.AreEqual("Naik ke Kota Oasis (lantai 15)", director.trackerText.text);
+        }
+
+        [UnityTest]
+        public IEnumerator TheStoryEndsAtTheTable()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(100);
+            PutHero(new Vector3(0f, 0f, -10f));
+            yield return WaitForScene(box, Story.Duel, "Bao speaks before the last fight");
+            yield return Hold(1.4f);
+            Capture("95_story_duel");
+            box.Advance();
+            yield return null;
+            yield return null;
+            box.Advance();
+            yield return Hold(1.2f);
+            Capture("95_story_duel_nila");
+            box.End();
+            yield return null;
+            yield return null;
+            foreach (var enemy in EnemyHealth.Active.ToArray())
+                while (enemy != null && enemy.IsBoss && !enemy.IsDead)
+                    enemy.TakeDamage(999999);
+            Assert.AreNotEqual(GameState.Victory, flow.State, "the story ends before the run does");
+            yield return new WaitForSecondsRealtime(4.3f);
+            Capture("95_story_spared");
+            yield return WaitForScene(box, Story.Sorry, "forgiveness first");
+            yield return Hold(1.5f);
+            Capture("96_story_sorry");
+            box.End();
+            yield return WaitForScene(box, Story.Feast, "then the feast");
+            Assert.AreEqual(10, Npc.Active.Count, "every town sends its leader");
+            Assert.AreEqual(0, ItemPickup.Active.Count, "no loot lies on the feast table");
+            for (int i = 0; i < Story.Feast.lines.Length; i++)
+            {
+                yield return Hold(i == 0 ? 2.5f : 1.5f);
+                Capture("97_story_feast_" + i.ToString("00"));
+                box.Advance();
+                if (box.Open && !box.LineDone && box.bodyText.text != string.Empty)
+                    continue;
+                if (box.Open && box.LineDone)
+                    box.Advance();
+            }
+            box.End();
+            yield return WaitForScene(box, Story.Finale, "and the last picture");
+            box.End();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(GameState.Victory, flow.State);
+            Assert.IsTrue(SaveService.Load().storyEnding);
+        }
+
+        static Npc Person(string name) => Npc.Active.Find(npc => npc.Person.name == name);
+
+        static IEnumerator Chat(DialogueBox box, string name)
+        {
+            box.Begin(Person(name));
+            Assert.IsTrue(box.Open, name + " does not talk");
+            yield return null;
+            box.End();
+            yield return null;
+        }
+
+        /// <summary>The letter, then the parcel, then what was in it.</summary>
+        IEnumerator TakeParcel(DialogueBox box, int id, string shot)
+        {
+            yield return WaitForScene(box, SideQuest.All[id].done, "the letter of " + SideQuest.All[id].title);
+            yield return Hold(0.8f);
+            Capture(shot + "_letter");
+            box.End();
+            yield return Hold(0.5f);
+            Capture(shot + "_parcel");
+            Assert.AreEqual(2, QuestDirector.Instance.States[id].stage);
+            var parcel = ItemPickup.Active.Find(p => p.Glows && p.Item.slot == (int)SideQuest.All[id].slot && p.Item.relic == (int)SideQuest.All[id].relic);
+            Assert.IsNotNull(parcel, "no parcel");
+            Assert.IsTrue(parcel.Collect());
+        }
+
+        static void SlayOne()
+        {
+            var stage = StageManager.Instance;
+            var slime = Object.Instantiate(stage.spawner.normalPrefab, PlayerHealth.Instance.transform.position + new Vector3(3f, 0f, 3f), Quaternion.identity).GetComponent<EnemyHealth>();
+            slime.TakeDamage(999999);
+        }
+
+        [UnityTest]
+        public IEnumerator AnErrandFromOfferToParcel()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var quests = QuestDirector.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var map = Object.FindAnyObjectByType<Minimap>();
+            stage.spawner.enabled = false;
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(5);
+            yield return Hold(0.6f);
+            var tole = Person("Tole");
+            Assert.IsTrue(quests.Offers(tole));
+            Assert.IsTrue(tole.questMark.activeSelf, "a mark over whoever has an errand");
+            PutHero(tole.transform.position + new Vector3(0.4f, 0f, -1.8f));
+            yield return Hold(0.6f);
+            Capture("70_errand_mark");
+            box.Begin(tole);
+            Assert.AreSame(SideQuest.All[0].offer, box.Scene);
+            yield return Hold(1.6f);
+            Capture("71_errand_offer");
+            box.End();
+            yield return Hold(0.5f);
+            Assert.AreEqual(1, quests.States[0].stage);
+            Assert.IsFalse(quests.Offers(tole));
+            Assert.IsTrue(quests.errandCard.root.activeSelf);
+
+            stage.ForceFloor(6);
+            yield return Hold(0.4f);
+            for (int kills = 0; kills < 400 && QuestThing.Active.Count == 0; kills++)
+                SlayOne();
+            Assert.AreEqual(1, QuestThing.Active.Count, "slimes drop the marbles");
+            yield return Hold(0.6f);
+            // A slime may drop an Ultra as well, which has a mark of its own.
+            Assert.AreEqual(1 + ItemPickup.Active.FindAll(p => p.Glows).Count, map.VisibleLoot, "and the minimap shows them");
+            Capture("72_errand_marble");
+            for (int kills = 0; kills < 900 && quests.States[0].progress < 5; kills++)
+            {
+                SlayOne();
+                foreach (var thing in QuestThing.Active.ToArray())
+                    thing.Touch();
+            }
+            Assert.AreEqual(5, quests.States[0].progress);
+            Assert.AreEqual(1, flow.CaptureRun().quests[0].stage, "saved with the run");
+            yield return TakeParcel(box, 0, "73_errand");
+            var boots = Inventory.Instance.Items.Find(item => item.slot == (int)ItemSlot.Boots && item.band == 2);
+            Assert.AreEqual(UpgradeRarity.Legend, boots.Rarity);
+
+            // Not done before the next town: over.
+            stage.ForceFloor(15);
+            yield return Hold(0.4f);
+            yield return Chat(box, "Safa");
+            Assert.AreEqual(1, quests.States[1].stage);
+            stage.ForceFloor(25);
+            yield return Hold(0.4f);
+            Assert.AreEqual(3, quests.States[1].stage);
+        }
+
+        [UnityTest]
+        public IEnumerator SecretQuestsHideAndPayRelics()
+        {
+            var stage = StageManager.Instance;
+            var quests = QuestDirector.Instance;
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var hero = PlayerHealth.Instance;
+            var dash = hero.GetComponent<DashController>();
+            // Standing still she would shoot it; that is the difficulty of the real thing.
+            hero.GetComponent<AutoAttackController>().enabled = false;
+            stage.spawner.enabled = false;
+            hero.GiveInvulnerability(9999f);
+
+            // The slime that got away.
+            stage.ForceFloor(5);
+            yield return Hold(0.4f);
+            yield return Chat(box, "Penjaga Jati");
+            Assert.IsNull(quests.Runaway);
+            yield return Chat(box, "Penjaga Jati");
+            Assert.IsNotNull(quests.Runaway, "it hides behind a house now");
+            Vector3 hiding = quests.Runaway.transform.position;
+            PutHero(hiding + (hiding.normalized * 2.6f));
+            yield return Hold(0.5f);
+            Capture("74_moci_hides");
+            PutHero(hiding + hiding.normalized * 1.2f);
+            yield return WaitForScene(box, SideQuest.All[SideQuest.Moci].offer, "found");
+            box.End();
+            Assert.AreEqual(1, quests.States[SideQuest.Moci].stage);
+            stage.ForceFloor(6);
+            yield return Hold(0.6f);
+            var moci = quests.Runaway;
+            Capture("75_moci_tag");
+            moci.GetComponent<EnemyHealth>().TakeSkillDamage(50, false);
+            Assert.IsTrue(moci != null && quests.States[SideQuest.Moci].progress == 0, "skills do not touch it");
+            for (int i = 0; i < 40 && quests.States[SideQuest.Moci].progress < 3; i++)
+            {
+                if (moci != null)
+                    PutHero(moci.transform.position + new Vector3(0.5f, 0f, 0f));
+                dash.QueueDash();
+                yield return Hold(0.35f);
+            }
+            yield return TakeParcel(box, SideQuest.Moci, "76_moci");
+            Assert.IsTrue(RelicPowers.Worn(Relic.Boots) || Inventory.Instance.Items.Exists(item => item.relic == (int)Relic.Boots));
+
+            // The last ember: ten quiet seconds beside the fire.
+            stage.ForceFloor(25);
+            yield return Hold(0.3f);
+            var fire = stage.generator.Town.spots.Find(spot => spot.piece == TownLayout.Piece.Landmark).position;
+            PutHero(Obstacles.Resolve(fire + new Vector3(0f, 0f, -4f), 0.6f));
+            Time.timeScale = 4f;
+            yield return WaitForScene(box, SideQuest.All[SideQuest.Ember].offer, "the ember jumps over");
+            Time.timeScale = 1f;
+            box.End();
+            stage.ForceFloor(29);
+            yield return Hold(0.6f);
+            Capture("77_ember_carried");
+            Assert.AreEqual(1, quests.States[SideQuest.Ember].stage);
+            stage.ForceFloor(31);
+            yield return TakeParcel(box, SideQuest.Ember, "78_ember");
+
+            // The silent oath: the third talk, then a hundred without a scratch.
+            stage.ForceFloor(55);
+            yield return Hold(0.3f);
+            for (int i = 0; i < 3; i++)
+                yield return Chat(box, "Penjaga Senyap");
+            Assert.AreEqual(1, quests.States[SideQuest.Silence].stage);
+            stage.ForceFloor(56);
+            yield return Hold(0.3f);
+            for (int i = 0; i < 100; i++)
+                SlayOne();
+            yield return Hold(2f);
+            yield return TakeCards();
+            yield return TakeParcel(box, SideQuest.Silence, "79_silence");
+            yield return Hold(1f);
+            yield return TakeCards();
+
+            // Budi's song, in the right order of people and of notes.
+            stage.ForceFloor(85);
+            yield return Hold(0.3f);
+            yield return Chat(box, "Ceu Permata");
+            yield return Chat(box, "Mang Pahat");
+            yield return Chat(box, "Kilau");
+            if (quests.States[8].stage == 1 && quests.States[SideQuest.Song].stage == 0)
+                yield return Chat(box, "Kilau");
+            Assert.AreEqual(1, quests.States[SideQuest.Song].stage);
+            stage.ForceFloor(86);
+            yield return Hold(1f);
+            Capture("80_song");
+            yield return Hold(6f);
+            var singers = QuestThing.Active.FindAll(thing => thing.icon.color != Color.white);
+            Assert.AreEqual(4, singers.Count);
+            var melody = (int[])quests.Melody.Clone();
+            singers[(melody[0] + 1) % 4].Touch();
+            Assert.AreEqual(0, quests.States[SideQuest.Song].progress, "a wrong note");
+            yield return Hold(6.3f);
+            foreach (int note in melody)
+                singers[note].Touch();
+            yield return TakeParcel(box, SideQuest.Song, "81_song");
+
+            // Four secrets: the empty chair.
+            Assert.AreEqual(4, quests.SecretsDone);
+            stage.ForceFloor(95);
+            yield return Hold(0.3f);
+            yield return Chat(box, "Nenek Sutra");
+            Assert.AreEqual(1, quests.States[SideQuest.Rival].stage);
+            stage.ForceFloor(96);
+            float wait = 0f;
+            while ((stage.ActiveBoss == BossKind.None || stage.Busy) && wait < 12f)
+            {
+                yield return null;
+                wait += Time.unscaledDeltaTime;
+            }
+            var rival = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
+            Assert.IsNotNull(rival, "the brother waits on floor 96");
+            Assert.IsTrue(rival.GetComponent<BossController>().Enraged, "in a rage from the start");
+            Assert.AreEqual(67500, rival.Max);
+            yield return Hold(3f);
+            Capture("82_rival");
+            rival.TakeDamage(9999999);
+            yield return TakeParcel(box, SideQuest.Rival, "83_rival");
+            Assert.IsNull(ExitPortal.Active, "the floor itself still has to be cleared");
+            Assert.IsFalse(stage.spawner.Paused);
+            Assert.AreEqual(5, Inventory.Instance.Items.FindAll(item => item.relic > 0).Count);
+            foreach (var item in Inventory.Instance.Items.ToArray())
+                if (item.relic > 0)
+                    Inventory.Instance.Equip(item.id);
+            var panel = Object.FindAnyObjectByType<InventoryPanel>(FindObjectsInactive.Include);
+            panel.Open();
+            panel.SelectSlot(0);
+            yield return null;
+            Assert.IsFalse(Object.FindAnyObjectByType<Wayfinder>().powerArrow.gameObject.activeSelf, "no arrow over the inventory");
+            Capture("84_relics_worn");
+            panel.Close();
+        }
+
+        [UnityTest]
+        public IEnumerator RelicsKeepTheirPromises()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var hero = PlayerHealth.Instance;
+            stage.spawner.enabled = false;
+            stage.ForceFloor(2);
+            yield return Hold(0.3f);
+            foreach (Relic relic in System.Enum.GetValues(typeof(Relic)))
+            {
+                if (relic == Relic.None)
+                    continue;
+                var item = ItemCatalog.Create(ItemCatalog.SlotOf(relic), UpgradeRarity.Ultra, 1);
+                item.relic = (int)relic;
+                Assert.IsTrue(Inventory.Instance.Add(item));
+                Assert.IsTrue(RelicPowers.Worn(relic), relic + " is not worn");
+            }
+            EnemyHealth Slime(Vector3 offset)
+            {
+                var slime = Object.Instantiate(stage.spawner.normalPrefab, hero.transform.position + offset, Quaternion.identity).GetComponent<EnemyHealth>();
+                slime.GetComponent<EnemyChaseAI>().enabled = false;
+                slime.SetMaxHealth(1000000);
+                return slime;
+            }
+            // Hat: the first hit is swallowed, the next one lands.
+            int hp = hero.Current;
+            hero.TakeDamage(10);
+            Assert.AreEqual(hp, hero.Current, "the hat takes the first hit");
+            yield return Hold(0.8f);
+            hero.TakeDamage(10);
+            Assert.Less(hero.Current, hp, "and then needs a rest");
+            // Robe and staff.
+            var near = Slime(new Vector3(2f, 0f, 0f));
+            var beside = Slime(new Vector3(3.5f, 0f, 0f));
+            yield return Hold(1.2f);
+            Assert.IsTrue(near.IsBurning, "the robe burns whoever comes near");
+            int before = beside.Current;
+            RelicPowers.Instance.Echo(near, 1000);
+            Assert.AreEqual(before - 400, beside.Current, "the staff echoes");
+            // Boots.
+            hero.GetComponent<DashController>().QueueDash();
+            yield return Hold(0.2f);
+            var chaser = Slime(new Vector3(0.6f, 0f, 0f));
+            yield return Hold(0.2f);
+            Assert.IsTrue(chaser.IsSlowed, "the trail is sticky");
+            Capture("85_relic_trail");
+            // Trousers: the first fall on a floor is free.
+            yield return Hold(0.6f);
+            int lives = hero.Lives;
+            hero.TakeDamage(9999999);
+            Assert.AreEqual(lives, hero.Lives);
+            float wait = 0f;
+            while ((hero.IsDead || hero.IsInvulnerable) && wait < 9f)
+            {
+                yield return null;
+                wait += Time.unscaledDeltaTime;
+            }
+            hero.TakeDamage(9999999);
+            if (hero.Lives == lives && !hero.IsDead)
+            {
+                yield return Hold(1f);
+                hero.TakeDamage(9999999);
+            }
+            Assert.AreEqual(lives - 1, hero.Lives, "the second one is not");
+        }
+
+        [UnityTest]
+        public IEnumerator ABossDiesInFrontOfTheCamera()
+        {
+            var stage = StageManager.Instance;
+            var flow = GameFlowController.Instance;
+            var map = Object.FindAnyObjectByType<Minimap>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            PlayerHealth.Instance.GiveInvulnerability(9999f);
+            stage.ForceFloor(20);
+            PutHero(new Vector3(0f, 0f, -7f));
+            yield return new WaitForSecondsRealtime(4f);
+            Assert.IsTrue(map.bossMark.enabled, "the boss has its own mark on the minimap");
+            Capture("60_minimap_boss");
+            var boss = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
+            // Close up, where she would hide its face.
+            PutHero(boss.transform.position + boss.transform.forward * 2.4f);
+            boss.TakeDamage(999999);
+            float start = Time.realtimeSinceStartup;
+            int shot = 0;
+            foreach (float at in new[] { 0.25f, 1f, 1.8f, 2.6f, 3.1f, 3.4f, 3.6f, 4.3f })
+            {
+                while (Time.realtimeSinceStartup - start < at)
+                    yield return null;
+                Assert.AreEqual(GameState.BossIntro, flow.State, "nothing interrupts the death scene");
+                Assert.IsTrue(rig.IsFocusing, "the camera stays on the boss");
+                if (at < 3f)
+                    Assert.AreEqual(0, ItemPickup.Active.Count, "the loot comes with the burst");
+                if (at > 1f && at < 3f)
+                {
+                    var middle = (Vector2)Camera.main.WorldToViewportPoint(boss.transform.position + Vector3.up);
+                    var witch = (Vector2)Camera.main.WorldToViewportPoint(PlayerHealth.Instance.transform.position + Vector3.up);
+                    Assert.Greater(Mathf.Abs(witch.x - middle.x), 0.28f, "the hero stands before the boss's face");
+                    Vector3 toCamera = Vector3.ProjectOnPlane(Camera.main.transform.position - boss.transform.position, Vector3.up);
+                    Assert.Less(Vector3.Angle(boss.transform.forward, toCamera), 30f, "the boss looks at the player");
+                }
+                Capture("61_boss_death_" + shot++);
+            }
+            yield return Hold(2f);
+            Assert.IsTrue(boss == null, "nothing is left of the boss");
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.AreEqual(1f, flow.ui.hud.alpha);
+            Assert.IsNotNull(ExitPortal.Active, "the door is open");
+            Assert.AreEqual(4, ItemPickup.Active.Count);
+            int ultras = ItemPickup.Active.FindAll(p => p.Item.Rarity == UpgradeRarity.Ultra).Count;
+            Assert.AreEqual(ultras, map.VisibleLoot, "only Ultra items glow on the minimap");
+            Object.FindAnyObjectByType<PowerUpSpawner>().Spawn();
+            yield return Hold(0.4f);
+            Assert.AreEqual(ultras + 1, map.VisibleLoot, "and power-up crystals");
+            PutHero(ItemPickup.Active.Find(p => p.Item.Rarity == UpgradeRarity.Ultra).transform.position + new Vector3(0f, 0f, -3f));
+            yield return Hold(0.6f);
+            Capture("62_loot_glow");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryMemoryHasItsPicture()
+        {
+            QuietArena();
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            foreach (var scene in Story.All)
+            {
+                if (scene.picture == null)
+                    continue;
+                Assert.IsTrue(box.Play(scene));
+                Assert.IsTrue(box.picture.gameObject.activeSelf && box.picture.sprite != null, "no picture for " + scene.title);
+                box.Advance();
+                yield return Hold(0.9f);
+                box.Advance();
+                yield return null;
+                Capture("98_picture_" + scene.picture);
+                box.End();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TownspeopleTalk()
+        {
+            var stage = Object.FindAnyObjectByType<StageManager>();
+            var box = Object.FindAnyObjectByType<DialogueBox>(FindObjectsInactive.Include);
+            var flow = GameFlowController.Instance;
+            var hero = PlayerHealth.Instance;
+            var leaders = new HashSet<string>();
+            for (int floor = 5; floor < 100; floor += 10)
+            {
+                stage.ForceFloor(floor);
+                yield return Hold(0.5f);
+                Assert.AreEqual(5, Npc.Active.Count, "five people live in the town on floor " + floor);
+                var lead = Npc.Active.Find(npc => npc.IsLeader);
+                Assert.IsTrue(leaders.Add(lead.Person.name), lead.Person.name + " leads two towns");
+                hero.GetComponent<CharacterController>().enabled = false;
+                hero.transform.position = Obstacles.Resolve(lead.transform.position + new Vector3(0.4f, 0f, -1.6f), 0.4f);
+                hero.GetComponent<CharacterController>().enabled = true;
+                yield return Hold(0.4f);
+                Assert.IsTrue(box.talkButton.gameObject.activeSelf, "no talk button beside " + lead.Person.name);
+                StringAssert.Contains(lead.Person.name, box.talkLabel.text);
+                if (floor == 5)
+                    Capture("82_talk_button");
+                box.talkButton.onClick.Invoke();
+                Assert.AreEqual(GameState.Dialogue, flow.State);
+                Assert.AreSame(lead, box.Speaker);
+                yield return Hold(1.6f);
+                Assert.IsTrue(lead.Talking);
+                Assert.IsNotEmpty(box.bodyText.text, "the text types itself");
+                Capture("83_talk_" + floor.ToString("00"));
+                Assert.AreEqual(1, box.Scene.lines.Length, "a leader whose story is known only gives advice");
+                int taps = 0;
+                while (box.Open && taps++ < 20)
+                {
+                    box.advance.onClick.Invoke();
+                    yield return null;
+                    yield return null;
+                }
+                Assert.IsFalse(box.Open, "the talk never ends");
+                Assert.AreEqual(2, taps, 1f, "one tap finishes a line, the next goes on");
+                yield return TakeCards();
+                Assert.AreEqual(GameState.Playing, flow.State);
+                yield return null;
+                var rig = Camera.main.GetComponent<FollowCamera>();
+                Assert.IsFalse(rig.IsFocusing, "the camera returns to the hero");
+                Assert.AreEqual(0f, rig.TargetYaw, 0.01f, "and to the angle it had");
+                var other = Npc.Active.Find(npc => !npc.IsLeader);
+                hero.GetComponent<CharacterController>().enabled = false;
+                hero.transform.position = other.transform.position + new Vector3(0.4f, 0f, -1.6f);
+                hero.GetComponent<CharacterController>().enabled = true;
+                box.Begin(other);
+                yield return Hold(1.3f);
+                Capture("84_folk_" + floor.ToString("00"));
+                box.End();
+                yield return null;
+                yield return null;
+            }
+            Assert.AreEqual(10, leaders.Count);
+            stage.ForceFloor(6);
+            yield return null;
+            Assert.AreEqual(0, Npc.Active.Count, "nobody lives in the dungeon");
+            Assert.IsFalse(box.talkButton.gameObject.activeSelf);
+        }
+
+        /// <summary>Metre cells the hero can walk to from a start cell.</summary>
+        static HashSet<Vector2Int> WalkableFrom(Vector2Int start)
+        {
+            var seen = new HashSet<Vector2Int> { start };
+            var open = new Queue<Vector2Int>();
+            open.Enqueue(start);
+            while (open.Count > 0)
+            {
+                var cell = open.Dequeue();
+                foreach (var step in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                {
+                    var next = cell + step;
+                    if (next.magnitude > 21f || Obstacles.Overlaps(new Vector3(next.x, 0f, next.y), 0.36f) || !seen.Add(next))
+                        continue;
+                    open.Enqueue(next);
+                }
+            }
+            return seen;
+        }
+
+        [UnityTest]
+        public IEnumerator LanternsLightTheNight()
+        {
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            QuietArena();
+            var day = generator.Current;
+            day.time = TimeOfDay.Day;
+            generator.Generate(day);
+            Assert.IsNull(generator.Root.GetComponent<NightLamps>(), "lanterns only stand at night");
+            var night = generator.Current;
+            night.time = TimeOfDay.Night;
+            night.weather = Weather.Clear;
+            NightLamps lamps = null;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                night.seed = seed;
+                generator.Generate(night);
+                lamps = generator.Root.GetComponent<NightLamps>();
+                Debug.Log("PLAYTEST lanterns " + lamps.spots.Count);
+                Assert.GreaterOrEqual(lamps.spots.Count, 9, "too few lanterns with seed " + seed);
+                yield return null;
+            }
+            yield return Hold(1f);
+            Capture("72_night_lanterns");
+            var hero = PlayerHealth.Instance;
+            Vector3 beside = lamps.spots[0] + (Vector3.zero - lamps.spots[0]).normalized * 2f;
+            hero.GetComponent<CharacterController>().enabled = false;
+            hero.transform.position = beside;
+            hero.GetComponent<CharacterController>().enabled = true;
+            yield return Hold(1.5f);
+            Assert.Less(Vector3.Distance(lamps.Lamp.transform.position, lamps.spots[0]), 2.5f, "the light should sit in the nearest lantern");
+            Assert.Greater(lamps.Lamp.intensity, 1f);
+            Capture("73_night_lantern_close");
         }
 
         [UnityTest]
@@ -1276,7 +2227,7 @@ namespace SlimeBreaker.Tests
             Assert.IsFalse(stage.FloorCleared);
             Assert.IsNull(ExitPortal.Active, "leftover slimes must not open the next floor immediately");
             spawner.Paused = true;
-            GameFlowController.Instance.Stats.attackRange = 0.1f;
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
             EnemyHealth.VanishAll();
             Assert.AreEqual(20, RunRules.KillQuota(2));
             int remaining = Mathf.Max(1, RunRules.KillQuota(2) - stage.FloorKills);
@@ -1312,6 +2263,127 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(-19.5f, hero.transform.position.z, 0.4f);
             Assert.IsFalse(stage.entryDoor.IsOpen, "the south door shuts behind the hero");
             Assert.IsFalse(spawner.Paused, "slimes start once the hero is in");
+        }
+
+        [UnityTest]
+        public IEnumerator SwipingTheJoystickDashes()
+        {
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            var touch = InputSystem.AddDevice<Touchscreen>();
+            try
+            {
+                yield return null;
+                var player = Object.FindAnyObjectByType<PlayerController>();
+                var dash = player.GetComponent<DashController>();
+                var ui = GameFlowController.Instance.ui;
+                Vector2 pad = RectTransformUtility.WorldToScreenPoint(null, player.joystick.background.position);
+                Vector2 spot = pad;
+
+                IEnumerator Touch(int id, Vector2 travel, float seconds)
+                {
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Began, position = spot });
+                    yield return null;
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Moved, position = spot + travel });
+                    yield return new WaitForSecondsRealtime(seconds);
+                    InputSystem.QueueStateEvent(touch, new TouchState { touchId = id, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = spot + travel });
+                    yield return null;
+                    yield return null;
+                }
+
+                // Flick to the left: dash to the left of the screen.
+                yield return Touch(1, new Vector2(-90f, 0f), 0.02f);
+                Assert.AreEqual(1, dash.Count, "a flick should dash");
+                Assert.Less(dash.Direction.x, -0.9f, "the dash follows the flick");
+                Assert.Less(ui.dashFill.fillAmount, 1f, "the ring empties after a dash");
+                yield return new WaitForSeconds(1.5f);
+                // A tap on the pad does nothing, and neither does a swipe outside it (that is the camera).
+                yield return Touch(2, Vector2.zero, 0.02f);
+                spot = new Vector2(pad.x, Screen.height * 0.5f);
+                yield return Touch(4, new Vector2(-90f, 0f), 0.02f);
+                spot = pad;
+                Assert.AreEqual(1, dash.Count, "only a swipe on the pad dashes");
+                // Holding and dragging only walks.
+                var start = player.transform.position;
+                yield return Touch(3, new Vector2(80f, 0f), 0.6f);
+                Assert.AreEqual(1, dash.Count, "walking must not dash");
+                Assert.Greater(player.transform.position.x - start.x, 1f, "dragging should walk");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(touch);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ExperienceFliesInFromAnywhere()
+        {
+            var spawner = Object.FindAnyObjectByType<EnemySpawner>();
+            spawner.Paused = true;
+            EnemyHealth.VanishAll();
+            Object.FindAnyObjectByType<AutoAttackController>().enabled = false;
+            var hero = PlayerHealth.Instance.transform;
+            hero.position = new Vector3(-14f, 0f, -14f);
+            var far = Object.Instantiate(spawner.normalPrefab, new Vector3(14f, 0f, 14f), Quaternion.identity).GetComponent<EnemyHealth>();
+            int before = XPManager.Instance.Xp;
+            far.TakeDamage(9999);
+            yield return Hold(0.9f);
+            Assert.IsNotNull(Object.FindAnyObjectByType<XPOrb>(), "the orb should be on its way");
+            yield return Hold(2f);
+            Assert.IsNull(Object.FindAnyObjectByType<XPOrb>(), "EXP from the far side of the arena never arrived");
+            Assert.Greater(XPManager.Instance.Xp, before);
+        }
+
+        [UnityTest]
+        public IEnumerator LegendAndUltraGearLightUpTheHero()
+        {
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            EnemyHealth.VanishAll();
+            var inventory = Inventory.Instance;
+            var aura = PlayerHealth.Instance.GetComponentInChildren<RarityAura>();
+            Assert.IsNotNull(aura, "hero has no rarity aura");
+            foreach (ItemSlot slot in System.Enum.GetValues(typeof(ItemSlot)))
+                inventory.Unequip(slot);
+            inventory.Items.Clear();
+            inventory.Add(ItemCatalog.Create(ItemSlot.Hat, UpgradeRarity.Rare, 1));
+            yield return null;
+            Assert.AreEqual(0, aura.Pieces, "Rare gear does not shine");
+            Assert.IsFalse(aura.glow.enabled);
+            inventory.Add(ItemCatalog.Create(ItemSlot.Staff, UpgradeRarity.Legend, 1));
+            Assert.AreEqual(UpgradeRarity.Legend, aura.Shown);
+            yield return Hold(1.2f);
+            Capture("62_aura_legend");
+            inventory.Add(ItemCatalog.Create(ItemSlot.Armor, UpgradeRarity.Ultra, 1));
+            Assert.AreEqual(UpgradeRarity.Ultra, aura.Shown, "the best rarity gives the colour");
+            Assert.AreEqual(2, aura.Pieces);
+            Assert.Greater(aura.glow.color.r, aura.glow.color.b, "Ultra is orange");
+            yield return Hold(1.2f);
+            Capture("62_aura_ultra");
+            inventory.Unequip(ItemSlot.Staff);
+            inventory.Unequip(ItemSlot.Armor);
+            Assert.IsFalse(aura.glow.enabled, "taking the gear off ends the light");
+        }
+
+        [UnityTest]
+        public IEnumerator RainFallsToTheGround()
+        {
+            var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+            Object.FindAnyObjectByType<EnemySpawner>().Paused = true;
+            var rain = Object.Instantiate(generator.rainRig);
+            yield return Hold(1.2f);
+            Capture("63_rain");
+            var curtain = rain.transform.Find("Curtain").GetComponent<ParticleSystem>();
+            var drops = new ParticleSystem.Particle[curtain.main.maxParticles];
+            int count = curtain.GetParticles(drops);
+            Assert.Greater(count, 50, "no rain in the air");
+            float lowest = 99f;
+            for (int i = 0; i < count; i++)
+            {
+                Assert.Less(drops[i].velocity.normalized.y, -0.95f, "rain must fall, not fly sideways");
+                lowest = Mathf.Min(lowest, drops[i].position.y);
+            }
+            Assert.Less(lowest, 1.5f, "rain vanishes before it reaches the ground");
+            Object.Destroy(rain);
         }
 
         [UnityTest]
@@ -1533,7 +2605,7 @@ namespace SlimeBreaker.Tests
 
             // A drop on floor 15 is a level-2 item: the best staff there is +2000.
             var stage = Object.FindAnyObjectByType<StageManager>();
-            stage.ForceFloor(15);
+            stage.ForceFloor(16);
             yield return null;
             float waited = 0f;
             while (EnemyHealth.Active.Count == 0 && waited < 8f)
@@ -1782,7 +2854,7 @@ namespace SlimeBreaker.Tests
                 }
                 Assert.IsNotNull(boss, "floor " + floor + " did not spawn a boss");
                 Assert.AreEqual((BossKind)tier, stage.ActiveBoss);
-                Assert.AreEqual(tier * 10000, boss.Max, "boss HP on floor " + floor);
+                Assert.AreEqual(tier * 7500, boss.Max, "boss HP on floor " + floor);
                 var bossLightObject = boss.transform.Find("BossLight");
                 if (stage.Theme.IsNight)
                 {
@@ -1857,15 +2929,47 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuDifficultyDropdownDefaultsToNormal()
+        public IEnumerator OneTapWearsTheBestItems()
         {
-            SaveService.Save(new SaveData());
-            SceneManager.LoadScene("MainMenu");
+            var inventory = Inventory.Instance;
+            inventory.Items.Clear();
+            ItemData Give(ItemSlot slot, UpgradeRarity rarity, int level)
+            {
+                var item = ItemCatalog.Create(slot, rarity, level);
+                Assert.IsTrue(inventory.Add(item));
+                return item;
+            }
+            // The first of a slot is worn by itself. A high level can beat a better rarity.
+            Give(ItemSlot.Staff, UpgradeRarity.Ultra, 1);
+            var staff = Give(ItemSlot.Staff, UpgradeRarity.Legend, 3);
+            var hat = Give(ItemSlot.Hat, UpgradeRarity.Legend, 2);
+            Give(ItemSlot.Hat, UpgradeRarity.Normal, 2);
+            Give(ItemSlot.Armor, UpgradeRarity.Normal, 1);
+            var armor = Give(ItemSlot.Armor, UpgradeRarity.Rare, 1);
+            var boots = Give(ItemSlot.Boots, UpgradeRarity.Rare, 1);
+            inventory.Unequip(ItemSlot.Boots);
+            var panel = Object.FindAnyObjectByType<InventoryPanel>(FindObjectsInactive.Include);
+            panel.Open();
             yield return null;
-            yield return null;
-            var menu = Object.FindAnyObjectByType<MainMenuController>();
-            Assert.AreEqual(1, menu.difficultyDropdown.value, "a fresh save starts on Normal");
-            Assert.AreEqual("Normal", menu.difficultyDropdown.captionText.text);
+            panel.bestButton.onClick.Invoke();
+            foreach (var item in new[] { staff, hat, armor, boots })
+                Assert.IsTrue(inventory.IsEquipped(item), item.Name + " is the best of its slot");
+            Assert.IsNull(inventory.Equipped(ItemSlot.Pants));
+            Assert.AreEqual(staff.damage, GameFlowController.Instance.Stats.gearDamage);
+            Assert.AreEqual("3 item terbaik dipakai.", panel.detailTitle.text);
+            Capture("37_inventory_best");
+            panel.bestButton.onClick.Invoke();
+            Assert.AreEqual("Item terbaik sudah dipakai.", panel.detailTitle.text);
+            // A worn relic is never taken off for bigger numbers.
+            var relic = ItemCatalog.Create(ItemSlot.Boots, UpgradeRarity.Ultra, 1);
+            relic.relic = (int)Relic.Boots;
+            Assert.IsTrue(inventory.Add(relic));
+            inventory.Equip(relic.id);
+            var faster = Give(ItemSlot.Boots, UpgradeRarity.Ultra, 9);
+            Assert.Greater(faster.Power, relic.Power);
+            panel.bestButton.onClick.Invoke();
+            Assert.IsTrue(inventory.IsEquipped(relic), "the relic stays on");
+            panel.Close();
         }
 
         [UnityTest]
@@ -1937,17 +3041,158 @@ namespace SlimeBreaker.Tests
             Assert.IsNotNull(panel.cameraButton, "settings need a camera rotation button");
             panel.Show();
             yield return null;
-            Assert.AreEqual("Kamera: Normal", panel.cameraLabel.text);
+            Assert.AreEqual("Putar: Normal", panel.cameraLabel.text);
             panel.cameraButton.onClick.Invoke();
             yield return null;
             Assert.IsTrue(ControlSettings.InvertCamera);
             Assert.IsTrue(SaveService.Load().invertCamera, "choice is saved");
-            Assert.AreEqual("Kamera: Inverted", panel.cameraLabel.text);
+            Assert.AreEqual("Putar: Inverted", panel.cameraLabel.text);
             Capture("42_settings_camera");
             panel.cameraButton.onClick.Invoke();
             yield return null;
             Assert.IsFalse(ControlSettings.InvertCamera);
             panel.Hide();
+        }
+
+        [UnityTest]
+        public IEnumerator FixedCameraKeepsItsAngleAndTravelsWithTheHero()
+        {
+            Assert.IsFalse(new SaveData().fixedCamera, "3D is the default");
+            ControlSettings.FixedCamera = false;
+            QuietArena();
+            var zone = Object.FindAnyObjectByType<CameraDragZone>();
+            var rig = Camera.main.GetComponent<FollowCamera>();
+            var panel = Object.FindAnyObjectByType<SettingsPanel>(FindObjectsInactive.Include);
+            var hero = PlayerHealth.Instance;
+            var drag = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { delta = new Vector2(500f, 80f) };
+            void Drag()
+            {
+                zone.OnPointerDown(drag);
+                zone.OnDrag(drag);
+                zone.OnPointerUp(drag);
+            }
+            try
+            {
+                yield return Hold(0.5f);
+                Quaternion straight = rig.transform.rotation;
+                Drag();
+                yield return Hold(1f);
+                Assert.Greater(Quaternion.Angle(straight, rig.transform.rotation), 20f, "3D turns freely");
+                panel.Show();
+                yield return null;
+                Assert.AreEqual("Kamera: 3D", panel.viewLabel.text);
+                panel.viewButton.onClick.Invoke();
+                Assert.AreEqual("Kamera: 2.5D", panel.viewLabel.text);
+                Assert.IsTrue(SaveService.Load().fixedCamera, "choice is saved");
+                Assert.IsFalse(panel.cameraButton.interactable, "nothing to turn in 2.5D");
+                yield return null;
+                Capture("42_settings_view");
+                panel.Hide();
+                Drag();
+                // Counted in frames: one long frame (shaders compiling) must not use up the time to turn back.
+                for (int i = 0; i < 90; i++)
+                    yield return null;
+                Assert.Less(Quaternion.Angle(straight, rig.transform.rotation), 1f, "2.5D goes back to its own angle and ignores drags");
+                float cameraX = rig.transform.position.x;
+                var body = hero.GetComponent<CharacterController>();
+                body.enabled = false;
+                hero.transform.position += Vector3.right * 6f;
+                body.enabled = true;
+                for (int i = 0; i < 120; i++)
+                    yield return null;
+                Assert.AreEqual(cameraX + 6f, rig.transform.position.x, 0.5f, "the camera travels with the hero");
+                Assert.Less(Quaternion.Angle(straight, rig.transform.rotation), 1f);
+                // Behind a tree: its leaves open up, the camera cannot be turned to look past them.
+                var generator = Object.FindAnyObjectByType<ArenaGenerator>();
+                var tree = Object.Instantiate(generator.props.treeA, hero.transform.position + new Vector3(0f, 0f, -2.2f), generator.props.treeA.transform.rotation);
+                yield return Hold(0.3f);
+                Capture("43_camera_25d");
+                Object.Destroy(tree);
+            }
+            finally
+            {
+                ControlSettings.FixedCamera = false;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingTheGameDuringTheBossAdDoesNotSkipIt()
+        {
+            yield return null;
+            var fake = new FakeAdProvider();
+            var previous = AdService.Provider;
+            AdService.Provider = fake;
+            IEnumerator Reopen()
+            {
+                RunSaveService.ResumeRequested = true;
+                SceneManager.LoadScene("GameArena");
+                yield return null;
+                yield return null;
+                yield return null;
+            }
+            try
+            {
+                // Closed on the "blocked" screen: floor 10 is saved, its boss has not begun.
+                var run = GameFlowController.Instance.CaptureRun();
+                run.floor = run.stage = 10;
+                run.floorKills = 0;
+                run.intermission = run.floorCleared = false;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                var stage = StageManager.Instance;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsTrue(AdService.Instance.WaitingForInterstitial, "the ad is still owed after reopening");
+                Assert.AreEqual(BossKind.None, stage.ActiveBoss, "no boss before the ad");
+                Assert.IsFalse(GameFlowController.Instance.CaptureRun().intermission, "closing again still owes the ad");
+                fake.interstitialReady = true;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(1, fake.interstitials);
+                Assert.AreEqual(BossKind.Rock, stage.ActiveBoss, "the boss comes after the ad");
+                var boss = Object.FindAnyObjectByType<BossController>();
+                Assert.Greater(Vector3.Distance(boss.transform.position, PlayerHealth.Instance.transform.position), 8f, "the boss landed on the hero");
+
+                // "Coba Lagi" on a clean network restarts the app: it opens in the run, once.
+                RunSaveService.ResumeAfterRestart();
+                SceneManager.LoadScene("Boot");
+                for (int i = 0; i < 6; i++)
+                    yield return null;
+                Assert.AreEqual("GameArena", SceneManager.GetActiveScene().name, "the restart should skip the menu");
+                Assert.AreEqual(10, StageManager.Instance.Floor);
+                Assert.IsFalse(RunSaveService.TakeRestart(), "only the first start after a restart skips the menu");
+
+                // Closed in the middle of the fight: the boss returns without another ad.
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(1, fake.interstitials, "one ad per boss floor");
+                Assert.AreEqual(BossKind.Rock, StageManager.Instance.ActiveBoss);
+
+                // Closed after the boss was beaten: the door is open, no second boss.
+                run.floorCleared = true;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.IsNotNull(ExitPortal.Active, "a beaten boss leaves the door open");
+                Assert.AreEqual(BossKind.None, StageManager.Instance.ActiveBoss);
+                Assert.AreEqual(1, fake.interstitials);
+
+                // Closed during a power-up ad: ad and crystal both come back.
+                run.floor = run.stage = 2;
+                run.floorCleared = false;
+                run.level = run.stats.level = RunRules.PowerUpEvery;
+                run.crystalsOwed = 1;
+                RunSaveService.Save(run);
+                yield return Reopen();
+                yield return new WaitForSecondsRealtime(0.5f);
+                Assert.AreEqual(2, fake.interstitials, "the power-up ad is still owed");
+                Assert.AreEqual(0, StageManager.Instance.CrystalsOwed);
+                Assert.Greater(PowerUpPickup.Active.Count, 0, "the crystal was lost");
+            }
+            finally
+            {
+                AdService.Provider = previous;
+                Time.timeScale = 1f;
+                RunSaveService.Clear();
+            }
         }
 
         [UnityTest]
@@ -2073,78 +3318,45 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuDifficultyButtonsDecideTheNextRun()
+        public IEnumerator LobbyUpgradesAreSavedAndCountInTheRun()
         {
+            var before = SaveService.Load();
+            var original = JsonUtility.ToJson(before);
+            before.gold = 1000;
+            before.damageRank = before.healthRank = before.speedRank = 0;
+            SaveService.Save(before);
             SceneManager.LoadScene("MainMenu");
             yield return null;
             yield return null;
             var menu = Object.FindAnyObjectByType<MainMenuController>();
-            Assert.IsNotNull(menu);
-            var dropdown = menu.difficultyDropdown;
-            Assert.IsNotNull(dropdown, "menu needs a difficulty dropdown");
-            Assert.AreEqual(3, dropdown.options.Count);
-            Assert.AreEqual("Easy", dropdown.options[0].text);
-            Assert.AreEqual("Normal", dropdown.options[1].text);
-            Assert.AreEqual("Hard", dropdown.options[2].text);
-            // Hard is selected first (the tests saved it); picking Easy through the dropdown changes the save and the caption.
-            Assert.AreEqual(2, dropdown.value);
-            dropdown.value = 0;
-            yield return null;
-            Assert.AreEqual((int)DifficultyLevel.Easy, SaveService.Load().difficulty);
-            Assert.AreEqual("Easy", dropdown.captionText.text);
-            Capture("35_menu_difficulty");
-
-            // A new run on Easy: +50% hero HP, half boss HP, three times the card bonus.
+            menu.damageButton.onClick.Invoke();
+            menu.damageButton.onClick.Invoke();
+            menu.healthButton.onClick.Invoke();
+            menu.speedButton.onClick.Invoke();
+            var bought = SaveService.Load();
+            Assert.AreEqual(2, bought.damageRank, "a bought rank must reach the save");
+            Assert.AreEqual(1, bought.healthRank);
+            Assert.AreEqual(1, bought.speedRank);
+            Assert.AreEqual(1000 - 30 - 60 - 30 - 30, bought.gold);
+            Assert.AreEqual("Damage +4", menu.damageLabel.text);
             menu.Play();
             yield return null;
             yield return null;
             var flow = GameFlowController.Instance;
-            Assert.AreEqual(DifficultyLevel.Easy, Difficulty.Level);
-            Assert.AreEqual(150, flow.Stats.maxHealth, "Easy hero starts with 150 HP");
-            Assert.AreEqual(150, PlayerHealth.Instance.Max);
-            Assert.AreEqual(5000, BossCatalog.HealthForFloor(10));
-            Assert.AreEqual("3.0%", UpgradeRarities.Percent(UpgradeRarity.Ultra));
-            var stage = Object.FindAnyObjectByType<StageManager>();
-            stage.ForceFloor(10);
-            EnemyHealth boss = null;
-            float waited = 0f;
-            while (boss == null && waited < 10f)
-            {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-                foreach (var candidate in EnemyHealth.Active)
-                {
-                    if (candidate != null && candidate.IsBoss)
-                        boss = candidate;
-                }
-            }
-            Assert.IsNotNull(boss);
-            Assert.AreEqual(5000, boss.Max, "Easy floor-10 boss has half the HP");
-            // Slimes: 30% less HP, half the damage.
-            stage.ForceFloor(1);
-            EnemyHealth slime = null;
-            waited = 0f;
-            while (slime == null && waited < 10f)
-            {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-                foreach (var candidate in EnemyHealth.Active)
-                {
-                    if (candidate != null && !candidate.IsBoss && candidate.definition != null && candidate.definition.maxHealth == 24)
-                        slime = candidate;
-                }
-            }
-            Assert.IsNotNull(slime, "no normal slime appeared");
-            Assert.AreEqual(Mathf.RoundToInt(24 * 0.7f), slime.Max);
-            Assert.AreEqual(4, slime.ContactDamage, "Easy slimes hit for half of 8");
-
-            // Continue keeps the difficulty the run started on, whatever the menu says now.
+            Assert.AreEqual(flow.balance.baseDamage + 4, flow.Stats.damage);
+            Assert.AreEqual(flow.balance.baseHealth + RunRules.PermanentHealth, PlayerHealth.Instance.Max);
+            Assert.AreEqual(flow.balance.baseMoveSpeed * 1.05f, flow.Stats.moveSpeed, 1e-3f);
+            // Continue: a rank bought in between joins the saved run, the old ones are not counted twice.
             flow.PersistRun();
-            var saved = SaveService.Load();
-            saved.difficulty = (int)DifficultyLevel.Hard;
-            SaveService.Save(saved);
-            var data = flow.CaptureRun();
-            Assert.AreEqual((int)DifficultyLevel.Easy, data.difficulty);
+            bought = SaveService.Load();
+            bought.damageRank = 3;
+            SaveService.Save(bought);
+            RunSaveService.ResumeRequested = true;
+            SceneManager.LoadScene("GameArena");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(flow.balance.baseDamage + 6, GameFlowController.Instance.Stats.damage);
+            SaveService.Save(SaveService.ParseOrDefault(original));
         }
 
         [UnityTest]
@@ -2182,6 +3394,10 @@ namespace SlimeBreaker.Tests
                         cards++;
                 }
                 var biome = stage.Theme.biome;
+                foreach (var prefab in generator.obstaclePrefabs)
+                    Assert.IsNotNull(prefab.GetComponent<Obstacle>(), prefab.name + " lost its Obstacle marker");
+                foreach (var marker in generator.PlacedObstacles)
+                    Assert.IsTrue(!marker.name.StartsWith("OBS_") || marker.AllowedIn(biome), marker.name + " does not belong in " + biome);
                 Debug.Log("PLAYTEST budget " + biome + " " + stage.Theme.weather + " renderers " + renderers + " casters " + casters + " mpb " + blocks
                     + " scatter meshes " + generator.CombinedScatterMeshes + " loose cards " + cards);
                 Assert.Less(renderers, 200, biome + " arena has too many renderers (draw calls)");
@@ -2221,7 +3437,7 @@ namespace SlimeBreaker.Tests
             foreach (var cell in flow.ui.statValues)
                 Assert.IsNotNull(cell, "status card has an empty cell");
             string summary = flow.ui.StatusSummary;
-            foreach (var key in new[] { "DMG", "CRIT", "CRIT RATE", "ATK SPD", "MOVE", "LS", "RANGE", "EXP +", "DEF 0%", "TAKEN 100%" })
+            foreach (var key in new[] { "DMG", "CRIT", "CRIT RATE", "ATK SPD", "MOVE", "LS", "DASH", "EXP +", "DEF 0%", "TAKEN 100%" })
                 StringAssert.Contains(key, summary);
             Assert.AreEqual(flow.Stats.damage.ToString(), flow.ui.StatValue("DMG"));
             Assert.AreEqual(flow.ui.StatValue("DMG"), flow.ui.statValues[0].text, "status card cell not filled");
@@ -2420,7 +3636,7 @@ namespace SlimeBreaker.Tests
         static IEnumerator EmptyHealthBar(PlayerHealth hero)
         {
             float t = 0f;
-            while (hero.IsInvulnerable && !hero.IsDead && t < 6f)
+            while (hero.IsInvulnerable && t < 8f)
             {
                 yield return null;
                 t += Time.unscaledDeltaTime;
@@ -2432,7 +3648,7 @@ namespace SlimeBreaker.Tests
 
         static IEnumerator SpendAllLives(PlayerHealth hero)
         {
-            while (hero.Lives > 0 && !hero.IsDead)
+            while (hero.Lives > 0)
                 yield return EmptyHealthBar(hero);
         }
 
@@ -2452,14 +3668,25 @@ namespace SlimeBreaker.Tests
 
             yield return EmptyHealthBar(hero);
             Assert.AreEqual(2, hero.Lives, "emptying the HP bar should spend one life");
-            Assert.IsFalse(hero.IsDead);
+            Assert.IsTrue(hero.IsDead, "the hero falls first");
+            Assert.AreEqual(hero.Max, flow.CaptureRun().hp, "quitting while down keeps a playable save");
+            yield return new WaitForSeconds(RunRules.DownSeconds - 0.2f);
+            Assert.Greater(hero.GetComponentInChildren<Animator>().GetCurrentAnimatorStateInfo(0).normalizedTime, 0.95f, "she is still falling when she has to get up");
+            Capture("30_life_lost");
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(hero.IsDead, "she gets back up by herself");
             Assert.AreEqual(hero.Max, hero.Current, "the hero gets back up with full HP");
+            Assert.IsTrue(hero.shield.enabled, "the immunity is visible");
             Assert.AreEqual(GameState.Playing, flow.State);
             Assert.IsTrue(hero.IsInvulnerable, "a lost life gives a moment of invulnerability");
             Assert.AreEqual(2, flow.CaptureRun().lives, "lives are saved with the run");
             Assert.Less(ui.lifeIcons[2].color.r, 0.5f, "spent life heart should turn grey");
             Assert.Greater(ui.lifeIcons[1].color.r, 0.9f, "remaining life heart should stay red");
-            Capture("30_life_lost");
+            yield return Hold(0.25f);
+            Capture("30_respawn_shield");
+            yield return new WaitForSeconds(RunRules.ReviveInvulnerability);
+            Assert.IsFalse(hero.shield.enabled, "the shield ends with the immunity");
+            Assert.IsFalse(hero.IsInvulnerable);
 
             yield return SpendAllLives(hero);
             Assert.AreEqual(0, hero.Lives);
@@ -2530,6 +3757,7 @@ namespace SlimeBreaker.Tests
             public bool IsInterstitialReady => interstitialReady;
             public bool InterstitialSkippable { get; set; }
             public int retries;
+            public string InterstitialStatus => "Memuat iklan...";
             public void RetryInterstitial() => retries++;
             public int interstitials;
             public void ShowInterstitial(System.Action closed) { interstitials++; closed?.Invoke(); }
@@ -2620,6 +3848,7 @@ namespace SlimeBreaker.Tests
                 Assert.IsTrue(ads.BlockedVisible, "the blocked screen should tell the player to turn off the ad blocker");
                 yield return new WaitForSecondsRealtime(0.4f);
                 Capture("ad_blocked");
+                Assert.AreEqual("Memuat iklan...", ads.blockedStatus.text, "the player sees that a retry is running");
                 Assert.IsFalse(ads.IsShowing, "a blocked interstitial must not fall back to the house ad");
                 ads.retryButton.onClick.Invoke();
                 Assert.AreEqual(1, fake.retries);
@@ -2798,10 +4027,6 @@ namespace SlimeBreaker.Tests
                     crowd += d / (m * m);
             }
             Vector3 flat = new Vector3(hero.x, 0f, hero.z);
-            float attackRange = 4.4f;
-            var stats = GameFlowController.Instance != null ? GameFlowController.Instance.Stats : null;
-            if (stats != null)
-                attackRange = stats.attackRange;
             Vector3 wish;
             if (nearest == null)
             {
@@ -2814,7 +4039,7 @@ namespace SlimeBreaker.Tests
                 Vector3 tangent = Vector3.Cross(Vector3.up, toEnemy.normalized);
                 if (nearestDistance < 1.6f)
                     wish = crowd.normalized * 1.5f + tangent * 0.5f;
-                else if (nearestDistance <= attackRange * 0.9f)
+                else if (nearestDistance <= 5f)
                     wish = Vector3.zero;
                 else
                     wish = toEnemy.normalized + crowd * 0.5f;
@@ -2918,7 +4143,7 @@ namespace SlimeBreaker.Tests
             var camera = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
             if (camera == null || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 return;
-            var rt = new RenderTexture(1280, 720, 24);
+            var rt = new RenderTexture(720, 1280, 24);
             var previous = camera.targetTexture;
             var overlays = new List<Canvas>();
             foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))

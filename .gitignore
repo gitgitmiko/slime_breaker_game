@@ -48,3 +48,8 @@ crashlytics-buildid.txt
 .utmp/
 __pycache__/
 asset_work/previews/debug/
+
+# Retargeted Mixamo clips: allowed inside the game, not as files in a public repository (build_assets.py hero rebuilds it)
+CHR_Hero_Mixamo.fbx
+CHR_Hero_Mixamo.fbx.meta
+CHR_Hero_Mixamo.fbm/

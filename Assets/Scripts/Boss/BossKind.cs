@@ -28,17 +28,40 @@ namespace SlimeBreaker
         public static int HealthForFloor(int floor)
         {
             int tier = Mathf.Max(1, RunRules.BossTier(floor));
-            return Difficulty.Scale(tier * RunRules.BossHealthPerTier, Difficulty.Profile.bossHealth);
+            return tier * RunRules.BossHealthPerTier;
         }
 
-        public static int EnrageSkillCount(int floor)
+        /// <summary>Colours a bare boss model (menu trophies, Bao at the feast) like the fighting one.</summary>
+        public static void Paint(GameObject model, BossKind kind)
         {
-            return Mathf.Clamp(RunRules.BossTier(floor), 1, 10);
+            var block = new MaterialPropertyBlock();
+            Color body = Tint(kind);
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>())
+            {
+                var materials = renderer.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    var mat = materials[m];
+                    string name = mat != null ? mat.name : string.Empty;
+                    string lower = name.ToLowerInvariant();
+                    renderer.GetPropertyBlock(block, m);
+                    Color part = ColorForMaterial(name, kind, body);
+                    if (part.a > 0.01f)
+                    {
+                        block.SetColor("_BaseColor", part);
+                        block.SetColor("_Color", part);
+                    }
+                    Color selfLit = lower.Contains("star") ? CrownColor * 0.9f : lower.Contains("blush") ? new Color(1f, 0.5f, 0.55f) * 0.3f : Color.black;
+                    block.SetColor("_EmissionColor", selfLit);
+                    block.SetFloat("_Rainbow", kind == BossKind.Royal && mat != null && mat.HasProperty("_Rainbow") ? 1f : 0f);
+                    renderer.SetPropertyBlock(block, m);
+                }
+            }
         }
 
         public static int ContactDamageForFloor(int floor)
         {
-            return Difficulty.Scale(RunRules.BossContactDamage(floor), Difficulty.Profile.bossDamage);
+            return RunRules.BossContactDamage(floor);
         }
 
         public static int SkillDamage(bool enraged)
@@ -48,7 +71,7 @@ namespace SlimeBreaker
 
         public static int SkillDamage(int floor, bool enraged)
         {
-            return Difficulty.Scale(RunRules.BossSkillDamageAt(floor, enraged), Difficulty.Profile.bossDamage);
+            return RunRules.BossSkillDamageAt(floor, enraged);
         }
 
         public static string DisplayName(BossKind kind)

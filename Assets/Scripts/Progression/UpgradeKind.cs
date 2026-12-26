@@ -7,7 +7,6 @@ namespace SlimeBreaker
         Health,
         AttackRate,
         Dash,
-        Range,
         Xp,
         Armor,
         Lifesteal,

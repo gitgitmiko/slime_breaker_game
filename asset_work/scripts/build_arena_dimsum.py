@@ -54,6 +54,7 @@ bp.SURFACES.update({
     "shiitake": ((0.34, 0.20, 0.11, 1), None),
     "shiitake_gill": ((0.88, 0.82, 0.68, 1), None),
     "lacquer_red": ((0.62, 0.06, 0.07, 1), None),
+    "lanternpaper": ((1.0, 0.62, 0.28, 1), None),
     "jelly": ((0.96, 0.74, 0.84, 1), None),
     "face_eye": ((0.02, 0.02, 0.03, 1), None),
     "face_white": ((1.0, 1.0, 1.0, 1), None),
@@ -279,6 +280,21 @@ def tier():
     cap = revolve("tier_lid", [(0.0, 4.95), (3.0, 4.9), (6.0, 4.75), (8.4, 4.65), (8.4, 4.65)], segments=96, uv_u=2.0, uv_v=8.0)
     parts.append(part(cap, "weave"))
     return bp.join(parts, "ENV_Dimsum_Tier")
+
+
+def lantern():
+    """Night lamp: a round paper lantern with bamboo ribs on a short red post, under a little steamer lid."""
+    parts = [
+        part(revolve("lamp_foot", [(0.0, 0.0), (0.30, 0.0), (0.30, 0.10), (0.20, 0.18), (0.0, 0.18)], segments=20), "steamwood"),
+        part(ba.add_cylinder("lamp_post", 0.075, 1.0, (0, 0, 0.62), vertices=12), "doorred"),
+        part(revolve("lamp_seat", [(0.0, 1.08), (0.20, 1.08), (0.24, 1.16), (0.0, 1.16)], segments=20), "doorred"),
+        part(sphere("lamp_paper", 0.34, (0, 0, 1.46), scale=(1, 1, 0.94), seg=28, rings=16), "lanternpaper"),
+        part(revolve("lamp_lid", [(0.0, 1.98), (0.07, 1.94), (0.12, 1.86), (0.40, 1.74), (0.40, 1.69), (0.0, 1.69)], segments=24, uv_v=1.0), "weave"),
+        part(sphere("lamp_knob", 0.06, (0, 0, 2.0), seg=10, rings=8), "doorbrass"),
+    ]
+    for z in (-0.18, 0.0, 0.18):
+        parts.append(part(ba.add_torus(f"lamp_rib{z}", math.sqrt(0.34 ** 2 - (z / 0.94) ** 2) + 0.004, 0.014, (0, 0, 1.46 + z), major_segments=28, minor_segments=6), "bambooband"))
+    return bp.join(parts, "ENV_Dimsum_Lantern")
 
 
 def chop_lying():
@@ -592,6 +608,7 @@ ASSETS = [
     ("ENV_Dimsum_Wall", lambda: steamer_wall(), 70.0, 50.0, 1.0),
     ("ENV_Dimsum_DoorFrame", lambda: door_frame(), 9.0, 3.6, 1.8),
     ("ENV_Dimsum_DoorLeaf", lambda: door_leaf(), 6.0, 2.4, 1.5),
+    ("ENV_Dimsum_Lantern", lambda: lantern(), 5.0, 2.2, 1.0),
     ("ENV_Dimsum_Table", lambda: table_ring(), 150.0, 110.0, 0.0),
     ("ENV_Dimsum_Lid", lambda: lid(), 22.0, 12.0, 3.2),
     ("ENV_Dimsum_Tier", lambda: tier(), 36.0, 18.0, 2.5),
@@ -614,7 +631,7 @@ def main():
     ba.reset_file()
     studio = ba.hero_studio()
     # Default: only the steamer wall and its doors (the arena keeps its old floor). `all` or explicit ids build the rest.
-    wanted = ONLY or {"ENV_Dimsum_Wall", "ENV_Dimsum_DoorFrame", "ENV_Dimsum_DoorLeaf"}
+    wanted = ONLY or {"ENV_Dimsum_Wall", "ENV_Dimsum_DoorFrame", "ENV_Dimsum_DoorLeaf", "ENV_Dimsum_Lantern"}
     for asset_id, builder, distance, height, target_z in ASSETS:
         if "all" not in wanted and asset_id not in wanted:
             continue

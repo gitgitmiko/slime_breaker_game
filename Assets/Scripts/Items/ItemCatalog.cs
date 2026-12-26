@@ -27,10 +27,12 @@ namespace SlimeBreaker
         public int health;
         public float defense;
         public float speed;
+        /// <summary><see cref="SlimeBreaker.Relic"/> of a secret quest, 0 for everything else.</summary>
+        public int relic;
 
         public ItemSlot Slot => (ItemSlot)slot;
         public UpgradeRarity Rarity => (UpgradeRarity)rarity;
-        public string Name => ItemCatalog.Name(Slot, Rarity);
+        public string Name => relic > 0 ? SideQuest.RelicName((Relic)relic) : ItemCatalog.Name(Slot, Rarity);
         public string Stats => ItemCatalog.Describe(this);
         public int SellValue => ItemCatalog.SellPrice[Mathf.Clamp(rarity, 0, ItemCatalog.SellPrice.Length - 1)];
         /// <summary>Single number for "is this better than what I wear" (same slot only).</summary>
@@ -48,9 +50,8 @@ namespace SlimeBreaker
         /// <summary>Gold for selling one item, by rarity: Normal 1, Rare 3, Legend 6, Ultra 10.</summary>
         public static readonly int[] SellPrice = { 1, 3, 6, 10 };
         public const int MaxLevel = 10;
-        /// <summary>Hard-difficulty slime drop chance; see <see cref="DropChanceNow"/> for the current run.</summary>
-        public const float DropChance = 0.05f;
-        public static float DropChanceNow => Difficulty.Profile.dropChance;
+        /// <summary>Chance that a slime drops an item.</summary>
+        public const float DropChance = 0.08f;
         public const int BossDrops = 4;
 
         //                                          Normal  Rare  Legend  Ultra   (per floor band)
@@ -74,6 +75,15 @@ namespace SlimeBreaker
         };
 
         public static readonly string[] SlotLabels = { "Staff", "Topi", "Baju", "Celana", "Sepatu" };
+
+        public static ItemSlot SlotOf(Relic relic) => relic switch
+        {
+            Relic.Staff => ItemSlot.Staff,
+            Relic.Hat => ItemSlot.Hat,
+            Relic.Robe => ItemSlot.Armor,
+            Relic.Pants => ItemSlot.Pants,
+            _ => ItemSlot.Boots
+        };
 
         public static int Band(int floor) => Mathf.Clamp((Mathf.Max(1, floor) + 9) / 10, 1, 10);
 

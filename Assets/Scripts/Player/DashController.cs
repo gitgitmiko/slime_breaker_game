@@ -6,6 +6,8 @@ namespace SlimeBreaker
     public class DashController : MonoBehaviour
     {
         public bool IsDashing => timeLeft > 0f;
+        /// <summary>Dashes done this run.</summary>
+        public int Count { get; private set; }
         public bool CanDash => cooldown <= 0f && timeLeft <= 0f;
         public Vector3 Direction { get; private set; } = Vector3.forward;
         public float Cooldown01
@@ -21,6 +23,7 @@ namespace SlimeBreaker
         float timeLeft;
         float cooldown;
         bool queued;
+        Vector3 wanted;
         PlayerController motor;
         PlayerHealth health;
 
@@ -28,6 +31,27 @@ namespace SlimeBreaker
         {
             motor = GetComponent<PlayerController>();
             health = GetComponent<PlayerHealth>();
+        }
+
+        void Start()
+        {
+            if (motor != null && motor.joystick != null)
+                motor.joystick.Flicked += Flick;
+        }
+
+        void OnDestroy()
+        {
+            if (motor != null && motor.joystick != null)
+                motor.joystick.Flicked -= Flick;
+        }
+
+        /// <summary>Swipe on the joystick: dash that way on the screen.</summary>
+        void Flick(Vector2 screen)
+        {
+            if (!CanDash)
+                return;
+            wanted = motor.OnGround(screen).normalized;
+            TryQueue();
         }
 
         void Update()
@@ -59,8 +83,12 @@ namespace SlimeBreaker
             queued = false;
             var stats = flow.Stats;
             Direction = transform.forward;
-            if (motor != null && motor.WishDirection.sqrMagnitude > 0.01f)
+            if (wanted != Vector3.zero)
+                Direction = wanted;
+            else if (motor != null && motor.WishDirection.sqrMagnitude > 0.01f)
                 Direction = motor.WishDirection.normalized;
+            wanted = Vector3.zero;
+            Count++;
             timeLeft = flow.balance != null ? flow.balance.dashDuration : 0.16f;
             cooldown = stats != null ? stats.dashCooldown : 1.25f;
             health?.GiveInvulnerability(timeLeft);

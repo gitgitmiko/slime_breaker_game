@@ -14,13 +14,16 @@ namespace SlimeBreaker
         /// <summary>Chance that a summon wave includes a golden carrier slime that drops Boss Breaker.</summary>
         [Range(0f, 1f)] public float breakerDropChance = 0.35f;
         public EnemyHealth BreakerCarrier { get; private set; }
+        /// <summary>Soft additive glow for the light that breaks out of a dying boss.</summary>
+        public Material rayMaterial;
         public float slamRadius = 3.6f;
         public float arenaRadius = RunRules.ArenaRadius;
         public BossKind kind = BossKind.Rock;
 
         public bool Shielded { get; private set; }
-        public bool Enraged => health != null && health.Max > 0 && (float)health.Current / health.Max <= RunRules.BossEnrageHealth;
-        public int EnrageSkillCount { get; private set; }
+        /// <summary>Rages from the first blow (the rival of the secret quest).</summary>
+        [System.NonSerialized] public bool furious;
+        public bool Enraged => furious || health != null && health.Max > 0 && (float)health.Current / health.Max <= RunRules.BossEnrageHealth;
         /// <summary>True while the enrage close-up cutscene is running.</summary>
         public bool EnrageCutscenePlaying { get; private set; }
         /// <summary>How many flashy enrage casts have gone off (for tests and tuning).</summary>
@@ -46,8 +49,9 @@ namespace SlimeBreaker
         bool chargeHit;
         Animator animator;
         EnemyHealth health;
+        BossSkills skills;
+        public BossSkills Skills => skills;
         Color tint = Color.white;
-        float hiddenUntil;
         float shieldUntil;
         float auraTick;
         int nextEnrage;
@@ -67,7 +71,7 @@ namespace SlimeBreaker
             tint = BossCatalog.Tint(kind);
             slamRadius = kind == BossKind.Rock ? 4.1f : 3.6f;
             patternTimer = kind == BossKind.Volt || kind == BossKind.Shadow ? 0.95f : 1.3f;
-            EnrageSkillCount = BossCatalog.EnrageSkillCount(floor);
+            skills.Configure(kind);
         }
 
         void OnEnable()
@@ -78,6 +82,8 @@ namespace SlimeBreaker
         void OnDisable()
         {
             EnemyHealth.AnyDied -= OnAnyDied;
+            // Death and floor changes switch this off; whatever was being cast stops with it.
+            skills.enabled = false;
         }
 
         void OnAnyDied(EnemyHealth dead)
@@ -123,6 +129,7 @@ namespace SlimeBreaker
         {
             animator = GetComponentInChildren<Animator>();
             health = GetComponent<EnemyHealth>();
+            skills = GetComponent<BossSkills>();
             if (ring != null)
                 ring.gameObject.SetActive(false);
         }
@@ -150,8 +157,6 @@ namespace SlimeBreaker
                 TickShield();
             if (kind == BossKind.Frost)
                 TickFrostAura(player);
-            if (kind == BossKind.Shadow)
-                TickShadowCloak();
             TickEnrage();
             TickAdds();
 
@@ -163,9 +168,9 @@ namespace SlimeBreaker
                     Chase(player.transform.position, (health.definition != null ? health.definition.moveSpeed : 2.2f) * health.SpeedMultiplier * (Enraged ? 1.25f : 1f));
                     if (specialTimer <= 0f)
                     {
-                        specialTimer = Enraged ? 1.15f : SpecialCooldown();
-                        if (Enraged ? TryEnrage(player) : TrySpecial(player))
-                            break;
+                        specialTimer = Enraged ? 1.4f : SpecialCooldown();
+                        CastSkill(player);
+                        break;
                     }
                     if (timer <= 0f)
                         BeginTelegraph(player.transform.position);
@@ -205,13 +210,21 @@ namespace SlimeBreaker
             };
         }
 
-        bool TrySpecial(PlayerHealth player)
+        /// <summary>Signature skill; once enraged every other cast is the ultimate.</summary>
+        void CastSkill(PlayerHealth player)
         {
-            return CastElement(player, 1);
+            bool ultimate = Enraged && nextEnrage++ % 2 == 0;
+            pattern = Pattern.Cast;
+            if (animator != null)
+                animator.SetTrigger("Telegraph");
+            timer = skills.Cast(ultimate);
+            // The timer only starts counting once the boss moves again.
+            specialTimer += timer;
+            if (Enraged)
+                EnrageFlourish(player.transform.position);
         }
 
         int BasicDamage => BossCatalog.ContactDamageForFloor(fightFloor);
-        int SkillDamage => BossCatalog.SkillDamage(fightFloor, Enraged);
 
         Color EnrageLook => Color.Lerp(tint, EnrageRed, 0.55f);
         Color ElementTint => Enraged ? Color.Lerp(BossCatalog.Tint(kind), EnrageRed, 0.4f) : BossCatalog.Tint(kind);
@@ -240,7 +253,8 @@ namespace SlimeBreaker
             string name = BossCatalog.DisplayName(kind);
             flow?.ui?.ShowEnrageWarning(name, EnrageRed);
             flow?.ui?.ShowToast("ENRAGE! " + name, new Color(1f, 0.25f, 0.2f));
-            AudioService.Instance?.Play("bosswarn");
+            AudioService.Instance?.Play("rage");
+            skills.EnterRage();
             var camera = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
             if (camera != null)
                 camera.Focus(transform, EnrageCutsceneSeconds, FollowCamera.CloseUpOffset, 1.3f);
@@ -278,6 +292,281 @@ namespace SlimeBreaker
             flow?.EndBossIntro();
         }
 
+        /// <summary>The last moments: seconds until it bursts (or, for Bao, has shrunk) and until the scene is over.</summary>
+        public const float BurstAt = 3.3f;
+        public const float FallSeconds = 4.9f;
+
+        /// <summary>
+        /// Death scene: a blow in slow motion, the camera close on its face while light breaks out of it faster and faster, then
+        /// it bursts. Bao (<paramref name="spared"/>) does not burst: the anger leaves and a small dumpling stays behind.
+        /// </summary>
+        public System.Collections.IEnumerator Fall(bool spared, System.Action burst)
+        {
+            // A blow that lands in the middle of the enrage scene ends that scene.
+            StopAllCoroutines();
+            EnrageCutscenePlaying = false;
+            var flow = GameFlowController.Instance;
+            flow?.BeginBossIntro();
+            PlayerHealth.Instance?.GiveInvulnerability(FallSeconds + 1f);
+            if (ring != null)
+                ring.gameObject.SetActive(false);
+            var rig = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
+            float yaw = FaceAngle();
+            var hud = flow != null && flow.ui != null ? flow.ui.hud : null;
+            Color glow = Color.Lerp(BossCatalog.Tint(kind), Color.white, 0.25f);
+            Vector3 size = transform.localScale;
+            if (animator != null)
+                animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            AudioService.Instance?.Play("rage", 0.9f, 0.72f);
+
+            bool dying = false;
+            bool gone = false;
+            float nextLight = 0.5f;
+            var rays = new System.Collections.Generic.List<(Transform quad, float angle, float born)>();
+            var flash = Ray();
+            var chunks = new System.Collections.Generic.List<(Transform body, Vector3 speed)>();
+            var dusk = new Dusk();
+            for (float t = 0f; t < FallSeconds; t += Time.unscaledDeltaTime)
+            {
+                // Particles follow the game clock: nearly still on the blow, slow in the agony and while the burst spreads.
+                if (flow != null && flow.State == GameState.BossIntro)
+                    Time.timeScale = t < 0.35f ? 0.15f : t < BurstAt ? 0.6f : t < BurstAt + 0.12f ? 1f : t < BurstAt + 0.7f ? 0.4f : 1f;
+                if (hud != null)
+                    hud.alpha = Mathf.MoveTowards(hud.alpha, 0f, Time.unscaledDeltaTime * 4f);
+                float agony = Mathf.Clamp01(t / BurstAt);
+                dusk.Set(Mathf.Lerp(1f, 0.28f, Mathf.Min(t / 0.7f, (FallSeconds - 0.2f - t) / 1f)));
+                rig?.Focus(transform, FallSeconds, gone && !spared ? WideShot : Vector3.Lerp(CloseShot, TightShot, agony), 1.25f, yaw + Mathf.Lerp(-16f, 16f, t / FallSeconds));
+                // It reels round toward the player while it dies.
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, yaw + 180f, 0f), 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+                if (!dying && t >= 0.3f)
+                {
+                    dying = true;
+                    if (animator != null)
+                        animator.SetTrigger(spared ? "Telegraph" : "Death");
+                }
+                if (!gone)
+                {
+                    float throb = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(t * Mathf.Lerp(8f, 34f, agony)), 2f) * agony;
+                    ApplyLook(Color.Lerp(tint, Color.white, t < 0.12f ? 1f : throb * 0.85f));
+                    if (spared)
+                        transform.localScale = size * Mathf.Lerp(1f, 0.42f, Mathf.SmoothStep(0f, 1f, (t - 1.5f) / (BurstAt - 1.5f)));
+                    if (t >= nextLight)
+                    {
+                        nextLight = t + Mathf.Lerp(0.42f, 0.13f, agony);
+                        LightBreaksOut(glow, spared);
+                        rays.Add((Ray(), Mathf.Repeat(rays.Count * 0.618f, 1f) * 190f - 95f, t));
+                        rig?.Shake(0.1f + 0.2f * agony);
+                    }
+                }
+                if (!gone && t >= BurstAt)
+                {
+                    gone = true;
+                    if (spared)
+                    {
+                        ApplyLook(tint);
+                        VfxPlayer.Instance?.Play("levelup", transform.position + Vector3.up * 0.3f, glow);
+                        AudioService.Instance?.Play("revive", 0.8f);
+                    }
+                    else
+                        BurstApart(glow, rig, chunks);
+                    PlayerHealth.Instance?.Emote("Victory");
+                }
+                Shine(rays, flash, glow, t);
+                Tumble(chunks, t - BurstAt);
+                // The loot shows once the blast has cleared.
+                if (burst != null && t >= BurstAt + 0.6f)
+                {
+                    burst();
+                    burst = null;
+                }
+                yield return null;
+            }
+            burst?.Invoke();
+            dusk.Set(1f);
+            if (flash != null)
+                Destroy(flash.gameObject);
+            foreach (var ray in rays)
+                if (ray.quad != null)
+                    Destroy(ray.quad.gameObject);
+            foreach (var chunk in chunks)
+                if (chunk.body != null)
+                    Destroy(chunk.body.gameObject);
+            if (hud != null)
+                hud.alpha = 1f;
+            rig?.EndFocus();
+            flow?.EndBossIntro();
+            // Bao stays where he is until the picture covers him.
+            Destroy(gameObject, spared ? 3f : 0f);
+        }
+
+        static readonly Vector3 CloseShot = new Vector3(0f, 3.6f, -5.6f);
+        static readonly Vector3 WideShot = new Vector3(0f, 4.8f, -7f);
+        static readonly Vector3 TightShot = new Vector3(0f, 2.5f, -4f);
+
+        Transform Ray()
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(quad.GetComponent<Collider>());
+            quad.name = "Ray";
+            quad.transform.SetParent(transform.parent, false);
+            quad.transform.localScale = Vector3.zero;
+            quad.GetComponent<Renderer>().sharedMaterial = rayMaterial;
+            Destroy(quad, FallSeconds + 2f);
+            return quad.transform;
+        }
+
+        /// <summary>Rays turn slowly round the body and grow until it bursts; the flash swallows everything and is gone in half a second.</summary>
+        void Shine(System.Collections.Generic.List<(Transform quad, float angle, float born)> rays, Transform flash, Color glow, float t)
+        {
+            if (Camera.main == null)
+                return;
+            var view = Camera.main.transform.rotation;
+            Vector3 centre = transform.position + Vector3.up * 0.95f * transform.localScale.y;
+            float after = Mathf.Max(0f, t - BurstAt);
+            foreach (var (quad, angle, born) in rays)
+            {
+                float age = Mathf.Clamp01((t - born) / 0.5f);
+                float length = (3.4f + 1.2f * Mathf.Sin(angle * 7f + t * 3f)) * age * (1f + after * 3f);
+                var turn = view * Quaternion.Euler(0f, 0f, angle + t * 14f);
+                quad.SetPositionAndRotation(centre + turn * Vector3.up * length * 0.42f, turn);
+                quad.localScale = new Vector3(0.75f, length, 1f);
+                Paint(quad, glow, 0.95f * age * Mathf.Clamp01(1f - after / 0.35f));
+            }
+            // Right before the lens, scaled to look as if it were at the boss: there it cannot cut into the ground.
+            Vector3 lens = Camera.main.transform.position;
+            float distance = Vector3.Distance(lens, centre);
+            flash.SetPositionAndRotation(Vector3.Lerp(lens, centre, 1f / distance), view);
+            bool blast = t >= BurstAt;
+            flash.localScale = Vector3.one / distance * (blast ? 5f + after * 16f : 2.5f + 2.5f * t / BurstAt);
+            Paint(flash, blast ? Color.Lerp(Color.white, glow, after * 3f) : glow, blast ? Mathf.Clamp01(1f - after / 0.55f) : 0.35f * t / BurstAt);
+        }
+
+        static MaterialPropertyBlock rayBlock;
+
+        static void Paint(Transform quad, Color color, float alpha)
+        {
+            rayBlock ??= new MaterialPropertyBlock();
+            color.a = alpha;
+            rayBlock.SetColor("_BaseColor", color);
+            quad.GetComponent<Renderer>().SetPropertyBlock(rayBlock);
+        }
+
+        /// <summary>Camera angle that looks it in the face, or as near to that as the hero, rocks and houses allow.</summary>
+        float FaceAngle()
+        {
+            float front = transform.eulerAngles.y + 180f;
+            foreach (float side in new[] { 0f, 35f, -35f, 55f, -55f, 75f, -75f, 110f, -110f, 180f })
+            {
+                Vector3 eye = transform.position + Quaternion.Euler(0f, front + side, 0f) * CloseShot;
+                // It faces the hero, so up close she stands right in the way.
+                if (HeroBetween(eye))
+                    continue;
+                if (!Physics.CheckSphere(eye, 0.4f, Obstacles.Mask) && !Obstacles.Blocked(transform.position + Vector3.up * 1.3f, eye))
+                    return front + side;
+            }
+            return front;
+        }
+
+        bool HeroBetween(Vector3 eye)
+        {
+            if (PlayerHealth.Instance == null)
+                return false;
+            Vector3 view = Vector3.ProjectOnPlane(eye - transform.position, Vector3.up);
+            Vector3 hero = Vector3.ProjectOnPlane(PlayerHealth.Instance.transform.position - transform.position, Vector3.up);
+            float along = Mathf.Clamp01(Vector3.Dot(hero, view) / view.sqrMagnitude);
+            return along > 0f && (hero - view * along).magnitude < 2.2f;
+        }
+
+        void LightBreaksOut(Color glow, bool spared)
+        {
+            var way = Random.onUnitSphere;
+            way.y = Mathf.Abs(way.y);
+            Vector3 spot = transform.position + Vector3.up * 0.9f * transform.localScale.y + way * 0.95f * transform.localScale.x;
+            VfxPlayer.Instance?.Play(spared ? "pickup" : "hit", spot, glow);
+            VfxPlayer.Instance?.Play("cast", spot, Color.Lerp(glow, Color.white, 0.4f));
+            AudioService.Instance?.Play("bolthit", 0.8f, Random.Range(0.6f, 0.8f));
+        }
+
+        /// <summary>Dims sun, sky and haze together, so the dying boss is the brightest thing even at noon in the desert.</summary>
+        class Dusk
+        {
+            readonly Light sun = RenderSettings.sun;
+            readonly Camera eye = Camera.main;
+            readonly float power = RenderSettings.sun != null ? RenderSettings.sun.intensity : 0f;
+            readonly Color sky = RenderSettings.ambientSkyColor, equator = RenderSettings.ambientEquatorColor, ground = RenderSettings.ambientGroundColor, fog = RenderSettings.fogColor;
+            readonly Color back = Camera.main != null ? Camera.main.backgroundColor : Color.black;
+
+            public void Set(float light)
+            {
+                if (sun != null)
+                    sun.intensity = power * light;
+                RenderSettings.ambientSkyColor = sky * light;
+                RenderSettings.ambientEquatorColor = equator * light;
+                RenderSettings.ambientGroundColor = ground * light;
+                RenderSettings.fogColor = fog * light;
+                if (eye != null)
+                    eye.backgroundColor = back * light;
+            }
+        }
+
+        /// <summary>Lumps of jelly fly out, bounce once or twice and melt away before the scene ends.</summary>
+        static void Tumble(System.Collections.Generic.List<(Transform body, Vector3 speed)> chunks, float age)
+        {
+            float dt = Time.unscaledDeltaTime * (age < 0.7f ? 0.6f : 1f);
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                var (body, speed) = chunks[i];
+                if (body == null)
+                    continue;
+                speed.y -= 15f * dt;
+                Vector3 at = body.position + speed * dt;
+                if (at.y < 0.12f)
+                {
+                    at.y = 0.12f;
+                    speed = new Vector3(speed.x * 0.55f, Mathf.Abs(speed.y) * 0.4f, speed.z * 0.55f);
+                }
+                body.position = at;
+                body.localScale *= Mathf.Exp(-Mathf.Max(0f, age - 0.6f) * 5f * dt);
+                chunks[i] = (body, speed);
+            }
+        }
+
+        void BurstApart(Color glow, FollowCamera rig, System.Collections.Generic.List<(Transform body, Vector3 speed)> chunks)
+        {
+            var jelly = System.Array.Find(GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterials, m => m.name.Contains("king"));
+            rayBlock ??= new MaterialPropertyBlock();
+            rayBlock.SetColor("_BaseColor", tint);
+            for (int i = 0; i < 16; i++)
+            {
+                var lump = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(lump.GetComponent<Collider>());
+                var way = Quaternion.Euler(0f, i * 137f, 0f) * Vector3.forward;
+                lump.transform.position = transform.position + Vector3.up * Random.Range(0.4f, 1.5f) + way * 0.5f;
+                lump.transform.localScale = Vector3.one * Random.Range(0.22f, 0.62f);
+                var skin = lump.GetComponent<Renderer>();
+                skin.sharedMaterial = jelly;
+                skin.SetPropertyBlock(rayBlock);
+                Destroy(lump, 5f);
+                chunks.Add((lump.transform, way * Random.Range(2f, 5.5f) + Vector3.up * Random.Range(3f, 7.5f)));
+            }
+            foreach (var part in GetComponentsInChildren<Renderer>())
+                part.enabled = false;
+            var vfx = VfxPlayer.Instance;
+            Vector3 centre = transform.position + Vector3.up * 0.8f;
+            var bang = vfx != null ? vfx.Play("death", centre, glow) : null;
+            if (bang != null)
+                bang.transform.localScale = Vector3.one * 2.4f;
+            vfx?.Play("powerup", centre, glow);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4f;
+                vfx?.Play(i % 2 == 0 ? "splat" : "cast", centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.7f, glow);
+            }
+            AudioService.Instance?.Play("explode", 1.2f, 0.8f);
+            AudioService.Instance?.Play(BossSkills.SoundOf(kind), 0.8f, 0.8f);
+            rig?.Shake(0.9f);
+        }
+
         /// <summary>Ring of fire/impact bursts around a point; the "heboh" look of enraged casts.</summary>
         void Shockwave(Vector3 center, float radius, int bursts)
         {
@@ -308,126 +597,22 @@ namespace SlimeBreaker
                 vfx.Play("cast", transform.position + Vector3.up * 1.6f, EnrageRed);
                 vfx.Play("powerup", transform.position + Vector3.up * 0.8f, EnrageRed);
             }
-            if (lightningPrefab != null)
-            {
-                // Red forks crack down around the boss.
-                for (int i = 0; i < 3; i++)
-                {
-                    Vector3 ground = Around(transform.position, 3.5f);
-                    LightningBolt.Flash(lightningPrefab, ground + Vector3.up * 7f, ground);
-                }
-            }
-            AudioService.Instance?.Play("slam");
+            AudioService.Instance?.Play("slam", 0.6f);
             var camera = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
-            camera?.Shake(0.45f);
+            camera?.Shake(0.3f);
         }
 
         /// <summary>While enraged the body keeps throbbing red and sheds embers.</summary>
         void TickEnrageAura()
         {
-            if (kind != BossKind.Shadow)
-            {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 7f);
-                ApplyLook(Color.Lerp(EnrageLook, new Color(1f, 0.5f, 0.3f), pulse * 0.35f));
-            }
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 7f);
+            ApplyLook(Color.Lerp(EnrageLook, new Color(1f, 0.5f, 0.3f), pulse * 0.35f));
             auraTimer -= Time.deltaTime;
             if (auraTimer > 0f)
                 return;
             auraTimer = 0.4f;
             Vector3 spot = transform.position + new Vector3(Random.Range(-1.2f, 1.2f), 0.4f, Random.Range(-1.2f, 1.2f));
             VfxPlayer.Instance?.Play("burn", spot, EnrageRed);
-        }
-
-        bool TryEnrage(PlayerHealth player)
-        {
-            nextEnrage++;
-            int extra = Mathf.Max(1, EnrageSkillCount);
-            bool cast = CastElement(player, extra);
-            if (cast)
-                EnrageFlourish(player.transform.position);
-            return cast;
-        }
-
-        bool CastElement(PlayerHealth player, int intensity)
-        {
-            Vector3 here = transform.position;
-            Vector3 target = player.transform.position;
-            int dmg = SkillDamage;
-            int count = Mathf.Clamp(intensity, 1, 10);
-            switch (kind)
-            {
-                case BossKind.Rock:
-                    Rain(target, dmg, count + 2, ElementTint, 1.2f);
-                    AudioService.Instance?.Play("cast");
-                    return true;
-                case BossKind.Flame:
-                    FireBolts(target, dmg, count + 1);
-                    return true;
-                case BossKind.Frost:
-                    Rain(target, dmg, count + 1, ElementTint, 1.1f);
-                    player.Chill(0.55f, 1.8f);
-                    return true;
-                case BossKind.Volt:
-                    for (int i = 0; i < count; i++)
-                        SkyfallHazard.Drop(Around(target, 2.4f), dmg, 0.7f + i * 0.12f, ElementTint, 1.0f);
-                    Zap(player);
-                    return true;
-                case BossKind.Toxic:
-                    Rain(target, dmg, count, ElementTint, 1.15f);
-                    HazardZone.Drop(target, new Color(0.4f, 0.9f, 0.2f), Mathf.Max(4, dmg / 5), 1.6f, 3.6f);
-                    return true;
-                case BossKind.Shadow:
-                    Blink(target + (here - target).normalized * 2.2f);
-                    Rain(target, dmg, count, ElementTint, 1.05f);
-                    hiddenUntil = Time.time + 1.0f;
-                    return true;
-                case BossKind.Magma:
-                    Rain(target, dmg + 2, count + 1, new Color(1f, 0.28f, 0.05f), 1.35f);
-                    return true;
-                case BossKind.Storm:
-                    Push(player, 3.2f);
-                    for (int i = 0; i < count; i++)
-                        SkyfallHazard.Drop(Around(target, 2.8f), dmg, 0.65f + i * 0.1f, ElementTint, 1.05f);
-                    return true;
-                case BossKind.Crystal:
-                    SpikeRing(here);
-                    Rain(target, dmg, count, ElementTint, 1.0f);
-                    return true;
-                case BossKind.Royal:
-                    FireBolts(target, dmg, 2);
-                    Rain(target, dmg, count, ElementTint, 1.2f);
-                    if (Random.value < 0.5f)
-                        Zap(player);
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        void Rain(Vector3 around, int damage, int count, Color tint, float radius)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.45f;
-            if (animator != null)
-                animator.SetTrigger("Telegraph");
-            for (int i = 0; i < count; i++)
-                SkyfallHazard.Drop(Around(around, 3.2f), damage, 0.85f + i * 0.12f, tint, radius);
-        }
-
-        void FireBolts(Vector3 target, int damage, int count)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.4f;
-            Vector3 origin = transform.position + Vector3.up * 1.2f + transform.forward * 0.6f;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 aim = target + new Vector3(Random.Range(-1.6f, 1.6f), 0.6f, Random.Range(-1.6f, 1.6f));
-                var shot = HostileProjectile.Launch(boltPrefab, origin, aim, damage, 8.5f + i * 0.4f);
-                if (shot != null)
-                    shot.hitVfx = "fire";
-            }
-            VfxPlayer.Instance?.Play("fire", origin);
-            AudioService.Instance?.Play("fire");
         }
 
         static Vector3 Around(Vector3 center, float spread)
@@ -480,6 +665,8 @@ namespace SlimeBreaker
                     pos = Around(Vector3.zero, 8f);
                 var instance = Instantiate(minionPrefab, pos, Quaternion.identity);
                 var minion = instance.GetComponent<EnemyHealth>();
+                GroundMark.Rune(pos, 0.75f, 0.7f, minion.definition.signColor);
+                Minimap.Ping(pos, minion.definition.signColor);
                 minion?.Scale(floor);
                 if (wantCarrier && i == 0 && minion != null)
                 {
@@ -492,52 +679,6 @@ namespace SlimeBreaker
                 if (ai != null)
                     ai.arenaRadius = arenaRadius;
             }
-        }
-
-        void SlamEnrage(PlayerHealth player, int damage)
-        {
-            pattern = Pattern.Slam;
-            timer = 0.4f;
-            float radius = slamRadius * 1.4f;
-            if (ring != null)
-            {
-                ring.gameObject.SetActive(true);
-                ring.localScale = new Vector3(radius, 1f, radius);
-            }
-            if (animator != null)
-                animator.SetTrigger("Slam");
-            AudioService.Instance?.Play("slam");
-            VfxPlayer.Instance?.Play("slam", transform.position);
-            Vector3 flat = player.transform.position - transform.position;
-            flat.y = 0f;
-            if (flat.magnitude <= radius)
-                player.TakeDamage(damage);
-        }
-
-        void Volley(Vector3 target, int damage, int count)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.4f;
-            Vector3 origin = transform.position + Vector3.up * 1.2f + transform.forward * 0.6f;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 aim = target + new Vector3(Random.Range(-1.5f, 1.5f), 0f, Random.Range(-1.5f, 1.5f));
-                HostileProjectile.Launch(boltPrefab, origin, aim, damage, 8.2f + i * 0.35f);
-            }
-            AudioService.Instance?.Play("cast");
-        }
-
-        void ZapEnrage(PlayerHealth player, int damage)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.3f;
-            Vector3 from = transform.position + Vector3.up * 1.3f;
-            Vector3 to = player.transform.position + Vector3.up * 0.8f;
-            LightningBolt.Flash(lightningPrefab, from, to);
-            if (!Obstacles.Blocked(from, to))
-                player.TakeDamage(damage);
-            VfxPlayer.Instance?.Play("zap", to);
-            AudioService.Instance?.Play("lightning");
         }
 
         void TickCharge(PlayerHealth player)
@@ -651,124 +792,6 @@ namespace SlimeBreaker
             VfxPlayer.Instance?.Play("dash", transform.position + Vector3.up * 0.5f);
         }
 
-        void Throw(Vector3 target, int damage, float speed)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.35f;
-            Vector3 origin = transform.position + Vector3.up * 1.2f + transform.forward * 0.6f;
-            HostileProjectile.Launch(boltPrefab, origin, target, damage, speed);
-            AudioService.Instance?.Play("cast");
-        }
-
-        void FireBurst(Vector3 center, float radius, int damage)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.4f;
-            VfxPlayer.Instance?.Play("fire", center + Vector3.up * 0.3f);
-            AudioService.Instance?.Play("fire");
-            var player = PlayerHealth.Instance;
-            if (player == null)
-                return;
-            Vector3 flat = player.transform.position - center;
-            flat.y = 0f;
-            if (flat.magnitude <= radius)
-                player.TakeDamage(damage);
-        }
-
-        void Zap(PlayerHealth player)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.3f;
-            Vector3 from = transform.position + Vector3.up * 1.3f;
-            Vector3 to = player.transform.position + Vector3.up * 0.8f;
-            LightningBolt.Flash(lightningPrefab, from, to);
-            if (!Obstacles.Blocked(from, to))
-                player.TakeDamage(SkillDamage);
-            VfxPlayer.Instance?.Play("zap", to);
-            AudioService.Instance?.Play("lightning");
-        }
-
-        void Blink(Vector3 around)
-        {
-            Vector3 dest = around + Random.insideUnitSphere * 1.6f;
-            dest.y = 0f;
-            if (dest.magnitude > arenaRadius - 1.5f)
-                dest = dest.normalized * (arenaRadius - 1.5f);
-            if (!Obstacles.Overlaps(dest, 0.8f))
-                transform.position = dest;
-            VfxPlayer.Instance?.Play("dash", transform.position + Vector3.up * 0.5f);
-            AudioService.Instance?.Play("dash");
-        }
-
-        void Erupt(Vector3 target)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.55f;
-            if (ring != null)
-            {
-                ring.gameObject.SetActive(true);
-                ring.position = new Vector3(target.x, 0.05f, target.z);
-                ring.localScale = new Vector3(2.2f, 1f, 2.2f);
-            }
-            StartCoroutine(EruptAfter(target, 0.7f));
-        }
-
-        System.Collections.IEnumerator EruptAfter(Vector3 target, float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            if (health == null || health.IsDead)
-                yield break;
-            VfxPlayer.Instance?.Play("slam", target);
-            AudioService.Instance?.Play("slam");
-            HazardZone.Drop(target, new Color(1f, 0.25f, 0.05f), 6, 1.8f, 2.2f);
-            var player = PlayerHealth.Instance;
-            if (player != null && (player.transform.position - target).sqrMagnitude < 2.1f * 2.1f)
-                player.TakeDamage(SkillDamage);
-            if (ring != null)
-                ring.gameObject.SetActive(false);
-        }
-
-        void Push(PlayerHealth player, float distance)
-        {
-            Vector3 away = player.transform.position - transform.position;
-            away.y = 0f;
-            if (away.sqrMagnitude < 0.01f)
-                away = transform.forward;
-            var body = player.GetComponent<CharacterController>();
-            Vector3 dest = player.transform.position + away.normalized * distance;
-            if (dest.magnitude > arenaRadius)
-                dest = dest.normalized * arenaRadius;
-            if (body != null)
-                body.Move(dest - player.transform.position);
-            else
-                player.transform.position = dest;
-        }
-
-        void Strike(Vector3 target)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.4f;
-            VfxPlayer.Instance?.Play("zap", target + Vector3.up);
-            AudioService.Instance?.Play("lightning");
-            var player = PlayerHealth.Instance;
-            if (player != null && (player.transform.position - target).sqrMagnitude < 1.8f * 1.8f)
-                player.TakeDamage(SkillDamage);
-        }
-
-        void SpikeRing(Vector3 center)
-        {
-            pattern = Pattern.Cast;
-            timer = 0.4f;
-            VfxPlayer.Instance?.Play("arcane", center + Vector3.up * 0.4f);
-            AudioService.Instance?.Play("arcane");
-            var player = PlayerHealth.Instance;
-            if (player == null)
-                return;
-            float d = Vector3.Distance(new Vector3(player.transform.position.x, 0f, player.transform.position.z), new Vector3(center.x, 0f, center.z));
-            if (d > 1.6f && d < 4.2f)
-                player.TakeDamage(SkillDamage);
-        }
-
         void TickFrostAura(PlayerHealth player)
         {
             auraTick -= Time.deltaTime;
@@ -794,21 +817,6 @@ namespace SlimeBreaker
                 specialTimer = 4f;
                 VfxPlayer.Instance?.Play("powerup", transform.position + Vector3.up, BossCatalog.Tint(BossKind.Crystal));
             }
-        }
-
-        void TickShadowCloak()
-        {
-            bool hide = Time.time < hiddenUntil;
-            foreach (var renderer in GetComponentsInChildren<Renderer>())
-            {
-                if (renderer is ParticleSystemRenderer || renderer.transform.name == "HealthBar" || renderer.transform.parent != null && renderer.transform.parent.name == "HealthBar")
-                    continue;
-                renderer.enabled = true;
-            }
-            if (hide)
-                ApplyLook(Color.Lerp(tint, Color.black, 0.65f));
-            else
-                ApplyLook(tint);
         }
 
         void ClampArena()

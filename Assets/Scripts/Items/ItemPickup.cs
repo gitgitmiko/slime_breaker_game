@@ -12,6 +12,9 @@ namespace SlimeBreaker
         public Transform gem;
         public Transform beam;
         public SpriteRenderer icon;
+        /// <summary>Glow of Ultra items and quest parcels.</summary>
+        public GameObject radiance;
+        public bool Glows => radiance.activeSelf;
 
         public ItemData Item { get; private set; }
 
@@ -29,7 +32,7 @@ namespace SlimeBreaker
                 gemHome = gem.localPosition;
         }
 
-        public void Configure(ItemData item, Sprite sprite)
+        public void Configure(ItemData item, Sprite sprite, bool gift = false)
         {
             Item = item;
             if (icon != null)
@@ -40,6 +43,7 @@ namespace SlimeBreaker
             if (item == null)
                 return;
             Color tint = UpgradeRarities.Color(item.Rarity);
+            radiance.SetActive(gift || item.Rarity == UpgradeRarity.Ultra);
             if (block == null)
                 block = new MaterialPropertyBlock();
             foreach (var renderer in GetComponentsInChildren<Renderer>())

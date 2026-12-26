@@ -70,17 +70,7 @@ namespace SlimeBreaker
 
             var stats = flow.Stats;
             Vector2 input = ReadMove();
-            var cameraTransform = followCamera != null && followCamera.TargetCamera != null
-                ? followCamera.TargetCamera.transform
-                : Camera.main != null ? Camera.main.transform : null;
-            Vector3 forward = Vector3.forward;
-            Vector3 right = Vector3.right;
-            if (cameraTransform != null)
-            {
-                forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
-                right = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
-            }
-            wish = forward * input.y + right * input.x;
+            wish = OnGround(input);
             if (wish.sqrMagnitude > 1f)
                 wish.Normalize();
 
@@ -103,6 +93,19 @@ namespace SlimeBreaker
 
             if (animator != null)
                 animator.SetFloat("Speed", dash != null && dash.IsDashing ? 1f : wish.magnitude);
+        }
+
+        /// <summary>Turns a direction on the screen into one on the ground, as the camera sees it.</summary>
+        public Vector3 OnGround(Vector2 screen)
+        {
+            var cameraTransform = followCamera != null && followCamera.TargetCamera != null
+                ? followCamera.TargetCamera.transform
+                : Camera.main != null ? Camera.main.transform : null;
+            if (cameraTransform == null)
+                return new Vector3(screen.x, 0f, screen.y);
+            Vector3 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
+            return forward * screen.y + right * screen.x;
         }
 
         void MoveScripted()

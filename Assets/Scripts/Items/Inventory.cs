@@ -16,6 +16,8 @@ namespace SlimeBreaker
         public const int Capacity = 40;
 
         public ItemPickup pickupPrefab;
+        /// <summary>By <see cref="Relic"/>, without None.</summary>
+        public Sprite[] relicIcons;
         /// <summary>Indexed by <see cref="ItemSlot"/>.</summary>
         public Sprite[] slotIcons = new Sprite[ItemCatalog.SlotCount];
 
@@ -54,6 +56,8 @@ namespace SlimeBreaker
             return slotIcons != null && index < slotIcons.Length ? slotIcons[index] : null;
         }
 
+        public Sprite IconFor(ItemData item) => item.relic > 0 ? relicIcons[item.relic - 1] : IconFor(item.Slot);
+
         public ItemData Find(int id) => Items.Find(item => item.id == id);
 
         public ItemData Equipped(ItemSlot slot) => equipped[(int)slot] >= 0 ? Find(equipped[(int)slot]) : null;
@@ -81,6 +85,40 @@ namespace SlimeBreaker
                 return;
             equipped[item.slot] = item.id;
             Recompute();
+        }
+
+        /// <summary>
+        /// The strongest item for a slot (<see cref="ItemData.Power"/>); what is worn stays when nothing beats it, null when there
+        /// is none. A worn relic always stays: its effect does not show in the numbers.
+        /// </summary>
+        public ItemData Best(ItemSlot slot)
+        {
+            var best = Equipped(slot);
+            if (best != null && best.relic > 0)
+                return best;
+            foreach (var item in Items)
+            {
+                if (item.Slot == slot && (best == null || item.Power > best.Power))
+                    best = item;
+            }
+            return best;
+        }
+
+        /// <summary>Wears the strongest item in every slot. Returns how many slots changed.</summary>
+        public int EquipBest()
+        {
+            int changed = 0;
+            for (int slot = 0; slot < equipped.Length; slot++)
+            {
+                var best = Best((ItemSlot)slot);
+                if (best == null || IsEquipped(best))
+                    continue;
+                equipped[slot] = best.id;
+                changed++;
+            }
+            if (changed > 0)
+                Recompute();
+            return changed;
         }
 
         public void Unequip(ItemSlot slot)
@@ -156,7 +194,7 @@ namespace SlimeBreaker
             save.gold += gold;
             SaveService.Save(save);
             Recompute();
-            AudioService.Instance?.Play("ui");
+            AudioService.Instance?.Play("sell");
             GameFlowController.Instance?.PersistRun();
             return gold;
         }
@@ -167,7 +205,7 @@ namespace SlimeBreaker
             var ids = new List<int>();
             foreach (var item in Items)
             {
-                if (item.Rarity == rarity && (level <= 0 || item.band == level) && !IsEquipped(item))
+                if (item.relic == 0 && item.Rarity == rarity && (level <= 0 || item.band == level) && !IsEquipped(item))
                     ids.Add(item.id);
             }
             return ids;
@@ -205,9 +243,14 @@ namespace SlimeBreaker
 
         // ------------------------------------------------------------------ loot
 
-        void OnEnemyDied(EnemyHealth enemy) => DropLoot(enemy, -1f);
+        void OnEnemyDied(EnemyHealth enemy)
+        {
+            // A boss lets go of its loot when it bursts (StageManager.BossFalls).
+            if (!enemy.IsBoss)
+                DropLoot(enemy, -1f);
+        }
 
-        /// <summary>Roll loot for a dead enemy (slime chance ItemCatalog.DropChanceNow unless overridden; bosses always drop 4).</summary>
+        /// <summary>Roll loot for a dead enemy (slime chance ItemCatalog.DropChance unless overridden; bosses always drop 4).</summary>
         public void DropLoot(EnemyHealth enemy, float chanceOverride)
         {
             if (enemy == null || pickupPrefab == null)
@@ -224,11 +267,12 @@ namespace SlimeBreaker
                 }
                 return;
             }
-            if (UnityEngine.Random.value < (chanceOverride >= 0f ? chanceOverride : ItemCatalog.DropChanceNow))
+            if (UnityEngine.Random.value < (chanceOverride >= 0f ? chanceOverride : ItemCatalog.DropChance))
                 Spawn(ItemCatalog.Roll(() => UnityEngine.Random.value, floor), origin);
         }
 
-        public ItemPickup Spawn(ItemData item, Vector3 position)
+        /// <summary><paramref name="gift"/>: the parcel of a quest, which glows whatever its rarity.</summary>
+        public ItemPickup Spawn(ItemData item, Vector3 position, bool gift = false)
         {
             if (pickupPrefab == null || item == null)
                 return null;
@@ -237,7 +281,7 @@ namespace SlimeBreaker
             if (position.magnitude > limit)
                 position = position.normalized * limit;
             var pickup = Instantiate(pickupPrefab, position, Quaternion.identity);
-            pickup.Configure(item, IconFor(item.Slot));
+            pickup.Configure(item, IconFor(item), gift);
             return pickup;
         }
     }

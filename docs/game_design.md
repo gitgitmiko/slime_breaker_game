@@ -1,12 +1,12 @@
 # Desain gameplay
 
-Dumpling Witch (nama kode proyek: Slime Breaker) adalah action roguelite 3D offline untuk Android, landscape, target 60 fps.
+Dumpling Witch (nama kode proyek: Slime Breaker) adalah action roguelite 3D offline untuk Android, potret, target 60 fps.
 
 Satu run berlangsung di arena radius 22 m selama **100 lantai**. Level hero terpisah, maksimum **999**. Setiap lantai, cuaca dan siang/malam berganti. Setiap 10 lantai biome map berganti. Setiap 10 lantai muncul slime boss unik. Mengalahkan **Royal Slime** di lantai 100 menamatkan permainan.
 
 ## Loop
 
-Menu → arena lantai 1 (hutan siang cerah) → gerak dan dash → penyihir otomatis menembakkan bolt sihir pelacak **hanya saat diam** ke musuh terdekat yang terlihat (jangkauan 4,4 m; batu/pohon memblokir tembakan) → orb EXP → setiap naik **level hero**, serangan dasar **+10**, lalu permainan jeda dan menawarkan 3 upgrade (hero max Lv 999) → setiap kelipatan 5 **level hero** satu kristal power-up muncul di map yang sama → lantai N butuh **N×10** slime (lantai 1 = 10, lantai 2 = 20, …) sebelum **pintu** muncul; hero masuk dulu baru naik lantai → setiap kelipatan 10 **lantai** slime biasa lenyap, peringatan **BOSS LANTAI N**, kamera zoom ke bos, lalu pertarungan (boss memanggil 10 slime kecil tiap 20 detik) → Royal Slime di lantai 100 = tamat → emas disimpan → upgrade permanen di menu.
+Menu → arena lantai 1 (hutan siang cerah) → gerak dan dash → penyihir otomatis menembakkan bolt sihir pelacak **hanya saat diam** ke musuh terdekat yang terlihat (seluruh arena; batu/pohon memblokir tembakan) → orb EXP → setiap naik **level hero**, serangan dasar **+10**, lalu permainan jeda dan menawarkan 3 upgrade (hero max Lv 999) → setiap kelipatan 5 **level hero** satu kristal power-up muncul di map yang sama → lantai N butuh **N×10** slime (lantai 1 = 10, lantai 2 = 20, …) sebelum **pintu** muncul; hero masuk dulu baru naik lantai → setiap kelipatan 10 **lantai** slime biasa lenyap, peringatan **BOSS LANTAI N**, kamera zoom ke bos, lalu pertarungan (boss memanggil 10 slime kecil tiap 20 detik) → Royal Slime di lantai 100 = tamat → emas disimpan → upgrade permanen di menu.
 
 ### Nyawa dan lanjutkan
 
@@ -26,9 +26,9 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 ## Kontrol
 
-- Kiri bawah: joystick. Default **Fixed**: hanya sentuhan di dasar joystick yang menggerakkan, dasar diam di tempat. Pengaturan → **Joystick: Fixed / Free** (tersimpan di meta-save). Mode **Free**: sentuh di mana saja pada setengah kiri layar; dasar pindah ke titik sentuh, ikut terseret jika jempol melewati tepi, kembali ke posisi asal saat dilepas. Di editor, WASD atau tombol panah juga berjalan.
-- Kanan bawah: dash. Di editor, spasi.
-- Dash punya cooldown dan jendela kebal singkat. Tombol dash dan spasi diabaikan selama cooldown — tekan beruntun tidak mengantri dash berikutnya. Terkena damage juga memberi kebal 0,35 s.
+- Joystick di bawah tengah: tahan dan geser = jalan, usap cepat = dash ke arah usapan. Di luar joystick, geser = putar kamera.
+- Di editor, dash = spasi.
+- Dash punya cooldown dan jendela kebal singkat. Dash baru diabaikan selama cooldown — tekan beruntun tidak mengantri dash berikutnya. Terkena damage juga memberi kebal 0,35 s.
 - Jeda: tombol II atau Escape. Dari jeda atau menu, ⚙ / Pengaturan memilih grafis Low / Medium / High (default High: bayangan 4096, soft, 2 cascade).
 
 ## Musuh
@@ -45,11 +45,89 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 Saat lantai mencapai kelipatan 10, arena masuk mode boss: minion lenyap, spawner berhenti, banner **BOSS LANTAI N** muncul, kamera zoom ke bos selama ~2,5 detik, lalu pertarungan dimulai. Boss memanggil **10 slime kecil setiap 20 detik** (maks ~14 hidup) supaya hero tetap bisa naik level dan mengambil power-up tiap 20 level. Setelah boss kalah, pintu muncul; masuk pintu baru ke lantai berikutnya.
 
-HP boss = lantai × 1000 (lantai 10 = 10.000, lantai 20 = 20.000, … lantai 100 = 100.000). Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan memakai N skill elemental (N = lantai / 10). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, petir merah menyambar di sekitar boss, ledakan di target, dan guncangan kamera. Warna jatuhan/hujan skill condong ke merah.
+HP boss = 7.500 per tingkat (lantai 10 = 7.500, lantai 20 = 15.000, … lantai 100 = 75.000). Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan bergantian memakai skill khas dan pamungkasnya (lihat tabel boss). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, ledakan di target, dan guncangan kamera.
 
 **HP boss** tampil di atas layar di bawah bar lantai selama boss hidup: pil **BOSS** (berubah **ENRAGE** berdenyut saat enrage), nama boss, bar merah (oranye saat enrage) dengan jejak damage kuning redup yang menyusul, dan angka `7.250 / 10.000` (pemisah ribuan titik). Bar lantai di stage boss hanya berlabel BOSS.
 
-**Boss kebal power-up.** Hanya serangan dasar (bolt) yang melukai boss. Skill power-up (Cincin Es, Petir Berantai, Nova Api, Misil Arkana) tidak membidik boss dan sentuhan ke boss memunculkan **IMMUNE** abu-abu; skill tetap melukai minion. Setiap gelombang minion punya peluang **35%** berisi satu **slime emas pembawa** (berkilau emas). Bunuh slime itu untuk menjatuhkan kristal emas **Boss Breaker** (ditunjuk panah power-up). Mengambilnya membuat semua power-up yang dimiliki bisa melukai boss selama **60 detik**. Selama aktif hero memakai aura emas-merah (cincin cahaya di kaki, api naik, percikan, bara tiap 0,45 s) dan HUD menampilkan hitung mundur **BOSS BREAKER Ns**. Hanya satu Boss Breaker beredar sekaligus (pembawa/kristal/efek aktif), dan pembawa hanya muncul jika hero sudah punya minimal satu skill. Skill memakai telegraf sesuai elemen: batu/es/racun/magma jatuh dari langit dengan **bayangan lunak** yang membesar dan menggelap saat batu mendekat tanah, api menembak bolt api, petir menyambar. Model boss memakai palet per-bagian: tubuh sesuai elemen, **jubah merah**, **mahkota emas**, permata mengikuti elemen.
+**Boss kebal power-up.** Hanya serangan dasar (bolt) yang melukai boss. Skill power-up (Cincin Es, Petir Berantai, Nova Api, Misil Arkana) tidak membidik boss dan sentuhan ke boss memunculkan **IMMUNE** abu-abu; skill tetap melukai minion. Setiap gelombang minion punya peluang **35%** berisi satu **slime emas pembawa** (berkilau emas). Bunuh slime itu untuk menjatuhkan kristal emas **Boss Breaker** (ditunjuk panah power-up). Mengambilnya membuat semua power-up yang dimiliki bisa melukai boss selama **60 detik**. Selama aktif hero memakai aura emas-merah (cincin cahaya di kaki, api naik, percikan, bara tiap 0,45 s) dan HUD menampilkan hitung mundur **BOSS BREAKER Ns**. Hanya satu Boss Breaker beredar sekaligus (pembawa/kristal/efek aktif), dan pembawa hanya muncul jika hero sudah punya minimal satu skill.
+
+## Kota (0.42.0)
+
+Lantai 5, 15, 25, ... 95 (`RunRules.IsTownFloor`) adalah kota aman: tanpa musuh, tanpa kuota, pintu utara langsung terbuka. Satu kota per bioma, memakai tanah, cahaya, dan cuaca bioma itu.
+
+| Lantai | Kota | Bentuk | Bangunan khas | Pemimpin |
+|---|---|---|---|---|
+| 5 | Desa Jamur | lapangan bundar | balai tunggul pohon | Tetua Bolet |
+| 15 | Kota Oasis | jalan pasar panjang | oasis dan obelisk | Saudagar Karim |
+| 25 | Desa Perapian | setengah lingkaran | api besar | Bu Embun |
+| 35 | Kota Penangkal | persimpangan empat blok | menara penangkal petir | Profesor Kilat |
+| 45 | Kampung Kuali | jalan papan berkelok | kuali raksasa | Mbok Kuali |
+| 55 | Kota Gerbang Bulan | jalan besar menyempit | gerbang bulan | Penjaga Luna |
+| 65 | Kota Tempa | alun-alun persegi | landasan di atas lava | Empu Bara |
+| 75 | Desa Kincir | jalan menanjak | kincir angin berputar | Kapten Bayu |
+| 85 | Kota Prisma | segi enam | kristal raksasa | Nona Prisma |
+| 95 | Ibu Kota Pangsit | dua jalan raya dan air mancur | pangsit emas | Raja Pangsit |
+
+- Denah ada di `TownLayout` (jalan dan titik bangunan sebagai teks); bangunan menghadap jalan terdekat. Model: `asset_work/scripts/build_town.py`.
+- Tiap kota dihuni 5 orang (`TownPerson`): pemimpin yang unik dan 4 warga dari 6 model, bajunya mengikuti warna kota. Model: `build_npc.py`, wajah: `build_hero_face.py` (`TEX_Npc_*`).
+- Mendekat memunculkan tombol **Bicara** (`DialogueBox`): kamera pindah ke samping, teks mengetik sendiri, bibir dan suara mengikuti huruf. Ketuk = selesaikan baris / lanjut. Pemimpin memberi petunjuk jurus boss berikutnya.
+- Di minimap, pemimpin = titik emas, warga = titik putih.
+
+## Main story: Topi yang Lupa (0.43.0)
+
+Naskah lengkap ada di `Story.cs` (baris "pembicara|teks"), alurnya dijalankan `StoryDirector`, dan ditampilkan `DialogueBox`.
+
+Nila, penyihir istana, membuat Bao dari adonan bintang sebagai teman Raja Pangsit yang kesepian. Karena semua orang takut pada Bao, ia menuangkan seluruh ingatannya untuk menjadi hati Bao. Mantranya pecah, dan ia berjalan turun sambil melupakan semuanya. Bao membuat "adik-adik" (para boss) untuk mencarinya; masing-masing membawa satu pecahan ingatan Nila.
+
+| Saat | Adegan |
+|---|---|
+| Lantai 1 | Pembuka bergambar |
+| Lantai 5, 15, ... 95 | Percakapan utama dengan pemimpin kota. Pertama kali: pintu utara baru terbuka sesudahnya |
+| Sesudah boss 10-90 | Kenangan 1-9, bergambar. Kenangan 1 mengembalikan namanya: Nila |
+| Lantai 100 | Bao bicara sebelum bertarung; sesudahnya "Pulang", jamuan 3D dengan sepuluh pemimpin, lalu TAMAT |
+
+- Adegan yang sudah dilihat dicatat di save meta (`storyOpening`, `storyTowns`, `storyMemories`) dan tidak mengganggu run berikutnya. Semua adegan bisa dilewati (**Lewati**).
+- Setiap run, bicara dengan pemimpin memberi berkah kota: HP penuh dan +2 level (`RunSave.blessedTowns`), pengganti EXP lantai yang jadi kota. Pemimpin yang menunggu bertanda seru emas.
+- Tujuan main quest tampil di bawah minimap.
+- Ilustrasi: `asset_work/scripts/gflow_story_queue.py`, hasil di `asset_work/output/UI/Story`.
+
+## Side quest (0.44.0)
+
+Data dan naskah di `SideQuest.cs`, jalannya di `QuestDirector.cs`, efek item unik di `RelicPowers.cs`. Semua milik satu run dan tersimpan di `RunSave.quests`.
+
+**Titipan warga** (satu per kota, penanda seru biru, selesai sebelum kota berikutnya). Tantangan tambahan selesai = Legend, gagal = Rare. Item 1 level di atas lantai kotanya (maks. Lv 10).
+
+| Kota | Pemberi | Misi | Syarat Legend | Hadiah |
+|---|---|---|---|---|
+| 5 | Tole | 5 kelereng dari slime | nyawa utuh | Sepatu |
+| 15 | Safa | 30 slime biru | 6 menit | Topi |
+| 25 | Teh Hangat Sari | 6 kaus kaki dari slime | maks. 15 luka | Celana |
+| 35 | Watt | 60 slime cyan | 5 menit | Baju |
+| 45 | Mpok Genjer | 7 kunang-kunang di arena | 8 menit | Staff |
+| 55 | Remang | 40 slime batu | nyawa utuh | Topi |
+| 65 | Percik | 8 bara dari slime | maks. 15 luka | Baju |
+| 75 | Layang | 6 potong layangan di arena | 8 menit | Sepatu |
+| 85 | Kilau | 8 kristal dari slime | nyawa utuh | Celana |
+| 95 | Putri Bakpao | 300 slime | nyawa utuh | Staff |
+
+**Quest rahasia** (tanpa penanda, hadiah Ultra unik yang tidak dijatuhkan boss):
+
+| Quest | Pemicu | Misi | Hadiah |
+|---|---|---|---|
+| Slime yang Lolos | Penjaga Jati 2x, lalu temukan Moci di belakang rumah | sentuh 3x dengan dash; kena bolt = ulang di lantai berikutnya | Sepatu Moci: dash meninggalkan jejak yang memperlambat |
+| Bara Terakhir | diam 10 detik dekat api besar (kota 25) | 3 api, tiap luka memadamkan satu, 60 slime menyalakan satu; sampai lantai 29 | Jubah Bara: membakar slime di dekat hero |
+| Sumpah Senyap | Penjaga Senyap 3x (kota 55) | 100 slime berturut-turut tanpa terluka | Topi Senyap: menahan 1 serangan tiap 12 detik |
+| Lagu untuk Budi | Ceu Permata, Mang Pahat, Kilau (kota 85) | hafalkan 6 nada, sentuh 4 kristal berurutan dalam 60 detik | Tongkat Budi: 40% damage bolt ke sekitar |
+| Kursi Kosong | 3 rahasia selesai, lalu Nenek Sutra (kota 95) | boss acak yang mengamuk sejak awal di lantai 96 | Celana Kursi Kosong: 1x per lantai jatuh tanpa kehilangan nyawa |
+
+- Tombol **Pakai terbaik** di inventori (0.44.1) memakai item dengan angka tertinggi di tiap slot (`Inventory.EquipBest`, urutan `ItemData.Power`); item unik yang sedang dipakai tidak pernah dilepas.
+- Hadiah datang sebagai surat lalu paket bersinar di depan hero, karena kota lama tidak bisa dikunjungi lagi.
+
+## Minimap, jatuhan, dan kematian boss (0.44.0)
+
+- Minimap memotret arena dari atas sekali per lantai (`Minimap.Photograph`), dengan cahaya siang yang rata di semua cuaca.
+- Kristal power-up, item Ultra, paket, dan barang quest bersinar (`Radiance`) dan punya ikon di minimap. Panah penunjuk mengarah ke item Ultra kalau tidak ada kristal.
+- Kematian boss (`BossController.Fall`, 4,9 detik): dunia meredup, kamera ke wajah boss, klip `Death` 3 detik, cahaya memancar, lalu pecah dan menjatuhkan item. Sesudahnya langsung ke kenangan. Bao tidak pecah, ia mengecil.
 
 ## Map dan cuaca
 
@@ -68,38 +146,54 @@ Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lan
 | 81–90 | Gua Kristal | spire kristal |
 | 91–100 | Taman Kerajaan | kolom marmer emas |
 
-| Lantai | Nama | HP | Skill enrage | Keunikan |
+| Lantai | Nama | HP | Skill khas | Pamungkas (setelah rage) |
 |---|---|---|---|---|
-| 10 | Rock Dumpling | 10.000 | 1 | Kulit batu, lempar batu ke atas lalu jatuh ke bayangan di tanah, slam lebih lebar |
-| 20 | Flame Dumpling | 20.000 | 2 | Tembakan api (`HostileProjectile`) + genangan bakar |
-| 30 | Frost Dumpling | 30.000 | 3 | Hujan es + aura dingin yang memperlambat hero |
-| 40 | Volt Dumpling | 40.000 | 4 | Sambaran petir + jatuhan kilat |
-| 50 | Toxic Dumpling | 50.000 | 5 | Hujan racun dan genangan |
-| 60 | Shadow Dumpling | 60.000 | 6 | Blink, hujan bayangan, selubung gelap |
-| 70 | Magma Dumpling | 70.000 | 7 | Hujan magma + jejak lava saat charge |
-| 80 | Storm Dumpling | 80.000 | 8 | Dorongan angin + jatuhan petir |
-| 90 | Crystal Dumpling | 90.000 | 9 | Cincin duri + perisai yang menahan bolt |
-| 100 | Royal Dumpling | 100.000 | 10 | Campuran tembakan api, hujan, dan zap. Kalahkan untuk **Tamat!** |
+| 10 | Rock Dumpling | 7.500 | Guling Batu: tiga batu menggelinding | Gempa Bumi: tiga gelombang tanah |
+| 20 | Flame Dumpling | 15.000 | Napas Naga: semburan api menyapu | Cincin Neraka: gelombang api dan bola api |
+| 30 | Frost Dumpling | 22.500 | Paku Es: tiga barisan paku es | Badai Beku: hujan es + hero melambat |
+| 40 | Volt Dumpling | 30.000 | Petir Pemburu: enam sambaran mengejar hero | Pagar Listrik: enam garis petir, dua kali |
+| 50 | Toxic Dumpling | 37.500 | Lumpur Racun: gumpalan racun + genangan | Gelembung Racun: spiral gelembung |
+| 60 | Shadow Dumpling | 45.000 | Sergapan Bayangan: tenggelam, menyerang tiga kali dari tanah | Tebasan Gelap: lima tebasan silang |
+| 70 | Magma Dumpling | 52.500 | Geyser Magma: semburan di bawah hero + lava | Lautan Lava: tiga cincin ledakan |
+| 80 | Storm Dumpling | 60.000 | Tornado: dua tornado pemburu | Mata Badai: menarik hero, lalu meledak |
+| 90 | Crystal Dumpling | 67.500 | Prisma: delapan kristal ditembakkan bergantian | Hujan Prisma: empat cincin peluru |
+| 100 | Royal Dumpling | 75.000 | Titah Raja: spiral bintang pelangi | Pesta Kerajaan: dua jurus pamungkas boss lain |
+
+Skill ada di `BossSkills`: tiap boss punya suara sendiri (`boss_rock` … `boss_royal`), gerak badan sendiri, dan tanda di tanah sebelum melukai. Saat rage boss mengaum (`rage`), membesar 15%, berdiri dalam pilar cahaya merah, dan bergantian memakai pamungkas. Crystal tetap punya perisai, Frost aura dingin, Magma jejak lava. Mengalahkan Royal = **Tamat!**
 
 Pengaturan memuat dua slider volume (disimpan di save meta, `musicLevel`/`sfxLevel`): **Musik (BGM)** mengatur musik, **Suara game** mengatur efek suara dan ambience (hujan, angin, bed biome). Peluru musuh (slime ranged dan boss) tidak punya suara saat mengenai hero; yang terdengar hanya bunyi hit milik hero (`playerhit`).
 
-## Kesulitan (Easy / Normal / Hard)
+## Keseimbangan (sejak 0.39.0 hanya satu mode)
 
-Dipilih di menu utama (dropdown KESULITAN, bawaan Normal, tersimpan di save meta) untuk run baru; run yang disimpan (Lanjutkan) tetap memakai kesulitan saat run dimulai. **Hard** adalah keseimbangan asli; Normal dan Easy mengubah angka berikut (semuanya di `Difficulty.For`):
+Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `RunRules` (HP slime x0,85, damage monster x0,75, jeda spawn x1,15, HP boss 7.500 per tingkat, EXP x1,25, power-up tiap 10 level), `BalanceConfig.baseHealth` 125, kartu level +0,2/0,6/1/2%, dan drop 8%. Run lama dari mode Easy/Hard dilanjutkan dengan angka ini.
 
-| | Easy | Normal | Hard |
-|---|---|---|---|
-| Damage monster (slime, peluru ranged) | ×0,5 | ×0,75 | ×1 |
-| HP monster | ×0,7 | ×0,85 | ×1 |
-| Jeda spawn monster | ×1,35 (lebih jarang) | ×1,15 | ×1 |
-| HP boss | ×0,5 (lantai 10 = 5.000) | ×0,75 (7.500) | ×1 (10.000) |
-| Damage boss (kontak + skill) | ×0,5 | ×0,75 | ×1 |
-| HP awal hero | ×1,5 (150) | ×1,25 (125) | ×1 (100) |
-| Bonus kartu level-up | ×3 (Ultra 3,0%) | ×2 (2,0%) | ×1 (1,0%) |
-| Peluang slime menjatuhkan item | 15% | 8% | 5% |
-| EXP | ×1,5 | ×1,25 | ×1 |
+Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 nyawa, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
 
-Alasan: kematian utama berasal dari damage kontak ke hero 100 HP, jadi damage monster dan HP hero yang paling menurunkan kesulitan; kartu level-up dan drop item hanya menambah kekuatan pelan-pelan (kartu hanya 0,1–1%), jadi dipakai sebagai pelengkap. Peluang rarity kartu dan item (65/20/10/5%) dan stat item per level tidak berubah di semua kesulitan. Install baru mulai di Normal; save lama tanpa pilihan juga Normal, run lama yang tersimpan dianggap Hard.
+## Kontrol satu jempol, EXP, dan sinar item (0.39.1)
+
+- Dash hanya ada di joystick (`VirtualJoystick`): usap cepat (< 0,25 detik) = dash ke arah usapan; cooldown-nya cincin di sekeliling joystick. Joystick selalu diam di tempat; seluruh layar di luarnya memutar kamera (`CameraDragZone`). Sejak 0.40.0 mode mengambang, ketuk = dash, dan dash jari kedua dihapus.
+- Butir EXP terbang ke hero dari mana pun di arena (`XPOrb`).
+- Perlengkapan Legend (ungu) atau Ultra (oranye) yang dipakai membuat hero bersinar sesuai rarity tertinggi (`RarityAura`); makin banyak, makin tinggi sinarnya.
+
+## Kehilangan nyawa dan lampu malam (0.40.0)
+
+- HP habis: hero menghadap kamera, jatuh terduduk 1,8 detik (`RunRules.DownSeconds`, musuh berhenti), lalu bangkit dengan HP penuh dan kebal 3 detik; selama kebal ia berkedip di dalam pilar cahaya biru.
+- Lantai malam mendapat sampai 14 lampion (`ArenaGenerator.PlaceLanterns`). Cahaya di tanah adalah sprite; satu lampu asli berpindah ke lampion terdekat (`NightLamps`).
+- Iklan yang diblokir: setelah sekali diblokir, SDK AdMob di proses yang sama bisa terus menjawab "Internal error" walau jaringannya sudah bersih. **Coba Lagi** mengecek apakah server iklan terjangkau; kalau ya, game memulai ulang prosesnya dan langsung kembali ke run (`RunSaveService.ResumeAfterRestart`, `BootLoader`).
+- Iklan yang belum ditonton ikut tersimpan: menutup game di layar iklan lalu Lanjutkan menampilkan iklannya lagi (lantai boss yang bossnya belum mulai, atau `RunSave.crystalsOwed` untuk power-up). `RunSave.floorCleared` menyimpan pintu boss yang sudah terbuka.
+
+## Slime dan cara menyerangnya
+
+| Slime | Ciri | Serangan (`AttackStyle`) |
+|---|---|---|
+| Hijau | tunas daun | Leap: merunduk, lalu melompat ke titik hero berdiri |
+| Cyan | sirip | Charge: jalur panah di tanah, lalu menyeruduk lurus |
+| Ungu batu | tempurung | Slam: hantaman melingkar |
+| Biru | tetes air | Shoot: jalan acak, tembak air (memperlambat), jalan acak lagi |
+| Merah | api di kepala | Shoot: jalan acak, bola api (bara di tanah), jalan acak lagi |
+| Kuning | sumbu bom | Bomb: mendekat, membengkak, meledak (dihitung sebagai kalah) |
+
+Semua serangan jarak dekat memberi tanda di tanah (`GroundMark`) sebelum melukai. Sebelum slime muncul ada rune di tanah selama 0,9 detik dan denyut di minimap (`EnemySpawner.Arrive`, `Minimap`).
 
 ## Item dan inventori
 
@@ -128,10 +222,10 @@ Setiap kartu level-up mendapat **rarity** acak (berlaku untuk semua jenis upgrad
 | Legend | ungu | 10% | +0,5% |
 | Ultra | oranye | 5% | +1% |
 
-Kenaikan berlaku sebagai persen stat: DMG, HP, MOVE, RANGE dikali (1 + p); cooldown serangan/dash dikali (1 − p); EXP, DEF, LS, CRIT RATE, CRIT ditambah p poin persen. DMG dan HP menyimpan pecahan (`damageCarry`/`healthCarry`) agar kartu kecil tetap terakumulasi. Status HUD menampilkan persen dengan 0,1% presisi.
+Kenaikan berlaku sebagai persen stat: DMG, HP, MOVE dikali (1 + p); cooldown serangan/dash dikali (1 − p); EXP, DEF, LS, CRIT RATE, CRIT ditambah p poin persen. DMG dan HP menyimpan pecahan (`damageCarry`/`healthCarry`) agar kartu kecil tetap terakumulasi. Status HUD menampilkan persen dengan 0,1% presisi.
 
 
-Setiap naik level, serangan dasar otomatis **+10**, lalu pilihan 3 upgrade (nama berbahasa Inggris): **Power** (+20% damage), **Swiftness** (+12% gerak), **Vitality** (+25 HP), **Attack Speed**, **Dash**, **Reach** (+20% jangkauan), **EXP**, **Defender** (-8% damage masuk, cap 60%), **Lifesteal**, **Crit Rate** (+8% peluang, cap 70%), dan **Critical** (+30% pengali crit, cap 3,5×). Hero mulai hanya dengan damage dasar — **tidak ada critical** sampai mengambil Crit Rate atau Critical. Crit Rate membuka peluang 8% dengan pengali 1,5×; Critical sendiri membuka crit (peluang 8%) dan menaikkan pengali. Serangan yang crit menampilkan angka **CRIT** emas.
+Setiap naik level, serangan dasar otomatis **+10**, lalu pilihan 3 upgrade (nama berbahasa Inggris): **Power** (+20% damage), **Swiftness** (+12% gerak), **Vitality** (+25 HP), **Attack Speed**, **Dash**, **EXP**, **Defender** (-8% damage masuk, cap 60%), **Lifesteal**, **Crit Rate** (+8% peluang, cap 70%), dan **Critical** (+30% pengali crit, cap 3,5×). Hero mulai hanya dengan damage dasar — **tidak ada critical** sampai mengambil Crit Rate atau Critical. Crit Rate membuka peluang 8% dengan pengali 1,5×; Critical sendiri membuka crit (peluang 8%) dan menaikkan pengali. Serangan yang crit menampilkan angka **CRIT** emas.
 
 ## Skill power-up (tiap 20 level hero)
 
@@ -166,4 +260,6 @@ Latar menu utama memakai generator arena yang sama dengan game: biome, cuaca, da
 
 ## Kamera
 
-Geser jari di separuh kanan layar (di luar tombol) memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Kamera: **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.
+Pengaturan > Kamera punya dua mode (`ControlSettings.FixedCamera`, disimpan di `fixedCamera`): **3D** (bawaan) bebas diputar dengan geser layar; **2.5D** sudutnya tetap dan kamera hanya bergerak mengikuti hero. Di kedua mode, daun di antara kamera dan hero membuka (`_SB_SeeThrough` di `SlimeBreaker/Lit`), jadi pohon tidak menutupi hero.
+
+Geser jari di mana pun di luar joystick dan tombol memutar kamera mengelilingi hero: ke samping = putar kiri/kanan (0,16° per piksel), ke atas/bawah = sudut kamera (dibatasi 32°–78°). Pengaturan > Putar (hanya di 3D): **Normal** (bawaan; geser kanan memutar pandangan ke kanan, geser atas menurunkan kamera = melihat ke atas) atau **Inverted** (dunia mengikuti jari: kedua arah dibalik). Pilihan tersimpan di save (`invertCamera`). Sudut menuju target dengan peredaman, dan fokus kamera saja yang tertinggal dari hero, sehingga putaran tidak mengayun. Joystick bergerak relatif kamera, jadi arah jalan mengikuti sudut baru. Tidak aktif saat jeda atau cutscene boss.

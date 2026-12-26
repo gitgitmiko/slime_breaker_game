@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98035d48ebf1692568f25ff7219f10ea, type: 3}
   m_Name: ICON_Upgrade_Armor
   m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.UpgradeDefinition
-  kind: 7
+  kind: 6
   title: Defender
   description: -8% damage taken
   amount: 0.08

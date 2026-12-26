@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5551679240236996740}
   - component: {fileID: 7731125541583810948}
   - component: {fileID: 1558556124651735041}
+  - component: {fileID: 7019465593081432837}
   m_Layer: 0
   m_Name: BOSS_SlimeKing
   m_TagString: Untagged
@@ -67,9 +68,28 @@ MonoBehaviour:
   minionPrefab: {fileID: 0}
   breakerPickupPrefab: {fileID: 0}
   breakerDropChance: 0.35
+  rayMaterial: {fileID: 2100000, guid: 22e0864062b5865618b475d4b2bfec7f, type: 2}
   slamRadius: 3.6
   arenaRadius: 22
   kind: 1
+--- !u!114 &7019465593081432837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2257766457150795128}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b216d0e874755a013a6145ae199ed784, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SlimeBreaker::SlimeBreaker.BossSkills
+  boulderPrefab: {fileID: 5687935964492520000, guid: 39cad2afd2d764b19afcc7b7ea4a5818, type: 3}
+  spikePrefab: {fileID: 3727487555826845912, guid: 7981dab109917d1b69f69a66d1649eb8, type: 3}
+  crystalPrefab: {fileID: 429966640866233916, guid: c32d4a48b6e4fde6c8bce0fd989970b7, type: 3}
+  wallMesh: {fileID: 4300000, guid: fec8e78c8abf0ff82bfe2ed899c515e6, type: 2}
+  lightMaterial: {fileID: 2100000, guid: b892dc80e2069f6a194d29e0ef2267d5, type: 2}
+  fireMaterial: {fileID: 2100000, guid: a05599abecf22ffe29a2b0598a483095, type: 2}
 --- !u!1001 &4805540853069773887
 PrefabInstance:
   m_ObjectHideFlags: 0

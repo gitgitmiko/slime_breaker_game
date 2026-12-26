@@ -12,8 +12,8 @@ namespace SlimeBreaker
         public Button mediumButton;
         public Button highButton;
         public Button closeButton;
-        public Button joystickButton;
-        public Text joystickLabel;
+        public Button viewButton;
+        public Text viewLabel;
         public Button cameraButton;
         public Text cameraLabel;
         public Button fpsButton;
@@ -38,8 +38,8 @@ namespace SlimeBreaker
                 highButton.onClick.AddListener(() => Choose(GraphicsService.High));
             if (closeButton != null)
                 closeButton.onClick.AddListener(Hide);
-            if (joystickButton != null)
-                joystickButton.onClick.AddListener(ToggleJoystick);
+            if (viewButton != null)
+                viewButton.onClick.AddListener(ToggleView);
             if (cameraButton != null)
                 cameraButton.onClick.AddListener(ToggleCamera);
             if (fpsButton != null)
@@ -89,10 +89,10 @@ namespace SlimeBreaker
             Refresh();
         }
 
-        public void ToggleJoystick()
+        public void ToggleView()
         {
             AudioService.Instance?.Play("ui");
-            ControlSettings.FreeJoystick = !ControlSettings.FreeJoystick;
+            ControlSettings.FixedCamera = !ControlSettings.FixedCamera;
             Refresh();
         }
 
@@ -117,17 +117,25 @@ namespace SlimeBreaker
             if (fpsLabel != null)
                 fpsLabel.text = "FPS: " + fps;
             Mark(fpsButton, fps == 60);
+            bool flat = ControlSettings.FixedCamera;
+            if (viewLabel != null)
+                viewLabel.text = "Kamera: " + (flat ? "2.5D" : "3D");
+            Mark(viewButton, flat);
+            // Nothing to turn in 2.5D.
+            if (cameraButton != null)
+                cameraButton.interactable = !flat;
             bool inverted = ControlSettings.InvertCamera;
             if (cameraLabel != null)
-                cameraLabel.text = "Kamera: " + (inverted ? "Inverted" : "Normal");
+                cameraLabel.text = "Putar: " + (inverted ? "Inverted" : "Normal");
             Mark(cameraButton, inverted);
-            bool free = ControlSettings.FreeJoystick;
-            if (joystickLabel != null)
-                joystickLabel.text = "Joystick: " + (free ? "Free" : "Fixed");
-            Mark(joystickButton, free);
             int current = GraphicsService.Instance != null ? GraphicsService.Instance.Level : GraphicsService.High;
             if (title != null)
-                title.text = "Grafis: " + GraphicsService.Label(current);
+            {
+                var heat = AdaptiveResolution.Instance;
+                var size = GraphicsService.PictureSize;
+                title.text = GraphicsService.Label(current) + " · " + Mathf.Min(size.x, size.y) + "p"
+                    + (heat != null && heat.HeatLimit < 1f ? " · HP hangat, dihemat" : string.Empty);
+            }
             Mark(lowButton, current == GraphicsService.Low);
             Mark(mediumButton, current == GraphicsService.Medium);
             Mark(highButton, current == GraphicsService.High);

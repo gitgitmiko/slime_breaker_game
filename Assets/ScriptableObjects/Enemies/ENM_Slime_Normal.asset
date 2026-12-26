@@ -17,10 +17,11 @@ MonoBehaviour:
   moveSpeed: 2.35
   contactDamage: 8
   contactRange: 1.15
-  contactCooldown: 0.75
+  contactCooldown: 1
   xp: 3
   isBoss: 0
-  isRanged: 0
+  style: 0
   incomingDamageScale: 1
   bossKind: 0
   tint: {r: 1, g: 1, b: 1, a: 1}
+  signColor: {r: 0.35, g: 1, b: 0.5, a: 1}

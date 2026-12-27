@@ -23,7 +23,12 @@ namespace SlimeBreaker
         public float showcaseSpin = 16f;
         /// <summary>The showcase sways ±this many degrees around its start facing instead of spinning, so the wave stays toward the camera.</summary>
         public float showcaseSway = 22f;
+        /// <summary>Starts at once; shown only when there is no run to lose. Otherwise Continue takes its place.</summary>
+        public Button playButton;
         public Button continueButton;
+        public Button newGameButton;
+        public GameObject newGameConfirm;
+        public Text newGameWarning;
         public Text continueLabel;
         public SettingsPanel settings;
 
@@ -53,8 +58,6 @@ namespace SlimeBreaker
                 healthButton.onClick.AddListener(() => Buy(data => ref data.healthRank));
             if (speedButton != null)
                 speedButton.onClick.AddListener(() => Buy(data => ref data.speedRank));
-            if (continueButton != null)
-                continueButton.onClick.AddListener(Continue);
             Refresh();
         }
 
@@ -63,6 +66,18 @@ namespace SlimeBreaker
             AudioService.Instance?.Play("ui");
             RunSaveService.Clear();
             SceneManager.LoadScene("GameArena");
+        }
+
+        public void AskNewGame()
+        {
+            AudioService.Instance?.Play("ui");
+            newGameConfirm.SetActive(true);
+        }
+
+        public void CancelNewGame()
+        {
+            AudioService.Instance?.Play("ui");
+            newGameConfirm.SetActive(false);
         }
 
         public void Continue()
@@ -106,14 +121,23 @@ namespace SlimeBreaker
                 bestText.text = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
             }
             SetButton(damageLabel, damageCost, damageButton, "Damage +" + save.damageRank * RunRules.PermanentDamage, save.damageRank);
-            SetButton(healthLabel, healthCost, healthButton, "Nyawa +" + save.healthRank * RunRules.PermanentHealth, save.healthRank);
+            SetButton(healthLabel, healthCost, healthButton, "HP +" + save.healthRank * RunRules.PermanentHealth, save.healthRank);
             SetButton(speedLabel, speedCost, speedButton, "Laju +" + Mathf.RoundToInt(save.speedRank * RunRules.PermanentSpeed * 100f) + "%", save.speedRank);
             var run = RunSaveService.Exists() ? RunSaveService.Load() : null;
             bool canContinue = run != null && run.level > 0;
+            if (playButton != null)
+                playButton.gameObject.SetActive(!canContinue);
             if (continueButton != null)
                 continueButton.gameObject.SetActive(canContinue);
-            if (continueLabel != null && canContinue)
-                continueLabel.text = "LANJUTKAN\n<size=26>Lv " + run.level + " · Lantai " + Mathf.Max(1, run.floor > 0 ? run.floor : run.stage) + "</size>";
+            if (newGameButton != null)
+                newGameButton.gameObject.SetActive(canContinue);
+            if (!canContinue)
+                return;
+            string progress = "Lv " + run.level + " · Lantai " + run.floor;
+            if (continueLabel != null)
+                continueLabel.text = "LANJUTKAN\n<size=34>" + progress + "</size>";
+            if (newGameWarning != null)
+                newGameWarning.text = "Run " + progress + " akan dihapus.\nEmas dan peningkatan permanen tetap aman.";
         }
 
         void SetButton(Text label, Text price, Button button, string title, int rank)

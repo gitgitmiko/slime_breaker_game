@@ -2967,7 +2967,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             var menu = new GameObject("Menu").AddComponent<MainMenuController>();
             menu.showcase = showcase.transform;
             var font = Font();
-            // Lobby layout, top to bottom: currencies and settings, logo, the hero, permanent upgrades, Continue, Play.
+            // Lobby layout, top to bottom: currencies and settings, logo, the hero, permanent upgrades, New Game, Continue (or Play).
             var topFade = Graphic(menuCanvas.transform, "TopFade", fadeSprite, new Color(0.07f, 0.03f, 0.18f, 0.7f));
             topFade.transform.SetAsFirstSibling();
             topFade.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -3029,7 +3029,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             upgradesLabel.alignment = TextAnchor.MiddleCenter;
             AnchorBox(upgradesLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(-400f, 748f), new Vector2(800f, 44f));
             string[] upgradeNames = { "Damage", "Health", "Speed" };
-            string[] upgradeTitles = { "Damage", "Nyawa", "Laju" };
+            string[] upgradeTitles = { "Damage", "HP", "Laju" };
             string[] upgradeIcons = { "ICON_Upgrade_Damage", "ICON_Upgrade_Health", "ICON_Upgrade_Speed" };
             var upgradeButtons = new Button[3];
             var upgradeCosts = new Text[3];
@@ -3059,7 +3059,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             version.color = new Color(1f, 1f, 1f, 0.55f);
             AnchorBox(version.rectTransform, new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(300f, 28f));
 
-            // Play (largest) at the thumb, Continue above it.
+            // Largest, at the thumb: Continue when a run is saved, otherwise Play (the menu shows one of them).
             var playHolder = new GameObject("PlayHolder", typeof(RectTransform), typeof(UiPulse));
             Place(playHolder, safe, new Vector2(0.5f, 0f), new Vector2(760f, 180f)).anchoredPosition = new Vector2(0f, 150f);
             playHolder.GetComponent<UiPulse>().scaleAmount = 0.025f;
@@ -3069,10 +3069,28 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             playLabel.fontSize = 88;
             playLabel.rectTransform.offsetMin = new Vector2(110f, 14f);
             ButtonIcon(play, playIconSprite, 84f, 0.2f);
-            var cont = Button(safe, "Continue", "LANJUTKAN", font, Color.white, greenSprite);
-            AnchorBox((RectTransform)cont.transform, new Vector2(0.5f, 0f), new Vector2(-380f, 396f), new Vector2(760f, 132f));
-            cont.GetComponentInChildren<Text>().fontSize = 40;
+            var cont = Button(playHolder.transform, "Continue", "LANJUTKAN", font, Color.white, goldSprite);
+            Stretch((RectTransform)cont.transform);
+            var contLabel = cont.GetComponentInChildren<Text>();
+            contLabel.fontSize = 64;
+            contLabel.rectTransform.offsetMin = new Vector2(110f, 14f);
+            ButtonIcon(cont, playIconSprite, 84f, 0.13f);
+            var fresh = Button(safe, "NewGame", "Main baru", font, Color.white, ghostSprite);
+            AnchorBox((RectTransform)fresh.transform, new Vector2(0.5f, 0f), new Vector2(-190f, 380f), new Vector2(380f, 96f));
             var settings = BuildSettingsOverlay(safe, font);
+
+            // New Game deletes the saved run, so it asks first.
+            var confirm = Panel(safe, "NewGameConfirm", font, "Mulai dari awal?", 0.04f, 0.36f, 0.96f, 0.64f, 720f);
+            var warning = Text(confirm.transform, "Warning", "", 34, TextAnchor.MiddleCenter, font);
+            warning.raycastTarget = false;
+            Place(warning.gameObject, confirm.transform, new Vector2(0.5f, 0.535f), new Vector2(880f, 160f));
+            var cancel = Button(confirm.transform, "Cancel", "Batal", font, Color.white, greenSprite);
+            Place(cancel.gameObject, confirm.transform, new Vector2(0.28f, 0.425f), new Vector2(420f, 126f));
+            var confirmNew = Button(confirm.transform, "Confirm", "Mulai baru", font, Color.white, dangerSprite);
+            Place(confirmNew.gameObject, confirm.transform, new Vector2(0.72f, 0.425f), new Vector2(420f, 126f));
+            foreach (var button in new[] { cancel, confirmNew })
+                button.GetComponentInChildren<Text>().fontSize = 38;
+            confirm.SetActive(false);
             menu.goldText = gold;
             menu.bestText = best;
             menu.damageButton = damage;
@@ -3084,13 +3102,20 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             menu.damageCost = upgradeCosts[0];
             menu.healthCost = upgradeCosts[1];
             menu.speedCost = upgradeCosts[2];
+            menu.playButton = play;
             menu.continueButton = cont;
-            menu.continueLabel = cont.GetComponentInChildren<Text>();
+            menu.continueLabel = contLabel;
+            menu.newGameButton = fresh;
+            menu.newGameConfirm = confirm;
+            menu.newGameWarning = warning;
             menu.settings = settings;
             StyleTexts(menuCanvas.transform);
             AttachGraphics(new GameObject("Graphics"));
             UnityEventTools.AddPersistentListener(play.onClick, menu.Play);
             UnityEventTools.AddPersistentListener(cont.onClick, menu.Continue);
+            UnityEventTools.AddPersistentListener(fresh.onClick, menu.AskNewGame);
+            UnityEventTools.AddPersistentListener(cancel.onClick, menu.CancelNewGame);
+            UnityEventTools.AddPersistentListener(confirmNew.onClick, menu.Play);
             UnityEventTools.AddPersistentListener(settingsButton.onClick, menu.OpenSettings);
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/MainMenu.unity");
         }

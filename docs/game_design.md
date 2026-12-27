@@ -167,7 +167,7 @@ Pengaturan memuat dua slider volume (disimpan di save meta, `musicLevel`/`sfxLev
 
 Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `RunRules` (HP slime x0,85, damage monster x0,75, jeda spawn x1,15, HP boss 7.500 per tingkat, EXP x1,25, power-up tiap 10 level), `BalanceConfig.baseHealth` 125, kartu level +0,2/0,6/1/2%, dan drop 8%. Run lama dari mode Easy/Hard dilanjutkan dengan angka ini.
 
-Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 nyawa, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
+Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 HP maksimal, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
 
 ## Kontrol satu jempol, EXP, dan sinar item (0.39.1)
 
@@ -242,7 +242,7 @@ Skala per level (1 → 10): damage +30%/level (×3,7 di level 10), +1 pecahan/lo
 
 ## Progres permanen
 
-Emas membeli peringkat damage, nyawa, dan laju. Pilihan grafis ikut tersimpan. Meta-save: `Application.persistentDataPath/slimebreaker-save.json`. Progres run: `slimebreaker-run.json` (dihapus saat menang/kalah/Main baru).
+Emas membeli peringkat damage, HP, dan laju. Kalau ada run tersimpan, tombol besar di menu adalah **LANJUTKAN**; **Main baru** (kecil, di atasnya) meminta konfirmasi sebelum menghapus run. Pilihan grafis ikut tersimpan. Meta-save: `Application.persistentDataPath/slimebreaker-save.json`. Progres run: `slimebreaker-run.json` (dihapus saat menang/kalah/Main baru).
 
 ## Audio
 

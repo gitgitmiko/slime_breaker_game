@@ -216,8 +216,37 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
+        public IEnumerator MenuPutsContinueFirstAndAsksBeforeDeletingARun()
+        {
+            GameFlowController.Instance.PersistRun();
+            SceneManager.LoadScene("MainMenu");
+            yield return null;
+            yield return null;
+            var menu = Object.FindAnyObjectByType<MainMenuController>();
+            Assert.IsTrue(menu.continueButton.gameObject.activeInHierarchy);
+            Assert.IsFalse(menu.playButton.gameObject.activeInHierarchy, "with a saved run nothing may start over in one tap");
+            Assert.AreEqual("UI_Button_Gold", menu.continueButton.GetComponent<Image>().sprite.name, "Continue should be the primary button");
+            Capture("00_menu_continue");
+            menu.newGameButton.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(menu.newGameConfirm.activeInHierarchy);
+            Assert.IsTrue(RunSaveService.Exists(), "asking must not delete the run");
+            Capture("00_menu_new_game");
+            menu.newGameConfirm.transform.Find("Cancel").GetComponent<Button>().onClick.Invoke();
+            Assert.IsFalse(menu.newGameConfirm.activeSelf);
+            Assert.IsTrue(RunSaveService.Exists(), "cancel must keep the run");
+            menu.newGameButton.onClick.Invoke();
+            menu.newGameConfirm.transform.Find("Confirm").GetComponent<Button>().onClick.Invoke();
+            Assert.IsFalse(RunSaveService.Exists(), "confirming starts over");
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(GameFlowController.Instance);
+        }
+
+        [UnityTest]
         public IEnumerator MenuPlayButtonOpensArena()
         {
+            RunSaveService.Clear();
             SceneManager.LoadScene("MainMenu");
             yield return null;
             yield return null;
@@ -241,8 +270,6 @@ namespace SlimeBreaker.Tests
                 }
                 if (button.name == "Damage")
                     Assert.AreEqual("UI_Button_Ghost", button.GetComponent<Image>().sprite.name, button.name + " should be a ghost button");
-                if (button.name == "Continue")
-                    Assert.AreEqual("UI_Button_Green", button.GetComponent<Image>().sprite.name, "Continue should be the green secondary button");
             }
             var showcaseAnimator = menu.showcase.GetComponentInChildren<Animator>();
             Assert.IsNotNull(showcaseAnimator, "menu hero has no Animator");
@@ -3339,6 +3366,7 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(1, bought.speedRank);
             Assert.AreEqual(1000 - 30 - 60 - 30 - 30, bought.gold);
             Assert.AreEqual("Damage +4", menu.damageLabel.text);
+            Assert.AreEqual("HP +20", menu.healthLabel.text);
             menu.Play();
             yield return null;
             yield return null;

@@ -2,11 +2,11 @@
 
   python3 asset_work/scripts/build_audio_hd.py [music|ambience|sfx|all] [name ...]
 
-Music: a small procedural composer writes orchestral MIDI per biome (+ menu and boss), FluidSynth renders it with the
+Music: a small procedural composer writes orchestral MIDI per biome (+ menu), FluidSynth renders it with the
 GeneralUser GS soundfont (dry), pedalboard adds EQ / reverb / glue compression, the reverb tail is wrapped onto the
 start so every track loops seamlessly, and pyloudnorm sets the loudness. Some ambience beds and SFX are synthesised with
 numpy and the same effect chain. Output goes to asset_work/output/Audio (OGG via oggenc).
-The combat, UI and weather sounds come from build_audio_soft.py.
+The combat, UI and weather sounds come from build_audio_soft.py, the two boss tracks from build_audio_boss.py.
 """
 
 import math
@@ -422,15 +422,6 @@ def songs():
             "timp": dict(kind="hits", program=47, volume=0.7, octave=-1, beats=(0, 2), sections=("A2",)),
             "drums": dict(kind="drum", drum=True, volume=0.5, pattern=kit_march, sections=("B", "A2")),
         }, reverb=0.75, wet=0.3, lufs=-17, seed=111),
-        Song("MUS_Boss", 144, 50, "harmonic", [0, 5, 2, 6, 0, 3, 4, 4], {
-            "choir": dict(kind="pad", program=52, volume=0.75, hold=2),
-            "ost": dict(kind="arp", program=48, volume=0.75, octave=-1, step=0.25, shape="alberti"),
-            "brass": dict(kind="melody", program=61, volume=1.0),
-            "horn": dict(kind="counter", program=60, volume=0.8, sections=("B", "A2", "C")),
-            "taiko": dict(kind="hits", program=116, volume=0.9, octave=-1, beats=(0, 1, 2, 2.5, 3)),
-            "bass": dict(kind="bass", program=43, volume=0.95, octave=-1, pattern="pulse"),
-            "drums": dict(kind="drum", drum=True, volume=0.65, pattern=kit_epic),
-        }, reverb=0.65, wet=0.26, lufs=-15, seed=121),
     ]
 
 

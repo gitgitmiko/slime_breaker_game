@@ -24,7 +24,7 @@ namespace SlimeBreaker.EditorTools
         const string OutputRoot = "asset_work/output";
         const string TextureSource = "asset_work/textures";
 
-        const string AppVersion = "0.44.2";
+        const string AppVersion = "0.44.3";
 
         static Sprite panelSprite;
         static Sprite buttonSprite;
@@ -3334,6 +3334,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             audio.musicVolume = 0.5f;
             audio.biomeMusic = BiomeClips("Music", "MUS_");
             audio.bossMusic = Clip("Assets/Audio/Music/MUS_Boss.ogg");
+            audio.bossRageMusic = Clip("Assets/Audio/Music/MUS_BossRage.ogg");
             audio.biomeAmbience = BiomeClips("Ambience", "AMB_");
             audio.nightAmbience = Clip("Assets/Audio/Ambience/AMB_Night.ogg");
             audio.ambienceVolume = 0.6f;
@@ -4435,7 +4436,7 @@ var rain = RainPrefab("Assets/Prefabs/VFX/VFX_Weather_Rain.prefab", rainMat, rin
             PlayerSettings.companyName = "Gitgitmiko";
             PlayerSettings.productName = "Dumpling Witch";
             PlayerSettings.bundleVersion = AppVersion;
-            PlayerSettings.Android.bundleVersionCode = 65;
+            PlayerSettings.Android.bundleVersionCode = 66;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.gitgitmiko.dumplingwitch");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;

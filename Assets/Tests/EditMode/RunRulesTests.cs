@@ -140,21 +140,21 @@ namespace SlimeBreaker.Tests
         public void FloorTenBossHasItsTierHpAndOneEnrageSkill()
         {
             Assert.AreEqual(BossKind.Rock, BossCatalog.KindAtFloor(10));
-            Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
+            Assert.AreEqual(22500, BossCatalog.HealthForFloor(10));
         }
 
         [Test]
         public void FloorTwentyBossHasItsTierHpAndTwoEnrageSkills()
         {
             Assert.AreEqual(BossKind.Flame, BossCatalog.KindAtFloor(20));
-            Assert.AreEqual(15000, BossCatalog.HealthForFloor(20));
+            Assert.AreEqual(45000, BossCatalog.HealthForFloor(20));
         }
 
         [Test]
         public void FloorOneHundredBossIsRoyalWithTenSkills()
         {
             Assert.AreEqual(BossKind.Royal, BossCatalog.KindAtFloor(100));
-            Assert.AreEqual(75000, BossCatalog.HealthForFloor(100));
+            Assert.AreEqual(225000, BossCatalog.HealthForFloor(100));
             Assert.IsTrue(BossCatalog.IsFinal(BossKind.Royal));
         }
 
@@ -330,7 +330,7 @@ namespace SlimeBreaker.Tests
         [Test]
         public void BalanceIsTheFormerNormalMode()
         {
-            Assert.AreEqual(7500, BossCatalog.HealthForFloor(10));
+            Assert.AreEqual(22500, BossCatalog.HealthForFloor(10));
             Assert.AreEqual(38, BossCatalog.ContactDamageForFloor(1));
             Assert.AreEqual(0.08f, ItemCatalog.DropChance, 1e-6f);
             Assert.AreEqual(20, RunRules.SlimeMaxHealth(24, 1));

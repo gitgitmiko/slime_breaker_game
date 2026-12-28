@@ -1309,12 +1309,12 @@ namespace SlimeBreaker.Tests
                     boss = enemy;
             }
             Assert.IsNotNull(boss, "Rock Dumpling was not spawned");
-            Assert.AreEqual(7500, boss.Max, "floor 10 boss HP should be 7.500");
+            Assert.AreEqual(22500, boss.Max, "floor 10 boss HP should be 22.500");
             Assert.AreEqual(BossCatalog.ContactDamageForFloor(10), boss.ContactDamage, "boss basic attack should scale with the floor");
             yield return null;
             Assert.IsTrue(flow.ui.BossBarVisible, "boss HP bar did not appear");
             Assert.AreEqual("ROCK DUMPLING", flow.ui.BossBarName);
-            Assert.AreEqual("7.500 / 7.500", flow.ui.BossBarText);
+            Assert.AreEqual("22.500 / 22.500", flow.ui.BossBarText);
             Assert.AreEqual(1f, flow.ui.BossBarFill01, 0.001f);
             Capture("13_boss_intro");
             wait = 0f;
@@ -1350,7 +1350,7 @@ namespace SlimeBreaker.Tests
             Assert.LessOrEqual((float)boss.Current / boss.Max, 0.3f);
             yield return null;
             Assert.AreEqual((float)boss.Current / boss.Max, flow.ui.BossBarFill01, 0.001f, "boss HP bar did not follow the damage");
-            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 7.500", flow.ui.BossBarText);
+            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 22.500", flow.ui.BossBarText);
             Assert.AreEqual("ENRAGE", flow.ui.bossBarTagText.text);
             Capture("23_boss_hp_bar");
 
@@ -1358,6 +1358,8 @@ namespace SlimeBreaker.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(controller.EnrageCutscenePlaying, "enrage should start a cutscene");
+            Assert.IsNotNull(AudioService.Instance.bossRageMusic, "AudioService has no rage track");
+            Assert.AreEqual(AudioService.Instance.bossRageMusic, AudioService.Instance.CurrentMusic, "rage track did not start");
             Assert.AreEqual(GameState.BossIntro, flow.State, "the fight should freeze during the enrage cutscene");
             Assert.AreEqual("ENRAGE!", flow.ui.BossWarningTitle);
             var rig = Camera.main.GetComponent<FollowCamera>();
@@ -1943,7 +1945,7 @@ namespace SlimeBreaker.Tests
             var rival = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
             Assert.IsNotNull(rival, "the brother waits on floor 96");
             Assert.IsTrue(rival.GetComponent<BossController>().Enraged, "in a rage from the start");
-            Assert.AreEqual(67500, rival.Max);
+            Assert.AreEqual(202500, rival.Max);
             yield return Hold(3f);
             Capture("82_rival");
             rival.TakeDamage(9999999);
@@ -2882,7 +2884,7 @@ namespace SlimeBreaker.Tests
                 }
                 Assert.IsNotNull(boss, "floor " + floor + " did not spawn a boss");
                 Assert.AreEqual((BossKind)tier, stage.ActiveBoss);
-                Assert.AreEqual(tier * 7500, boss.Max, "boss HP on floor " + floor);
+                Assert.AreEqual(tier * 22500, boss.Max, "boss HP on floor " + floor);
                 var bossLightObject = boss.transform.Find("BossLight");
                 if (stage.Theme.IsNight)
                 {

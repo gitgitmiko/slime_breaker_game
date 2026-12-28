@@ -254,6 +254,7 @@ namespace SlimeBreaker
             flow?.ui?.ShowEnrageWarning(name, EnrageRed);
             flow?.ui?.ShowToast("ENRAGE! " + name, new Color(1f, 0.25f, 0.2f));
             AudioService.Instance?.Play("rage");
+            AudioService.Instance?.SetBossRage();
             skills.EnterRage();
             var camera = Camera.main != null ? Camera.main.GetComponent<FollowCamera>() : null;
             if (camera != null)

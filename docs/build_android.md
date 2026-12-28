@@ -294,6 +294,7 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 74/74; 0.44.0 (versionCode 63) APK + AAB `SLIMEBREAKER_AAB_OK`: side quest dan quest rahasia, minimap potret udara, kilau rune/Ultra, adegan kematian boss.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 75/75; 0.44.1 (versionCode 64): tombol "Pakai terbaik" di inventori.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 76/76; 0.44.2 (versionCode 65) AAB `SLIMEBREAKER_AAB_OK`: Lanjutkan jadi tombol utama menu, Main baru minta konfirmasi, label Nyawa jadi HP.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 76/76; APK `SLIMEBREAKER_APK_OK` 0.44.3 (versionCode 66): HP boss 3x (22.500 per tingkat), musik boss baru dan musik mengamuk.
 
 ## Pasang di HP
 

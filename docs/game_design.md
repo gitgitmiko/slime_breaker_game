@@ -45,7 +45,7 @@ Seluruh HUD dan menu memakai gaya yang sama dengan bar HP boss: kaca gelap, gari
 
 Saat lantai mencapai kelipatan 10, arena masuk mode boss: minion lenyap, spawner berhenti, banner **BOSS LANTAI N** muncul, kamera zoom ke bos selama ~2,5 detik, lalu pertarungan dimulai. Boss memanggil **10 slime kecil setiap 20 detik** (maks ~14 hidup) supaya hero tetap bisa naik level dan mengambil power-up tiap 20 level. Setelah boss kalah, pintu muncul; masuk pintu baru ke lantai berikutnya.
 
-HP boss = 7.500 per tingkat (lantai 10 = 7.500, lantai 20 = 15.000, … lantai 100 = 75.000). Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan bergantian memakai skill khas dan pamungkasnya (lihat tabel boss). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, ledakan di target, dan guncangan kamera.
+HP boss = 22.500 per tingkat (lantai 10 = 22.500, lantai 20 = 45.000, … lantai 100 = 225.000; sejak 0.44.3, sebelumnya 7.500 per tingkat). Saat HP boss di bawah 30%, musik berganti ke `MUS_BossRage`. Damage boss naik tiap lantai: **basic 50 + 3×(lantai−1)**, **skill 100 + 3×(lantai−1)**, **skill enrage 200 + 3×(lantai−1)** (lantai 10 = 77 / 127 / 227). Ketika HP boss turun di bawah 30%, ia **enrage** dan bergantian memakai skill khas dan pamungkasnya (lihat tabel boss). Masuk enrage memutar **cutscene** 2,2 s: pertarungan beku, slow-motion, kamera zoom close-up ke boss, banner **ENRAGE!**, tubuh berdenyut merah-putih, gelombang kejut cincin api + guncangan kamera. Selama enrage tubuh boss terus berdenyut merah dan memercikkan bara; setiap skill enrage ditambah gelombang kejut cincin api, ledakan di target, dan guncangan kamera.
 
 **HP boss** tampil di atas layar di bawah bar lantai selama boss hidup: pil **BOSS** (berubah **ENRAGE** berdenyut saat enrage), nama boss, bar merah (oranye saat enrage) dengan jejak damage kuning redup yang menyusul, dan angka `7.250 / 10.000` (pemisah ribuan titik). Bar lantai di stage boss hanya berlabel BOSS.
 
@@ -148,16 +148,16 @@ Masuk pintu meregenerasi arena (fade). Cuaca dan siang/malam berganti setiap lan
 
 | Lantai | Nama | HP | Skill khas | Pamungkas (setelah rage) |
 |---|---|---|---|---|
-| 10 | Rock Dumpling | 7.500 | Guling Batu: tiga batu menggelinding | Gempa Bumi: tiga gelombang tanah |
-| 20 | Flame Dumpling | 15.000 | Napas Naga: semburan api menyapu | Cincin Neraka: gelombang api dan bola api |
-| 30 | Frost Dumpling | 22.500 | Paku Es: tiga barisan paku es | Badai Beku: hujan es + hero melambat |
-| 40 | Volt Dumpling | 30.000 | Petir Pemburu: enam sambaran mengejar hero | Pagar Listrik: enam garis petir, dua kali |
-| 50 | Toxic Dumpling | 37.500 | Lumpur Racun: gumpalan racun + genangan | Gelembung Racun: spiral gelembung |
-| 60 | Shadow Dumpling | 45.000 | Sergapan Bayangan: tenggelam, menyerang tiga kali dari tanah | Tebasan Gelap: lima tebasan silang |
-| 70 | Magma Dumpling | 52.500 | Geyser Magma: semburan di bawah hero + lava | Lautan Lava: tiga cincin ledakan |
-| 80 | Storm Dumpling | 60.000 | Tornado: dua tornado pemburu | Mata Badai: menarik hero, lalu meledak |
-| 90 | Crystal Dumpling | 67.500 | Prisma: delapan kristal ditembakkan bergantian | Hujan Prisma: empat cincin peluru |
-| 100 | Royal Dumpling | 75.000 | Titah Raja: spiral bintang pelangi | Pesta Kerajaan: dua jurus pamungkas boss lain |
+| 10 | Rock Dumpling | 22.500 | Guling Batu: tiga batu menggelinding | Gempa Bumi: tiga gelombang tanah |
+| 20 | Flame Dumpling | 45.000 | Napas Naga: semburan api menyapu | Cincin Neraka: gelombang api dan bola api |
+| 30 | Frost Dumpling | 67.500 | Paku Es: tiga barisan paku es | Badai Beku: hujan es + hero melambat |
+| 40 | Volt Dumpling | 90.000 | Petir Pemburu: enam sambaran mengejar hero | Pagar Listrik: enam garis petir, dua kali |
+| 50 | Toxic Dumpling | 112.500 | Lumpur Racun: gumpalan racun + genangan | Gelembung Racun: spiral gelembung |
+| 60 | Shadow Dumpling | 135.000 | Sergapan Bayangan: tenggelam, menyerang tiga kali dari tanah | Tebasan Gelap: lima tebasan silang |
+| 70 | Magma Dumpling | 157.500 | Geyser Magma: semburan di bawah hero + lava | Lautan Lava: tiga cincin ledakan |
+| 80 | Storm Dumpling | 180.000 | Tornado: dua tornado pemburu | Mata Badai: menarik hero, lalu meledak |
+| 90 | Crystal Dumpling | 202.500 | Prisma: delapan kristal ditembakkan bergantian | Hujan Prisma: empat cincin peluru |
+| 100 | Royal Dumpling | 225.000 | Titah Raja: spiral bintang pelangi | Pesta Kerajaan: dua jurus pamungkas boss lain |
 
 Skill ada di `BossSkills`: tiap boss punya suara sendiri (`boss_rock` … `boss_royal`), gerak badan sendiri, dan tanda di tanah sebelum melukai. Saat rage boss mengaum (`rage`), membesar 15%, berdiri dalam pilar cahaya merah, dan bergantian memakai pamungkas. Crystal tetap punya perisai, Frost aura dingin, Magma jejak lava. Mengalahkan Royal = **Tamat!**
 
@@ -165,7 +165,7 @@ Pengaturan memuat dua slider volume (disimpan di save meta, `musicLevel`/`sfxLev
 
 ## Keseimbangan (sejak 0.39.0 hanya satu mode)
 
-Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `RunRules` (HP slime x0,85, damage monster x0,75, jeda spawn x1,15, HP boss 7.500 per tingkat, EXP x1,25, power-up tiap 10 level), `BalanceConfig.baseHealth` 125, kartu level +0,2/0,6/1/2%, dan drop 8%. Run lama dari mode Easy/Hard dilanjutkan dengan angka ini.
+Pilihan kesulitan dihapus; angka bekas mode Normal kini menjadi angka dasar di `RunRules` (HP slime x0,85, damage monster x0,75, jeda spawn x1,15, HP boss 22.500 per tingkat, EXP x1,25, power-up tiap 10 level), `BalanceConfig.baseHealth` 125, kartu level +0,2/0,6/1/2%, dan drop 8%. Run lama dari mode Easy/Hard dilanjutkan dengan angka ini.
 
 Serangan dasar menjangkau seluruh arena (musuh terdekat, mengutamakan yang tidak terhalang); upgrade Reach dihapus. Peringkat permanen di lobi (+2 damage, +20 HP maksimal, +5% laju) dihitung oleh `RunStats.ApplyPermanent`, juga untuk run yang dilanjutkan.
 

@@ -126,7 +126,8 @@ namespace SlimeBreaker.Tests
             Capture("03_enemies");
             foreach (var enemy in EnemyHealth.Active.ToArray())
             {
-                if (enemy != null && !enemy.IsDead)
+                // A slime in the middle of its leap attack is rightly off the ground.
+                if (enemy != null && !enemy.IsDead && !enemy.GetComponent<EnemyChaseAI>().IsAttacking)
                     AssertOnGround(enemy.gameObject, "enemy " + enemy.name);
             }
         }
@@ -216,8 +217,37 @@ namespace SlimeBreaker.Tests
         }
 
         [UnityTest]
+        public IEnumerator MenuPutsContinueFirstAndAsksBeforeDeletingARun()
+        {
+            GameFlowController.Instance.PersistRun();
+            SceneManager.LoadScene("MainMenu");
+            yield return null;
+            yield return null;
+            var menu = Object.FindAnyObjectByType<MainMenuController>();
+            Assert.IsTrue(menu.continueButton.gameObject.activeInHierarchy);
+            Assert.IsFalse(menu.playButton.gameObject.activeInHierarchy, "with a saved run nothing may start over in one tap");
+            Assert.AreEqual("UI_Button_Gold", menu.continueButton.GetComponent<Image>().sprite.name, "Continue should be the primary button");
+            Capture("00_menu_continue");
+            menu.newGameButton.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(menu.newGameConfirm.activeInHierarchy);
+            Assert.IsTrue(RunSaveService.Exists(), "asking must not delete the run");
+            Capture("00_menu_new_game");
+            menu.newGameConfirm.transform.Find("Cancel").GetComponent<Button>().onClick.Invoke();
+            Assert.IsFalse(menu.newGameConfirm.activeSelf);
+            Assert.IsTrue(RunSaveService.Exists(), "cancel must keep the run");
+            menu.newGameButton.onClick.Invoke();
+            menu.newGameConfirm.transform.Find("Confirm").GetComponent<Button>().onClick.Invoke();
+            Assert.IsFalse(RunSaveService.Exists(), "confirming starts over");
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(GameFlowController.Instance);
+        }
+
+        [UnityTest]
         public IEnumerator MenuPlayButtonOpensArena()
         {
+            RunSaveService.Clear();
             SceneManager.LoadScene("MainMenu");
             yield return null;
             yield return null;
@@ -241,8 +271,6 @@ namespace SlimeBreaker.Tests
                 }
                 if (button.name == "Damage")
                     Assert.AreEqual("UI_Button_Ghost", button.GetComponent<Image>().sprite.name, button.name + " should be a ghost button");
-                if (button.name == "Continue")
-                    Assert.AreEqual("UI_Button_Green", button.GetComponent<Image>().sprite.name, "Continue should be the green secondary button");
             }
             var showcaseAnimator = menu.showcase.GetComponentInChildren<Animator>();
             Assert.IsNotNull(showcaseAnimator, "menu hero has no Animator");
@@ -1281,12 +1309,12 @@ namespace SlimeBreaker.Tests
                     boss = enemy;
             }
             Assert.IsNotNull(boss, "Rock Dumpling was not spawned");
-            Assert.AreEqual(7500, boss.Max, "floor 10 boss HP should be 7.500");
+            Assert.AreEqual(22500, boss.Max, "floor 10 boss HP should be 22.500");
             Assert.AreEqual(BossCatalog.ContactDamageForFloor(10), boss.ContactDamage, "boss basic attack should scale with the floor");
             yield return null;
             Assert.IsTrue(flow.ui.BossBarVisible, "boss HP bar did not appear");
             Assert.AreEqual("ROCK DUMPLING", flow.ui.BossBarName);
-            Assert.AreEqual("7.500 / 7.500", flow.ui.BossBarText);
+            Assert.AreEqual("22.500 / 22.500", flow.ui.BossBarText);
             Assert.AreEqual(1f, flow.ui.BossBarFill01, 0.001f);
             Capture("13_boss_intro");
             wait = 0f;
@@ -1322,7 +1350,7 @@ namespace SlimeBreaker.Tests
             Assert.LessOrEqual((float)boss.Current / boss.Max, 0.3f);
             yield return null;
             Assert.AreEqual((float)boss.Current / boss.Max, flow.ui.BossBarFill01, 0.001f, "boss HP bar did not follow the damage");
-            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 7.500", flow.ui.BossBarText);
+            Assert.AreEqual(UIController.Thousands(boss.Current) + " / 22.500", flow.ui.BossBarText);
             Assert.AreEqual("ENRAGE", flow.ui.bossBarTagText.text);
             Capture("23_boss_hp_bar");
 
@@ -1330,6 +1358,8 @@ namespace SlimeBreaker.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(controller.EnrageCutscenePlaying, "enrage should start a cutscene");
+            Assert.IsNotNull(AudioService.Instance.bossRageMusic, "AudioService has no rage track");
+            Assert.AreEqual(AudioService.Instance.bossRageMusic, AudioService.Instance.CurrentMusic, "rage track did not start");
             Assert.AreEqual(GameState.BossIntro, flow.State, "the fight should freeze during the enrage cutscene");
             Assert.AreEqual("ENRAGE!", flow.ui.BossWarningTitle);
             var rig = Camera.main.GetComponent<FollowCamera>();
@@ -1915,7 +1945,7 @@ namespace SlimeBreaker.Tests
             var rival = EnemyHealth.Active.Find(enemy => enemy.IsBoss);
             Assert.IsNotNull(rival, "the brother waits on floor 96");
             Assert.IsTrue(rival.GetComponent<BossController>().Enraged, "in a rage from the start");
-            Assert.AreEqual(67500, rival.Max);
+            Assert.AreEqual(202500, rival.Max);
             yield return Hold(3f);
             Capture("82_rival");
             rival.TakeDamage(9999999);
@@ -2854,7 +2884,7 @@ namespace SlimeBreaker.Tests
                 }
                 Assert.IsNotNull(boss, "floor " + floor + " did not spawn a boss");
                 Assert.AreEqual((BossKind)tier, stage.ActiveBoss);
-                Assert.AreEqual(tier * 7500, boss.Max, "boss HP on floor " + floor);
+                Assert.AreEqual(tier * 22500, boss.Max, "boss HP on floor " + floor);
                 var bossLightObject = boss.transform.Find("BossLight");
                 if (stage.Theme.IsNight)
                 {
@@ -3339,6 +3369,7 @@ namespace SlimeBreaker.Tests
             Assert.AreEqual(1, bought.speedRank);
             Assert.AreEqual(1000 - 30 - 60 - 30 - 30, bought.gold);
             Assert.AreEqual("Damage +4", menu.damageLabel.text);
+            Assert.AreEqual("HP +20", menu.healthLabel.text);
             menu.Play();
             yield return null;
             yield return null;

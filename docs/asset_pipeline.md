@@ -87,6 +87,7 @@ blender --background --python asset_work/scripts/build_props_hd.py -- \
 
 python3 asset_work/scripts/build_audio_ui.py
 python3 asset_work/scripts/build_audio_hd.py all
+python3 asset_work/scripts/build_audio_boss.py
 ```
 
 ### Lingkungan HD (putaran 16)
@@ -134,9 +135,13 @@ FPS 30/60 adalah tombol terpisah (`GraphicsService.SetFps`, `SaveData.fps60`, ba
 - Orb XP biru: `blender --background --python asset_work/scripts/build_assets.py -- asset_work/output asset_work/previews asset_work/textures xp`.
 - SFX baru: `python3 asset_work/scripts/build_audio_hd.py sfx SFX_RangedHit SFX_DoorOpen`.
 
+### Musik boss (0.44.3)
+
+`python3 asset_work/scripts/build_audio_boss.py [MUS_Boss|MUS_BossRage]` menulis dua musik boss nada demi nada (satu tema: D minor 150 bpm, lalu E minor 180 bpm saat mengamuk) dan memakai render serta mastering dari `build_audio_hd.py`.
+
 ### Audio HD (putaran 16)
 
-`build_audio_hd.py [music|ambience|sfx|all] [nama…]`: komposer prosedural (pretty_midi, progresi akor, voice leading, melodi di-snap ke nada akor) → FluidSynth kering (`-R 0 -C 0`) dengan soundfont GeneralUser GS (`~/game-toolchain/soundfonts/GeneralUser-GS.sf2`) → pedalboard (HP, shelf, kompresor, reverb, tail di-wrap agar loop mulus) → pyloudnorm → soft-knee peak (tanpa make-up gain, puncak ≤ 0,97) → `oggenc`. Hasil: 12 musik (`MUS_Menu`, 10 bioma, `MUS_Boss`, −15 s.d. −19 LUFS), 11 ambience loop 34 s (`AMB_<Bioma>`, `AMB_Night`, sekitar −25 LUFS), 23 SFX/jingle. Tidak ada sampel yang clipping.
+`build_audio_hd.py [music|ambience|sfx|all] [nama…]`: komposer prosedural (pretty_midi, progresi akor, voice leading, melodi di-snap ke nada akor) → FluidSynth kering (`-R 0 -C 0`) dengan soundfont GeneralUser GS (`~/game-toolchain/soundfonts/GeneralUser-GS.sf2`) → pedalboard (HP, shelf, kompresor, reverb, tail di-wrap agar loop mulus) → pyloudnorm → soft-knee peak (tanpa make-up gain, puncak ≤ 0,97) → `oggenc`. Hasil: 11 musik (`MUS_Menu`, 10 bioma, −16 s.d. −19 LUFS), 11 ambience loop 34 s (`AMB_<Bioma>`, `AMB_Night`, sekitar −25 LUFS), 23 SFX/jingle. Tidak ada sampel yang clipping.
 
 UI (sejak 0.36.0, gaya "candy arcade" tebal ber-outline): `python3 asset_work/scripts/build_ui_modern.py` (`frames` = sprite prosedural, `art` = potong lembar gflow, `sheet` = lembar kontak `asset_work/previews/UI_Kit.png`). `build_audio_ui.py ui` kini hanya memanggil skrip ini.
 

@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9083383777697146686}
   - component: {fileID: 3868998628559430490}
-  - component: {fileID: 8250259587748282918}
+  - component: {fileID: 2212669937630453320}
   m_Layer: 0
   m_Name: PRJ_Hostile_Bolt
   m_TagString: Untagged
@@ -153,7 +153,7 @@ TrailRenderer:
   m_Autodestruct: 0
   m_Emitting: 1
   m_ApplyActiveColorSpace: 1
---- !u!114 &8250259587748282918
+--- !u!114 &2212669937630453320
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

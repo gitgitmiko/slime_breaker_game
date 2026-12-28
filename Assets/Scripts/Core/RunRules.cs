@@ -10,7 +10,7 @@ namespace SlimeBreaker
         public const int MaxFloor = 100;
         public const int BossEvery = 10;
         public const int PowerUpEvery = 10;
-        public const int BossHealthPerTier = 7500;
+        public const int BossHealthPerTier = 22500;
         public const float BossEnrageHealth = 0.3f;
         public const int BossBasicDamage = 50;
         public const int BossSkillDamage = 100;

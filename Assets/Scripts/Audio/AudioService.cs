@@ -6,7 +6,7 @@ using Random = UnityEngine.Random;
 namespace SlimeBreaker
 {
     /// <summary>
-    /// Plays crossfaded music (one track per biome plus a boss track), a looping biome ambience bed, a weather
+    /// Plays crossfaded music (one track per biome plus two boss tracks), a looping biome ambience bed, a weather
     /// ambience layer, and throttled, pitch-varied one-shot effects through a small pool of AudioSources.
     /// </summary>
     public class AudioService : MonoBehaviour
@@ -35,6 +35,7 @@ namespace SlimeBreaker
         /// <summary>Indexed by <see cref="Biome"/>; a missing entry falls back to <see cref="music"/>.</summary>
         public AudioClip[] biomeMusic;
         public AudioClip bossMusic;
+        public AudioClip bossRageMusic;
         /// <summary>Looping environment bed indexed by <see cref="Biome"/>.</summary>
         public AudioClip[] biomeAmbience;
         public AudioClip nightAmbience;
@@ -201,6 +202,13 @@ namespace SlimeBreaker
         {
             bossActive = active && bossMusic != null;
             CrossfadeTo(bossActive ? bossMusic : themeMusic);
+        }
+
+        /// <summary>The boss lost its temper: the fight goes on to the fiercer track until <see cref="SetBossMusic"/> ends it.</summary>
+        public void SetBossRage()
+        {
+            if (bossActive)
+                CrossfadeTo(bossRageMusic);
         }
 
         void CrossfadeTo(AudioClip clip)

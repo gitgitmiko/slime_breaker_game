@@ -293,6 +293,7 @@ Exit 0 berarti semua test di `Assets/Tests/PlayMode/ArenaPlaytest.cs` lolos: her
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 36/36; PlayMode 70/70; 0.43.0 (versionCode 62): main story "Topi yang Lupa" dari lantai 1 sampai jamuan di lantai 100.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 74/74; 0.44.0 (versionCode 63) APK + AAB `SLIMEBREAKER_AAB_OK`: side quest dan quest rahasia, minimap potret udara, kilau rune/Ultra, adegan kematian boss.
 - Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 75/75; 0.44.1 (versionCode 64): tombol "Pakai terbaik" di inventori.
+- Setup: `SLIMEBREAKER_SETUP_OK`; EditMode 37/37; PlayMode 76/76; 0.44.2 (versionCode 65) AAB `SLIMEBREAKER_AAB_OK`: Lanjutkan jadi tombol utama menu, Main baru minta konfirmasi, label Nyawa jadi HP.
 
 ## Pasang di HP
 

@@ -126,7 +126,8 @@ namespace SlimeBreaker.Tests
             Capture("03_enemies");
             foreach (var enemy in EnemyHealth.Active.ToArray())
             {
-                if (enemy != null && !enemy.IsDead)
+                // A slime in the middle of its leap attack is rightly off the ground.
+                if (enemy != null && !enemy.IsDead && !enemy.GetComponent<EnemyChaseAI>().IsAttacking)
                     AssertOnGround(enemy.gameObject, "enemy " + enemy.name);
             }
         }
